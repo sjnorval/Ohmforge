@@ -51,7 +51,7 @@ mod status;
 #[cfg(feature = "gui")]
 mod supply;
 #[cfg(feature = "gui")]
-mod theme;
+pub mod theme;
 #[cfg(feature = "gui")]
 mod time_travel;
 #[cfg(feature = "gui")]

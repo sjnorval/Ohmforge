@@ -1,11 +1,382 @@
-//! Shared colours and panel chrome for the desktop demos.
+//! Theme tokens for the desktop app: one [`Theme`] struct, Classic by
+//! default, with the optional Cyber-brutalist look as the other preset.
+//!
+//! The look is presentation only: no theme changes a reading, a unit or the
+//! simulation. Painters ask [`current`] for the active tokens, which [`apply`]
+//! stores in the egui context. The Classic values are the constants the app
+//! always used, so Classic draws exactly as before. The widget kit that uses
+//! these tokens is [`crate::kit`]; the style rules are in
+//! `docs/ui/cyber-brutal-style.md`.
 
-use egui::{Color32, Frame, Margin};
+use egui::epaint::Shadow;
+use egui::style::{HandleShape, Selection, WidgetVisuals};
+use egui::{
+    Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, Frame, Id, Margin, RichText, Stroke, Ui,
+    Visuals,
+};
+
+pub use crate::prefs::ThemeKind;
 
 pub(crate) const TEAL: Color32 = Color32::from_rgb(99, 222, 199);
 pub(crate) const LED_RED: Color32 = Color32::from_rgb(255, 93, 97);
 pub(crate) const PANEL: Color32 = Color32::from_rgb(22, 26, 32);
+/// Classic warning amber (the status strip and console use it).
+pub(crate) const AMBER: Color32 = Color32::from_rgb(232, 168, 56);
+/// The weak text colour the Classic theme sets (the app always used it).
+const CLASSIC_WEAK: Color32 = Color32::from_rgb(163, 173, 186);
 
-pub(crate) fn panel() -> Frame {
-    Frame::new().fill(PANEL).corner_radius(8).inner_margin(Margin::same(14))
+/// Cyber-brutalist data colours: colour means data, never decoration.
+pub(crate) const CYAN: Color32 = Color32::from_rgb(0x19, 0xf0, 0xff);
+pub(crate) const MAGENTA: Color32 = Color32::from_rgb(0xff, 0x2b, 0xd6);
+pub(crate) const ACID: Color32 = Color32::from_rgb(0xb4, 0xff, 0x1e);
+pub(crate) const ACID_YELLOW: Color32 = Color32::from_rgb(0xff, 0xe6, 0x1e);
+pub(crate) const SIGNAL_RED: Color32 = Color32::from_rgb(0xff, 0x3b, 0x3b);
+/// Cyber-brutalist chrome: neutral greys and white on near-black.
+pub(crate) const INK: Color32 = Color32::from_rgb(4, 4, 6);
+pub(crate) const INK_PANEL: Color32 = Color32::from_rgb(10, 10, 12);
+pub(crate) const RULE: Color32 = Color32::from_rgb(78, 78, 84);
+pub(crate) const RULE_DIM: Color32 = Color32::from_rgb(38, 38, 42);
+pub(crate) const CHALK: Color32 = Color32::from_rgb(236, 236, 240);
+pub(crate) const CHALK_DIM: Color32 = Color32::from_rgb(150, 150, 158);
+
+/// JetBrains Mono NL (no ligatures), SIL Open Font License 1.1; see
+/// `assets/fonts/JetBrainsMono-OFL.txt`.
+const JETBRAINS_MONO: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMonoNL-Regular.ttf");
+const JETBRAINS_MONO_NAME: &str = "JetBrainsMonoNL-Regular";
+
+/// Every design token the painters and the widget kit read.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Theme {
+    /// Which preset this is.
+    pub kind: ThemeKind,
+    // ---- Chrome (neutral in the Cyber-brutalist theme) ----
+    /// Panel fill.
+    pub panel_fill: Color32,
+    /// Panel rule (border); `Stroke::NONE` for none.
+    pub rule: Stroke,
+    /// Corner radius of panels and pills.
+    pub radius: u8,
+    /// Corner brackets on panels (`Stroke::NONE` for none).
+    pub bracket: Stroke,
+    /// Length of each bracket arm (points).
+    pub bracket_len: f32,
+    /// Panel titles: an inverted tab (fill, text), or `None` for plain
+    /// strong text (both presets; the mockups use plain capitals).
+    pub title_tab: Option<(Color32, Color32)>,
+    /// Titles and static labels in capitals. Readings and units never are.
+    pub caps_titles: bool,
+    /// Idle wires and part outlines; `None` uses the weak text colour.
+    pub wire: Option<Color32>,
+    /// Plot grids; `None` uses the visuals' non-interactive stroke.
+    pub grid: Option<Color32>,
+    /// Faint static scanlines over plots (never animated).
+    pub scanlines: bool,
+    // ---- Data colours ----
+    /// Primary data: live traces, lit wires, readouts, gauge fills.
+    pub data: Color32,
+    /// Secondary data series: meters, a second channel, markers.
+    pub data_alt: Color32,
+    /// Moving current along wires (COD-13). Reserved: nothing animates
+    /// current yet; the slot is here so COD-13 picks up the theme.
+    pub current: Color32,
+    /// Status as data: ok.
+    pub ok: Color32,
+    /// Status as data: warning.
+    pub warn: Color32,
+    /// Status as data: failure.
+    pub fail: Color32,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self::classic()
+    }
+}
+
+impl Theme {
+    /// The original look (default).
+    pub const fn classic() -> Self {
+        Self {
+            kind: ThemeKind::Classic,
+            panel_fill: PANEL,
+            rule: Stroke::NONE,
+            radius: 8,
+            bracket: Stroke::NONE,
+            bracket_len: 0.0,
+            title_tab: None,
+            caps_titles: false,
+            wire: None,
+            grid: None,
+            scanlines: false,
+            data: TEAL,
+            data_alt: TEAL,
+            current: TEAL,
+            ok: TEAL,
+            warn: AMBER,
+            fail: LED_RED,
+        }
+    }
+
+    /// Near-black, hard neutral rules, corner brackets, colour only for data.
+    pub const fn cyber_brutalist() -> Self {
+        Self {
+            kind: ThemeKind::CyberBrutalist,
+            panel_fill: INK_PANEL,
+            rule: Stroke {
+                width: 1.0,
+                color: RULE,
+            },
+            radius: 2,
+            bracket: Stroke {
+                width: 2.0,
+                color: CHALK,
+            },
+            bracket_len: 10.0,
+            title_tab: None,
+            caps_titles: true,
+            wire: Some(CHALK_DIM),
+            grid: Some(RULE_DIM),
+            scanlines: true,
+            data: CYAN,
+            data_alt: MAGENTA,
+            current: CYAN,
+            ok: ACID,
+            warn: ACID_YELLOW,
+            fail: SIGNAL_RED,
+        }
+    }
+
+    /// The preset for `kind`.
+    pub const fn of(kind: ThemeKind) -> Self {
+        match kind {
+            ThemeKind::Classic => Self::classic(),
+            ThemeKind::CyberBrutalist => Self::cyber_brutalist(),
+        }
+    }
+
+    /// A panel frame in this theme (brackets are painted by
+    /// [`crate::kit::framed`]).
+    pub fn frame(&self) -> Frame {
+        Frame::new()
+            .fill(self.panel_fill)
+            .stroke(self.rule)
+            .corner_radius(self.radius)
+            .inner_margin(Margin::same(14))
+    }
+
+    /// `text` as a title or static label (capitals when the theme says so).
+    pub fn caps(&self, text: &str) -> String {
+        if self.caps_titles {
+            text.to_uppercase()
+        } else {
+            text.to_owned()
+        }
+    }
+
+    /// A panel title: the inverted tab, or plain strong text.
+    pub fn title(&self, text: &str) -> RichText {
+        let t = RichText::new(self.caps(text)).strong();
+        match self.title_tab {
+            Some((fill, ink)) => t.background_color(fill).color(ink),
+            None => t,
+        }
+    }
+
+    /// The egui visuals for this theme.
+    pub fn visuals(&self) -> Visuals {
+        match self.kind {
+            ThemeKind::Classic => classic_visuals(),
+            ThemeKind::CyberBrutalist => cyber_visuals(),
+        }
+    }
+
+    /// The fonts for this theme.
+    pub fn fonts(&self) -> FontDefinitions {
+        fonts(self.kind)
+    }
+}
+
+fn theme_id() -> Id {
+    Id::unique("ohmforge-theme-tokens")
+}
+
+/// The active theme (Classic until [`apply`] stores another).
+pub fn current(ctx: &Context) -> Theme {
+    ctx.data(|d| d.get_temp::<Theme>(theme_id())).unwrap_or_default()
+}
+
+/// The panel frame of the active theme.
+pub(crate) fn panel(ui: &Ui) -> Frame {
+    current(ui.ctx()).frame()
+}
+
+/// A panel title in the active theme.
+pub(crate) fn title(ui: &Ui, text: &str) -> RichText {
+    current(ui.ctx()).title(text)
+}
+
+/// The visuals the app has always used: egui's dark visuals with a lighter
+/// weak text colour.
+pub fn classic_visuals() -> Visuals {
+    Visuals {
+        weak_text_color: Some(CLASSIC_WEAK),
+        ..Visuals::dark()
+    }
+}
+
+/// Flat, square, shadowless, neutral chrome: grey rules, white labels on
+/// near-black, hover inverts to a solid white block with black text.
+pub fn cyber_visuals() -> Visuals {
+    let square = CornerRadius::ZERO;
+    let w = |bg: Color32, border: Color32, fg: Color32| WidgetVisuals {
+        bg_fill: bg,
+        weak_bg_fill: bg,
+        bg_stroke: Stroke::new(1.0, border),
+        corner_radius: square,
+        fg_stroke: Stroke::new(1.0, fg),
+        expansion: 0.0,
+    };
+    let mut v = Visuals::dark();
+    v.weak_text_color = Some(CHALK_DIM);
+    v.widgets.noninteractive = w(INK, RULE_DIM, CHALK);
+    v.widgets.inactive = w(Color32::from_rgb(18, 18, 21), RULE, CHALK);
+    v.widgets.hovered = w(CHALK, CHALK, Color32::BLACK);
+    v.widgets.active = w(CHALK_DIM, CHALK, Color32::BLACK);
+    v.widgets.open = w(CHALK, CHALK, Color32::BLACK);
+    v.selection = Selection {
+        bg_fill: CHALK,
+        stroke: Stroke::new(1.0, Color32::BLACK),
+    };
+    v.hyperlink_color = CYAN;
+    v.faint_bg_color = Color32::from_rgb(16, 16, 19);
+    v.extreme_bg_color = Color32::BLACK;
+    v.code_bg_color = Color32::BLACK;
+    v.warn_fg_color = ACID_YELLOW;
+    v.error_fg_color = SIGNAL_RED;
+    v.window_corner_radius = square;
+    v.menu_corner_radius = square;
+    v.window_shadow = Shadow::NONE;
+    v.popup_shadow = Shadow::NONE;
+    v.window_fill = INK;
+    v.window_stroke = Stroke::new(1.0, RULE);
+    v.panel_fill = INK;
+    v.slider_trailing_fill = true;
+    v.handle_shape = HandleShape::Rect { aspect_ratio: 0.5 };
+    v.striped = false;
+    v
+}
+
+/// egui's fonts for Classic. The Cyber-brutalist theme puts the bundled
+/// JetBrains Mono first for all text (the default fonts stay as fallbacks
+/// for symbols it lacks).
+pub fn fonts(kind: ThemeKind) -> FontDefinitions {
+    let mut fonts = FontDefinitions::default();
+    if kind == ThemeKind::CyberBrutalist {
+        fonts.font_data.insert(
+            JETBRAINS_MONO_NAME.to_owned(),
+            std::sync::Arc::new(FontData::from_static(JETBRAINS_MONO)),
+        );
+        for family in [FontFamily::Proportional, FontFamily::Monospace] {
+            fonts
+                .families
+                .entry(family)
+                .or_default()
+                .insert(0, JETBRAINS_MONO_NAME.to_owned());
+        }
+    }
+    fonts
+}
+
+/// Switch the whole app to `kind`: visuals, fonts, animation (the
+/// Cyber-brutalist theme snaps open and shut, no easing) and the tokens.
+/// Call it once per change, not every frame (fonts rebuild the atlas).
+pub fn apply(ctx: &Context, kind: ThemeKind) {
+    let theme = Theme::of(kind);
+    let animation_time = match kind {
+        ThemeKind::Classic => egui::Style::default().animation_time,
+        ThemeKind::CyberBrutalist => 0.0,
+    };
+    ctx.style_mut_of(egui::Theme::Dark, |s| {
+        s.visuals = theme.visuals();
+        s.animation_time = animation_time;
+    });
+    ctx.set_fonts(theme.fonts());
+    ctx.data_mut(|d| d.insert_temp(theme_id(), theme));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classic_is_the_default_and_keeps_the_original_look() {
+        assert_eq!(ThemeKind::default(), ThemeKind::Classic);
+        let ctx = Context::default();
+        let t = current(&ctx);
+        assert_eq!(t, Theme::classic());
+        assert_eq!((t.data, t.panel_fill, t.radius), (TEAL, PANEL, 8));
+        assert_eq!((t.wire, t.grid, t.title_tab), (None, None, None));
+        assert_eq!((t.rule, t.bracket), (Stroke::NONE, Stroke::NONE));
+        assert!(!t.caps_titles && !t.scanlines);
+        // The Classic panel is the frame the app always drew.
+        let old = Frame::new().fill(PANEL).corner_radius(8).inner_margin(Margin::same(14));
+        assert_eq!(t.frame(), old);
+        assert_eq!(fonts(ThemeKind::Classic), FontDefinitions::default());
+        assert_eq!(t.visuals(), classic_visuals());
+    }
+
+    #[test]
+    fn cyber_chrome_is_neutral_and_colour_is_only_data() {
+        let t = Theme::cyber_brutalist();
+        assert_eq!((t.data, t.data_alt), (CYAN, MAGENTA));
+        assert_eq!(CYAN, Color32::from_hex("#19f0ff").unwrap());
+        assert_eq!(MAGENTA, Color32::from_hex("#ff2bd6").unwrap());
+        let neutral = |c: Color32| c.r() == c.g() && c.g().abs_diff(c.b()) <= 8;
+        assert!(neutral(t.rule.color) && neutral(t.bracket.color) && neutral(t.panel_fill));
+        assert!(t.wire.is_some_and(neutral) && t.grid.is_some_and(neutral));
+        assert!((1.0..=2.0).contains(&t.rule.width) && (1.0..=2.0).contains(&t.bracket.width));
+        assert!(t.radius <= 2, "hard edges, at most a hint of rounding");
+        let v = cyber_visuals();
+        assert_eq!((v.window_shadow, v.popup_shadow), (Shadow::NONE, Shadow::NONE));
+        for w in [
+            v.widgets.noninteractive,
+            v.widgets.inactive,
+            v.widgets.hovered,
+            v.widgets.active,
+            v.widgets.open,
+        ] {
+            assert_eq!(w.corner_radius, CornerRadius::ZERO);
+            assert_eq!(w.expansion, 0.0);
+            assert!(neutral(w.bg_fill) && neutral(w.bg_stroke.color), "{w:?}");
+        }
+        // Hover inverts to a solid block with black text.
+        assert_eq!(v.widgets.hovered.fg_stroke.color, Color32::BLACK);
+        let f = fonts(ThemeKind::CyberBrutalist);
+        for family in [FontFamily::Proportional, FontFamily::Monospace] {
+            assert_eq!(f.families[&family][0], JETBRAINS_MONO_NAME);
+        }
+        assert!(f.font_data.contains_key(JETBRAINS_MONO_NAME));
+    }
+
+    #[test]
+    fn titles_are_capitals_only_in_cyber() {
+        assert_eq!(Theme::classic().title("Bench PSU").text(), "Bench PSU");
+        assert_eq!(Theme::cyber_brutalist().title("Bench PSU").text(), "BENCH PSU");
+    }
+
+    #[test]
+    fn applying_a_theme_and_back_restores_classic() {
+        let ctx = Context::default();
+        apply(&ctx, ThemeKind::CyberBrutalist);
+        assert_eq!(current(&ctx), Theme::cyber_brutalist());
+        assert_eq!(ctx.style_of(egui::Theme::Dark).visuals, cyber_visuals());
+        assert_eq!(ctx.style_of(egui::Theme::Dark).animation_time, 0.0);
+        apply(&ctx, ThemeKind::Classic);
+        assert_eq!(current(&ctx), Theme::classic());
+        assert_eq!(ctx.style_of(egui::Theme::Dark).visuals, classic_visuals());
+        assert_eq!(
+            ctx.style_of(egui::Theme::Dark).animation_time,
+            egui::Style::default().animation_time
+        );
+    }
 }
