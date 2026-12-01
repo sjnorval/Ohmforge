@@ -12,6 +12,8 @@ mod blink;
 #[cfg(feature = "gui")]
 mod boards;
 #[cfg(feature = "gui")]
+pub mod brand;
+#[cfg(feature = "gui")]
 mod button;
 #[cfg_attr(not(feature = "gui"), allow(dead_code, unused_imports))]
 mod console;

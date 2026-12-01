@@ -18,8 +18,8 @@ fn main() -> eframe::Result<()> {
         .with_min_inner_size([560.0, 620.0])
         // Open maximised; restoring the window falls back to the inner size above.
         .with_maximized(true);
-    // Window and taskbar icon (assets/icon-192.png); skipped if it fails to decode.
-    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-192.png")) {
+    // Window and taskbar icon (assets/brand/png/ohmforge-icon-256.png); skipped if it fails to decode.
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(of_ui::brand::APP_ICON_PNG) {
         viewport = viewport.with_icon(icon);
     }
     let options = eframe::NativeOptions {

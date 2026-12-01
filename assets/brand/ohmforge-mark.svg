@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
+  <title id="t">Ohmforge mark</title>
+  <g fill="none" stroke-width="5" stroke-linecap="butt"><path d="M2 24 V2 H24 M232 2 H254 V24" stroke="#19f0ff"/><path d="M2 232 V254 H24 M232 254 H254 V232" stroke="#ff2bd6"/></g>
+  <g fill="none" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter"><path d="M206 108 H224 L236 96 H244" stroke="#19f0ff"/><circle cx="249" cy="96" r="4.5" stroke="#19f0ff"/><path d="M200 136 H228 L236 144 H244" stroke="#ff2bd6"/><circle cx="249" cy="144" r="4.5" stroke="#ff2bd6"/><path d="M50 130 H30 L20 120 H12" stroke="#ff2bd6"/><circle cx="7" cy="120" r="4.5" stroke="#ff2bd6"/><path d="M54 100 H34 L24 90 H12" stroke="#19f0ff"/><circle cx="7" cy="90" r="4.5" stroke="#19f0ff"/></g>
+  <g transform="translate(9 9)" fill="none" stroke="#ff2bd6" stroke-width="31" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"><path d="M121 44 H86 L54 76 V152 L88 192 V212 H20"/><path d="M135 44 H170 L202 76 V152 L168 192 V212 H236"/></g>
+  <g fill="none" stroke="#f4f4f6" stroke-width="31" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"><path d="M121 44 H86 L54 76 V152 L88 192 V212 H20"/><path d="M135 44 H170 L202 76 V152 L168 192 V212 H236"/></g>
+  <path d="M128 14 V92 M128 116 V242" fill="none" stroke="#19f0ff" stroke-width="6"/><circle cx="128" cy="104" r="12" fill="none" stroke="#ff2bd6" stroke-width="6"/>
+</svg>

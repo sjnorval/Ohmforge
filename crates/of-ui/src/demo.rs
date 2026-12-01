@@ -899,11 +899,15 @@ impl OhmforgeDemo {
     fn top_bar(&mut self, ui: &mut Ui, snap: &Snapshot) {
         let pal = crate::theme::current(ui.ctx());
         ui.horizontal_centered(|ui| {
-            let logo_colour = match pal.kind {
-                ThemeKind::Classic => pal.data,
-                ThemeKind::CyberBrutalist => pal.data_alt,
-            };
-            ui.label(RichText::new("OHMFORGE").strong().size(18.0).color(logo_colour));
+            // The Cyber-brutalist header carries the horizontal lockup; Classic keeps its text label.
+            match pal.kind {
+                ThemeKind::Classic => {
+                    ui.label(RichText::new("OHMFORGE").strong().size(18.0).color(pal.data));
+                }
+                ThemeKind::CyberBrutalist => {
+                    crate::brand::header_lockup(ui, pal.data_alt);
+                }
+            }
             ui.weak(concat!("v", env!("CARGO_PKG_VERSION")));
             ui.separator();
             ui.label(RichText::new(pal.caps("Project")).weak());
@@ -2203,6 +2207,34 @@ mod render_tests {
         assert!(!text.iter().any(|s| s == "PARTS LIBRARY" || s == "Parts library"));
     }
 
+    /// The header lockup is the Cyber-brutalist theme's alone: its header has
+    /// the art (no text label), Classic's dashboard header keeps the text.
+    #[test]
+    fn the_header_lockup_is_cyber_only() {
+        let size = vec2(1600.0, 900.0);
+        for (theme, lockup) in [(ThemeKind::CyberBrutalist, true), (ThemeKind::Classic, false)] {
+            let mut app = OhmforgeDemo::new();
+            app.theme = theme;
+            app.layout = Layout::Dashboard;
+            let ctx = Context::default();
+            let mut t = 0.0;
+            let mut text = Vec::new();
+            for _ in 0..3 {
+                text = dash_frame(&ctx, &mut app, &mut t, size);
+            }
+            assert_eq!(crate::brand::header_loaded(&ctx), lockup, "{theme:?}");
+            assert_eq!(text.iter().any(|s| s == "OHMFORGE"), !lockup, "{theme:?} text label");
+        }
+        // The Classic page (no dashboard header) never loads it either.
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        for _ in 0..3 {
+            dash_frame(&ctx, &mut app, &mut t, size);
+        }
+        assert!(!crate::brand::header_loaded(&ctx));
+    }
+
     /// The dashboard's panels tile the window without overlapping, the
     /// schematic gets the most room, and nothing moves when a warning
     /// appears in the status strip or the log console opens over the page.
@@ -2251,7 +2283,6 @@ mod render_tests {
         }
         assert!(before.centre.width() > before.right.width() && before.centre.width() > before.left.width());
         for title in [
-            "OHMFORGE",
             "PARTS LIBRARY",
             "SCHEMATIC",
             "WAVEFORM VIEWER",
