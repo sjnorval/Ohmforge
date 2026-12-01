@@ -1409,12 +1409,19 @@ mod render_tests {
             assert!(started.elapsed().as_secs() < 60, "simulation did not run on");
             std::thread::sleep(Duration::from_millis(5));
         }
-        let text = frame(&mut app, Vec::new());
         let banner = format!("Viewing t = {at:.6} s (entry #{})", id.0);
-        assert!(
-            text.iter().any(|s| s == &banner || s.contains(&banner)),
-            "no banner {banner:?} in {text:?}"
-        );
+        // Pump frames until the overlay tessellates: at 1x the sim runs ahead
+        // in one slice, so the old wait loop no longer supplies extra frames.
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
+        assert!(seen, "no banner {banner:?} in {text:?}");
         let led = format!("LED {:.2} mA", stored.snap.led_ma);
         assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
         let psu = format!(
@@ -1437,12 +1444,17 @@ mod render_tests {
             app.snapshots.get(snap_id).is_none(),
             "the ring should have evicted the pinned snapshot"
         );
-        let text = frame(&mut app, Vec::new());
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
         assert!(app.pin.is_some(), "eviction must not clear a held pin");
-        assert!(
-            text.iter().any(|s| s == &banner || s.contains(&banner)),
-            "banner vanished after eviction; text={text:?}"
-        );
+        assert!(seen, "banner vanished after eviction; text={text:?}");
         assert!(text.iter().any(|s| s == &led), "readings changed after eviction");
 
         // Esc goes back to live.
