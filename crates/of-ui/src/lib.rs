@@ -53,6 +53,8 @@ mod supply;
 #[cfg(feature = "gui")]
 mod theme;
 #[cfg(feature = "gui")]
+mod time_travel;
+#[cfg(feature = "gui")]
 mod trace;
 
 #[cfg(feature = "gui")]

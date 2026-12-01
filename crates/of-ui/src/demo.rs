@@ -1,5 +1,6 @@
 //! Demo picker, live playback and instruments for the bundled ESP32-C3 firmware.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use egui::{
@@ -23,15 +24,23 @@ use crate::meters_ui::{MeterView, SchematicHit, reading_text};
 use of_components::BounceSettings;
 
 use crate::console::Console;
-use crate::console::log::{Level, Source};
+use crate::console::log::{EntryId, Level, Source};
+use crate::console::snapshots::{self, Pin, SnapshotRing};
+use crate::console::traces::TraceArchive;
 use crate::status::{Message, StatusLog};
 use crate::supply::{self, SupplySettings};
 use crate::theme::{LED_RED, TEAL, panel};
+use crate::time_travel::ViewFrame;
 use crate::trace::{self, DEFAULT_TIME_DIV, TIME_DIVS};
 use of_circuit::library::RailPart;
 
 /// Current that counts as a fully-on LED for the on-screen glow (display only).
 const LED_FULL_MA: f64 = 4.0;
+
+/// The snapshot memory budget in bytes.
+fn budget_bytes(mb: u32) -> usize {
+    usize::try_from(mb).unwrap_or(usize::MAX).saturating_mul(1 << 20)
+}
 
 /// How long a change in the real-time lag must hold before the log reports it
 /// (s); busy demos hover at the threshold and would log every few frames.
@@ -77,6 +86,18 @@ pub struct OhmforgeDemo {
     /// The real-time lag state the log last reported, and since when the
     /// snapshots have said otherwise (it must hold [`LAG_LOG_HOLD_S`]).
     was_lagging: bool,
+    /// Time travel: state snapshots, entries logged this frame (linked to a
+    /// snapshot at the end of it), and the entry the view is pinned to.
+    snapshots: SnapshotRing<Arc<ViewFrame>>,
+    /// Shared scope traces; snapshots keep views into this store.
+    traces: TraceArchive,
+    pending_links: Vec<(EntryId, Level)>,
+    pin: Option<(Pin, f64, Arc<ViewFrame>)>,
+    last_selected: Option<EntryId>,
+    /// Test-only: applied after widgets sync, as a slider change is, so a
+    /// warning logged in that frame can be checked against the next snapshot.
+    #[cfg(test)]
+    test_supply: Option<SupplySettings>,
     lag_changed_at: Option<f64>,
     /// The cached schematic fit is from another demo (reset next frame).
     fits_stale: bool,
@@ -130,6 +151,13 @@ impl OhmforgeDemo {
             now: 0.0,
             was_booting: false,
             was_lagging: false,
+            snapshots: SnapshotRing::new(budget_bytes(prefs.console.settings().snapshot_budget_mb)),
+            traces: TraceArchive::default(),
+            pending_links: Vec::new(),
+            pin: None,
+            last_selected: None,
+            #[cfg(test)]
+            test_supply: None,
             lag_changed_at: None,
             fits_stale: true,
             show_startup_animation: prefs.show_startup_animation,
@@ -140,7 +168,78 @@ impl OhmforgeDemo {
 
     /// Log a message at this frame's time (and the simulated time when given).
     fn log(&mut self, level: Level, source: Source, text: impl Into<String>, sim: Option<f64>) {
-        self.console.push(level, source, text, self.now, sim);
+        if let Some(id) = self.console.push(level, source, text, self.now, sim) {
+            self.pending_links.push((id, level));
+        }
+    }
+
+    /// End of a frame: take a snapshot when one is due or a warning or error
+    /// was logged, link this frame's entries to it, and pin the view to the
+    /// console's selected entry (or go back to live).
+    fn time_travel(&mut self, snap: &Snapshot, psu_band: Option<of_instruments::profile::Readback>) {
+        let s = self.console.log.settings();
+        let budget = budget_bytes(s.snapshot_budget_mb);
+        if self.snapshots.budget() != budget {
+            self.snapshots.set_budget(budget);
+        }
+        // A warning or error is snapshotted when first logged (a repeat folds
+        // into the same entry, which keeps its first snapshot), but only once
+        // the live snapshot has the settings that were sent — otherwise a
+        // Vset warning would pin to the previous voltage.
+        let applied = self.snap_matches_settings(snap);
+        let urgent = applied
+            && self
+                .pending_links
+                .iter()
+                .any(|(id, l)| *l >= Level::Warn && self.console.log.get(*id).is_some_and(|e| e.snapshot.is_none()));
+        let interval = f64::from(s.snapshot_interval_ms) / 1e3;
+        if snap.kind == self.kind && !snap.booting && (urgent || self.snapshots.due(self.now, interval)) {
+            let frame = Arc::new(ViewFrame::capture(snap, psu_band, &mut self.traces));
+            self.snapshots.push(self.now, snap.time, frame);
+        }
+        if let Some(latest) = self.snapshots.latest().map(|l| l.id) {
+            self.pending_links.retain(|(id, _)| {
+                if !applied && self.console.log.get(*id).is_some_and(|e| e.snapshot.is_none()) {
+                    return true;
+                }
+                self.console.log.link(*id, latest);
+                false
+            });
+        }
+        let selected = self.console.selected();
+        match snapshots::resolve(&self.console.log, &self.snapshots, selected) {
+            Ok(Some(pin)) => {
+                if self.pin.as_ref().is_none_or(|(p, _, _)| *p != pin)
+                    && let Some(s) = self.snapshots.get(pin.snap)
+                {
+                    self.pin = Some((pin, s.sim, s.value.clone()));
+                }
+            }
+            Ok(None) => self.pin = None,
+            Err(e) => {
+                // Keep a pin the user is already looking at even if the ring
+                // has since dropped that snapshot; only a fresh selection
+                // (or Live / Esc) should leave it.
+                let holding = self.pin.as_ref().is_some_and(|(p, _, _)| Some(p.entry) == selected);
+                if !holding {
+                    self.pin = None;
+                    if selected != self.last_selected {
+                        self.console.notice(e);
+                    }
+                }
+            }
+        }
+        self.last_selected = selected;
+    }
+
+    /// True when this frame's snapshot already has the settings the UI sent
+    /// (so a warning about a new set point can be linked to those readings).
+    fn snap_matches_settings(&self, snap: &Snapshot) -> bool {
+        snap.kind == self.kind
+            && !snap.booting
+            && snap.supply == self.supply.sanitized()
+            && (snap.pot - self.pot).abs() < 1e-12
+            && (snap.speed - self.speed).abs() < 1e-12
     }
 
     /// The demo that was just loaded, and its circuit file if it fails to parse.
@@ -200,6 +299,11 @@ impl OhmforgeDemo {
         self.kind = kind;
         self.rail = crate::session_sim::rail_parts(kind);
         self.status.clear();
+        // Snapshots belong to one circuit.
+        self.snapshots.clear();
+        self.traces.clear();
+        self.pin = None;
+        self.console.clear_selection();
         self.log_loaded();
         self.fits_stale = true;
         if !kind.has_pot() {
@@ -412,6 +516,14 @@ impl OhmforgeDemo {
         // Real-world profiles: the scope's 8-bit trace and the PSU's readback.
         self.bench.scope_trace(&mut snap.led_trace, scope_scale(self.kind).2);
         let psu_band = self.bench.supply(&mut snap.supply_status);
+        // Time travel: the schematic, meters, PSU and scope draw the pinned
+        // snapshot when a log entry is selected; everything else stays live.
+        let pinned = self.pin.as_ref().map(|(p, t, f)| (*p, *t, Arc::clone(f)));
+        let pinned_view = pinned.as_ref().map(|(_, _, f)| f.display_snap());
+        let (view_snap, view_band) = match (&pinned, &pinned_view) {
+            (Some((_, _, f)), Some(s)) => (s, f.psu_band),
+            _ => (&snap, psu_band),
+        };
         if snap.generation != self.generation {
             self.generation = snap.generation;
             self.reset_monitor();
@@ -574,6 +686,17 @@ impl OhmforgeDemo {
                         let text = format!("PSU set to {:.2} V", self.supply.volts);
                         self.log(Level::Debug, Source::Psu, text, Some(snap.time));
                     }
+                    #[cfg(test)]
+                    if let Some(s) = self.test_supply.take() {
+                        self.supply = s;
+                        self.session.send(Command::SetSupply(s));
+                        self.log(
+                            Level::Debug,
+                            Source::Psu,
+                            format!("PSU set to {:.2} V", s.volts),
+                            Some(snap.time),
+                        );
+                    }
                     let mut rs = self.supply.series_r;
                     if ui
                         .add(
@@ -603,15 +726,16 @@ impl OhmforgeDemo {
                 });
 
                 let status = snap.supply_status;
+                let shown_psu = view_snap.supply_status;
                 ui.horizontal(|ui| {
-                    let band = psu_band
+                    let band = view_band
                         .map(|b| format!("  (\u{b1} {:.3} V, \u{b1} {:.1} mA)", b.volts_band, b.amps_band * 1e3))
                         .unwrap_or_default();
                     ui.monospace(format!(
                         "PSU  {:.2} V  {:.2} mA  {}{band}",
-                        status.volts,
-                        status.display_amps() * 1e3,
-                        supply::mode_label(status.mode)
+                        shown_psu.volts,
+                        shown_psu.display_amps() * 1e3,
+                        supply::mode_label(shown_psu.mode)
                     ));
                 });
                 // Warnings and errors from the loaded circuit, in a strip of fixed
@@ -671,10 +795,10 @@ impl OhmforgeDemo {
 
                 ui.add_space(8.0);
                 self.profile_bar(ui);
-                self.meter_bar(ui, &snap);
+                self.meter_bar(ui, view_snap);
 
                 ui.add_space(8.0);
-                readouts(ui, &snap);
+                readouts(ui, view_snap);
 
                 ui.add_space(14.0);
                 if snap.booting {
@@ -689,12 +813,12 @@ impl OhmforgeDemo {
                             arm: self.arm,
                             pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
                             meters: &self.meters,
-                            readings: &snap.meter_readings,
+                            readings: &view_snap.meter_readings,
                             bench: self.bench,
                         };
                         instruments(
                             ui,
-                            &snap,
+                            view_snap,
                             self.kind,
                             &view,
                             &mut self.time_div,
@@ -728,6 +852,22 @@ impl OhmforgeDemo {
         }
         if shown.save_prefs {
             self.save_console_prefs();
+        }
+        if let Some((pin, at, _)) = &pinned {
+            let text = self
+                .console
+                .log
+                .get(pin.entry)
+                .map(|e| e.text.as_str())
+                .unwrap_or_default();
+            if crate::time_travel::banner(ui.ctx(), *at, pin.entry.0, text) {
+                self.console.clear_selection();
+            }
+        }
+        let was = self.pin.as_ref().map(|(p, _, _)| *p);
+        self.time_travel(&snap, psu_band);
+        if self.pin.as_ref().map(|(p, _, _)| *p) != was {
+            ui.ctx().request_repaint();
         }
 
         if snap.playing || snap.booting {
@@ -1197,6 +1337,285 @@ mod render_tests {
             Some("Playing")
         );
     }
+    /// Every piece of text painted in a frame.
+    fn painted_text(shapes: &[egui::epaint::ClippedShape]) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_owned()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    /// Time travel: frames take snapshots every interval and on warnings;
+    /// selecting an entry pins the readouts to the snapshot linked to it
+    /// while the simulation runs on underneath, and Esc goes back to live.
+    #[test]
+    fn selecting_an_entry_pins_the_view_to_its_snapshot_and_esc_returns_to_live() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+            painted_text(&out.shapes)
+        };
+        let started = std::time::Instant::now();
+        while app.snapshots.len() < 3 {
+            frame(&mut app, Vec::new());
+            assert!(started.elapsed().as_secs() < 30, "no snapshots taken");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(app.snapshots.used() > 0);
+
+        // A warning is snapshotted (and linked) in the frame it is logged.
+        let before = app.snapshots.latest().map(|s| s.id);
+        app.log(Level::Warn, Source::Ui, "Marker for U1", None);
+        let id = app.console.log.entries().last().map(|e| e.id).unwrap();
+        frame(&mut app, Vec::new());
+        let snap_id = app.console.log.get(id).and_then(|e| e.snapshot).expect("linked");
+        assert!(Some(snap_id) > before, "the warning took a fresh snapshot");
+        let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
+        let at = app.snapshots.get(snap_id).unwrap().sim;
+        assert!(!stored.snap.circuit.nodes.is_empty(), "node voltages kept for COD-13");
+        let shown = stored.display_snap();
+        assert!(
+            !shown.led_trace.is_empty() || !shown.file_scopes.is_empty(),
+            "scope traces are kept and can be materialised"
+        );
+
+        app.console.select(id);
+        frame(&mut app, Vec::new());
+        let (pin, _, frame_pinned) = app.pin.as_ref().expect("pinned");
+        assert_eq!((pin.entry, pin.snap), (id, snap_id));
+        assert!(Arc::ptr_eq(frame_pinned, &stored));
+
+        // The simulation runs on; the view stays on the snapshot.
+        while app.session.snapshot().time <= at + 0.01 {
+            frame(&mut app, Vec::new());
+            assert!(started.elapsed().as_secs() < 60, "simulation did not run on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = frame(&mut app, Vec::new());
+        let banner = format!("Viewing t = {at:.6} s (entry #{})", id.0);
+        assert!(text.iter().any(|s| s == &banner), "no banner {banner:?}");
+        let led = format!("LED {:.2} mA", stored.snap.led_ma);
+        assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
+        let psu = format!(
+            "PSU  {:.2} V  {:.2} mA",
+            stored.snap.supply_status.volts,
+            stored.snap.supply_status.display_amps() * 1e3
+        );
+        assert!(
+            text.iter().any(|s| s.starts_with(&psu)),
+            "PSU is not the snapshot's {psu:?}"
+        );
+
+        // Dropping the snapshot from the ring must not yank a view the user
+        // is already looking at (the pin holds its own copy).
+        if app.snapshots.latest().map(|s| s.id) == Some(snap_id) {
+            app.snapshots.push(app.now + 1.0, at + 1.0, Arc::clone(&stored));
+        }
+        app.snapshots.set_budget(1);
+        assert!(
+            app.snapshots.get(snap_id).is_none(),
+            "the ring should have evicted the pinned snapshot"
+        );
+        let text = frame(&mut app, Vec::new());
+        assert!(app.pin.is_some(), "eviction must not clear a held pin");
+        assert!(text.iter().any(|s| s == &banner), "banner vanished after eviction");
+        assert!(text.iter().any(|s| s == &led), "readings changed after eviction");
+
+        // Esc goes back to live.
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut app, vec![esc]);
+        let text = frame(&mut app, Vec::new());
+        assert!(app.pin.is_none() && app.console.selected().is_none());
+        assert!(!text.iter().any(|s| s.starts_with("Viewing t =")));
+    }
+    // A warning logged in the same frame as a setting change is linked
+    // to the first snapshot taken after the sim applies that change, not
+    // the still-old readings from the start of the frame.
+    #[test]
+    fn a_supply_warning_is_linked_to_the_snapshot_after_the_change_applies() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+        };
+        let started = std::time::Instant::now();
+        app.select(DemoKind::Ne555Astable);
+        loop {
+            frame(&mut app, Vec::new());
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Ne555Astable && !s.booting && s.supply_status.volts > 4.5 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 30, "555 astable did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let before = app.session.snapshot();
+        assert!(
+            (before.supply.volts - 5.0).abs() < 0.15,
+            "expected a 5 V start, got {:.3} V",
+            before.supply.volts
+        );
+
+        let mut set = before.supply;
+        set.volts = 2.90;
+        app.test_supply = Some(set);
+        frame(&mut app, Vec::new());
+
+        let warn = app
+            .console
+            .log
+            .entries()
+            .rev()
+            .find(|e| e.level >= Level::Warn && e.text.contains("2.90"))
+            .expect("the 2.90 V warning should have been logged");
+        let id = warn.id;
+        // The first frame still has the old worker snapshot; do not pin to 5 V.
+        if let Some(snap_id) = app.console.log.get(id).and_then(|e| e.snapshot) {
+            let stored = &app.snapshots.get(snap_id).expect("kept").value.snap;
+            assert!(
+                (stored.supply_status.volts - 5.0).abs() > 0.5,
+                "warning was linked to the pre-change {:.3} V snapshot",
+                stored.supply_status.volts
+            );
+        }
+
+        while app.console.log.get(id).and_then(|e| e.snapshot).is_none() {
+            frame(&mut app, Vec::new());
+            assert!(
+                started.elapsed().as_secs() < 40,
+                "warning was never linked to a snapshot"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let snap_id = app.console.log.get(id).and_then(|e| e.snapshot).unwrap();
+        let stored = &app.snapshots.get(snap_id).expect("kept").value.snap;
+        assert!(
+            (stored.supply_status.volts - 2.90).abs() < 0.25,
+            "pinned PSU should be the applied 2.90 V, got {:.3} V (set {:.3} V)",
+            stored.supply_status.volts,
+            stored.supply.volts
+        );
+        assert!(
+            (stored.supply.volts - 2.90).abs() < 0.05,
+            "snapshot settings should be the applied set point, got {:.3} V",
+            stored.supply.volts
+        );
+    }
+
+    /// Shared trace storage should stretch the 64 MB budget from about
+    /// a minute (full copies) to several minutes on the 555 astable.
+    #[test]
+    fn snapshot_budget_holds_several_minutes_on_the_555_astable() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo| {
+            t += 0.1;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+        };
+        let started = std::time::Instant::now();
+        app.select(DemoKind::Ne555Astable);
+        loop {
+            frame(&mut app);
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Ne555Astable && !s.booting && s.time > 0.05 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 30, "555 astable did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // 8 MB is the smallest setting; scale the measured span to 64 MB.
+        let mut settings = app.console.log.settings();
+        settings.snapshot_budget_mb = 8;
+        app.console.log.set_settings(settings);
+
+        let target = 40usize;
+        while app.snapshots.len() < target {
+            frame(&mut app);
+            assert!(started.elapsed().as_secs() < 60, "not enough snapshots taken");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let first = app.snapshots.iter().next().expect("some");
+        let last = app.snapshots.latest().expect("some");
+        let span = last.at - first.at;
+        let compact = app.snapshots.used().max(1);
+        let naive = app
+            .snapshots
+            .iter()
+            .map(|s| {
+                let d = s.value.display_snap();
+                let pts = |n: usize| n * size_of::<(f64, f64)>();
+                crate::console::snapshots::Footprint::footprint(&s.value)
+                    + pts(d.led_trace.len())
+                    + d.file_scopes
+                        .iter()
+                        .map(|(_, ch)| ch.iter().map(|(_, t)| pts(t.len())).sum::<usize>())
+                        .sum::<usize>()
+            })
+            .sum::<usize>()
+            .max(1);
+        let minutes_at = |bytes: usize| (64.0 * 1024.0 * 1024.0 / bytes as f64) * span / 60.0;
+        let before = minutes_at(naive);
+        let after = minutes_at(compact);
+        eprintln!(
+            "555 astable snapshot history: {span:.2} s in {} snaps, compact {} KB vs naive {} KB; 64 MB holds ~{before:.2} min (full copies) vs ~{after:.2} min (shared traces)",
+            app.snapshots.len(),
+            compact / 1024,
+            naive / 1024
+        );
+        assert!(
+            after >= 3.0,
+            "expected several minutes at 64 MB after sharing, got {after:.2} (was {before:.2})"
+        );
+        assert!(
+            compact < naive,
+            "compact {compact} should be less than naive full copies {naive}"
+        );
+    }
+
     /// The drawing's whole painted extent, top-left corner included, lies
     /// inside its frame and inside the clip its shapes carry, and that clip
     /// starts no lower and no further right than the frame.
