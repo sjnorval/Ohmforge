@@ -65,6 +65,7 @@ jobs:
       # The committed test firmware must be reproducible from its source.
       - run: |
           bash firmware/esp32c3-blinky/build.sh
+          bash firmware/esp32c3-blink-1hz/build.sh
           bash firmware/esp32c3-timer-irq/build.sh
           bash firmware/esp32c3-xip-blinky/build.sh
           bash firmware/esp32c3-clock-counter/build.sh
