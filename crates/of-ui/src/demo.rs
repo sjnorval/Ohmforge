@@ -94,6 +94,12 @@ pub struct OhmforgeDemo {
     pending_links: Vec<(EntryId, Level)>,
     pin: Option<(Pin, f64, Arc<ViewFrame>)>,
     last_selected: Option<EntryId>,
+    /// Last committed control values, so a slider drag or typed edit logs once.
+    logged_pot: Option<f64>,
+    logged_speed: Option<f64>,
+    logged_volts: Option<f64>,
+    logged_rs: Option<f64>,
+    logged_ilimit: Option<f64>,
     /// Test-only: applied after widgets sync, as a slider change is, so a
     /// warning logged in that frame can be checked against the next snapshot.
     #[cfg(test)]
@@ -156,6 +162,11 @@ impl OhmforgeDemo {
             pending_links: Vec::new(),
             pin: None,
             last_selected: None,
+            logged_pot: None,
+            logged_speed: None,
+            logged_volts: None,
+            logged_rs: None,
+            logged_ilimit: None,
             #[cfg(test)]
             test_supply: None,
             lag_changed_at: None,
@@ -170,6 +181,254 @@ impl OhmforgeDemo {
     fn log(&mut self, level: Level, source: Source, text: impl Into<String>, sim: Option<f64>) {
         if let Some(id) = self.console.push(level, source, text, self.now, sim) {
             self.pending_links.push((id, level));
+        }
+    }
+
+    fn part_ref(&self, needle: &str) -> Option<&'static str> {
+        crate::session_sim::parsed(self.kind).ok().and_then(|f| {
+            f.components
+                .iter()
+                .find(|c| c.part_id().contains(needle))
+                .map(|c| c.reference())
+        })
+    }
+
+    fn pot_ref(&self) -> &'static str {
+        self.part_ref("ptv09a")
+            .or_else(|| self.part_ref("pot"))
+            .unwrap_or("pot")
+    }
+
+    fn switch_ref(&self) -> &'static str {
+        self.part_ref("pushbutton")
+            .or_else(|| self.part_ref("switch"))
+            .unwrap_or("SW1")
+    }
+
+    /// Send a pot change now; log one Info line naming the part only when
+    /// the gesture finishes (`commit`).
+    fn apply_pot(&mut self, pot: f64, commit: bool, sim: Option<f64>) {
+        self.pot = pot.clamp(0.0, 1.0);
+        self.session.send(Command::SetPot(self.pot));
+        if !commit {
+            return;
+        }
+        let pct = (self.pot * 100.0).round();
+        if self.logged_pot.is_some_and(|v| (v * 100.0).round() == pct) {
+            return;
+        }
+        self.log(
+            Level::Info,
+            Source::Ui,
+            format!("{} pot set to {pct:.0} %", self.pot_ref()),
+            sim,
+        );
+        self.logged_pot = Some(self.pot);
+    }
+
+    fn apply_speed(&mut self, speed: f64, commit: bool, sim: Option<f64>) {
+        self.speed = speed.clamp(live::MIN_SPEED, live::MAX_SPEED);
+        self.session.send(Command::SetSpeed(self.speed));
+        if !commit {
+            return;
+        }
+        if self.logged_speed.is_some_and(|v| (v - self.speed).abs() < 1e-12) {
+            return;
+        }
+        self.log(
+            Level::Info,
+            Source::Ui,
+            format!("Speed set to {}", trace::format_multiplier(self.speed)),
+            sim,
+        );
+        self.logged_speed = Some(self.speed);
+    }
+
+    fn apply_supply_volts(&mut self, volts: f64, commit: bool, sim: Option<f64>) {
+        self.supply.volts = volts;
+        self.session.send(Command::SetSupply(self.supply));
+        if !commit {
+            return;
+        }
+        if self.logged_volts.is_some_and(|v| (v - self.supply.volts).abs() < 5e-3) {
+            return;
+        }
+        self.log(
+            Level::Info,
+            Source::Psu,
+            format!("PSU set to {:.2} V", self.supply.volts),
+            sim,
+        );
+        self.logged_volts = Some(self.supply.volts);
+    }
+
+    fn apply_supply_rs(&mut self, series_r: f64, commit: bool, sim: Option<f64>) {
+        self.supply.series_r = series_r;
+        self.session.send(Command::SetSupply(self.supply));
+        if !commit {
+            return;
+        }
+        if self.logged_rs.is_some_and(|v| (v - self.supply.series_r).abs() < 5e-3) {
+            return;
+        }
+        self.log(
+            Level::Info,
+            Source::Psu,
+            format!("PSU Rs set to {:.2} Ω", self.supply.series_r),
+            sim,
+        );
+        self.logged_rs = Some(self.supply.series_r);
+    }
+
+    fn apply_supply_ilimit(&mut self, amps: f64, commit: bool, sim: Option<f64>) {
+        self.supply.current_limit = amps;
+        self.session.send(Command::SetSupply(self.supply));
+        if !commit {
+            return;
+        }
+        if self
+            .logged_ilimit
+            .is_some_and(|v| ((v - self.supply.current_limit) * 1e3).abs() < 0.05)
+        {
+            return;
+        }
+        self.log(
+            Level::Info,
+            Source::Psu,
+            format!("PSU Ilim set to {:.1} mA", self.supply.current_limit * 1e3),
+            sim,
+        );
+        self.logged_ilimit = Some(self.supply.current_limit);
+    }
+
+    fn apply_supply_on(&mut self, on: bool, sim: Option<f64>) {
+        if self.supply.on == on {
+            return;
+        }
+        self.supply.on = on;
+        self.session.send(Command::SetSupply(self.supply));
+        let text = if on { "Supply on" } else { "Supply off" };
+        self.log(Level::Info, Source::Psu, text, sim);
+    }
+
+    fn apply_button(&mut self, pressed: bool, sim: Option<f64>) {
+        if self.button == pressed {
+            return;
+        }
+        self.button = pressed;
+        self.session.send(Command::SetButton(pressed));
+        let text = if pressed {
+            format!("{} pressed", self.switch_ref())
+        } else {
+            format!("{} released", self.switch_ref())
+        };
+        self.log(Level::Info, Source::Ui, text, sim);
+    }
+
+    fn apply_meter_profile(&mut self, profile: Option<&'static of_instruments::profile::DmmProfile>, sim: Option<f64>) {
+        if self.bench.meter == profile {
+            return;
+        }
+        let old = self.bench.meter.map_or("Ideal", |p| p.name.as_str());
+        let new = profile.map_or("Ideal", |p| p.name.as_str());
+        self.bench.meter = profile;
+        self.log(
+            Level::Info,
+            Source::Meters,
+            format!("Meters profile set from {old} to {new}"),
+            sim,
+        );
+    }
+
+    fn apply_scope_profile(
+        &mut self,
+        profile: Option<&'static of_instruments::profile::ScopeProfile>,
+        sim: Option<f64>,
+    ) {
+        if self.bench.scope == profile {
+            return;
+        }
+        let old = self.bench.scope.map_or("Ideal", |p| p.name.as_str());
+        let new = profile.map_or("Ideal", |p| p.name.as_str());
+        self.bench.scope = profile;
+        self.log(
+            Level::Info,
+            Source::Meters,
+            format!("Scope profile set from {old} to {new}"),
+            sim,
+        );
+    }
+
+    fn apply_psu_profile(&mut self, profile: Option<&'static of_instruments::profile::PsuProfile>, sim: Option<f64>) {
+        if self.bench.psu == profile {
+            return;
+        }
+        let old = self.bench.psu.map_or("Ideal", |p| p.name.as_str());
+        let new = profile.map_or("Ideal", |p| p.name.as_str());
+        self.bench.psu = profile;
+        self.log(
+            Level::Info,
+            Source::Psu,
+            format!("PSU profile set from {old} to {new}"),
+            sim,
+        );
+    }
+
+    fn apply_show_startup(&mut self, show: bool, sim: Option<f64>) {
+        if self.show_startup_animation == show {
+            return;
+        }
+        self.show_startup_animation = show;
+        let text = if show {
+            "Startup animation on"
+        } else {
+            "Startup animation off"
+        };
+        self.log(Level::Info, Source::Ui, text, sim);
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn apply_scope_time_div(&mut self, new: f64, sim: Option<f64>) {
+        let new = trace::snap_time_div(new);
+        if (new - self.time_div).abs() < 1e-15 {
+            return;
+        }
+        let old = trace::format_time_div(self.time_div);
+        apply_time_div(&self.session, &mut self.time_div, new);
+        self.log(
+            Level::Info,
+            Source::Meters,
+            format!(
+                "Scope time/div set from {old} to {}",
+                trace::format_time_div(self.time_div)
+            ),
+            sim,
+        );
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn apply_scope_hold(&mut self, hold: bool, sim: Option<f64>) {
+        if self.scope_hold == hold {
+            return;
+        }
+        self.scope_hold = hold;
+        let text = if hold { "Scope hold on" } else { "Scope hold off" };
+        self.log(Level::Info, Source::Meters, text, sim);
+    }
+
+    fn apply_meter_arm(&mut self, arm: Option<MeterKind>, sim: Option<f64>) {
+        if self.arm == arm {
+            return;
+        }
+        let old = self.arm;
+        self.arm = arm;
+        self.pending_a = None;
+        self.meter_message = None;
+        self.choosing = None;
+        if let Some(kind) = arm {
+            self.log(Level::Info, Source::Meters, format!("{} armed", kind.label()), sim);
+        } else if let Some(kind) = old {
+            self.log(Level::Info, Source::Meters, format!("{} disarmed", kind.label()), sim);
         }
     }
 
@@ -303,7 +562,7 @@ impl OhmforgeDemo {
         self.snapshots.clear();
         self.traces.clear();
         self.pin = None;
-        self.console.clear_selection();
+        self.console.reset_for_circuit();
         self.log_loaded();
         self.fits_stale = true;
         if !kind.has_pot() {
@@ -403,43 +662,42 @@ impl OhmforgeDemo {
         }
     }
     /// Ideal or a real-world profile for the meters, the scope and the PSU readout.
-    fn profile_bar(&mut self, ui: &mut Ui) {
+    fn profile_bar(&mut self, ui: &mut Ui, sim: Option<f64>) {
+        let mut meter = self.bench.meter;
+        let mut scope = self.bench.scope;
+        let mut psu = self.bench.psu;
         ui.horizontal(|ui| {
             ui.label(RichText::new("Profiles").strong());
-            let b = &mut self.bench;
-            profile_combo(
-                ui,
-                "profile_meter",
-                "meters",
-                &mut b.meter,
-                profile::multimeters(),
-                |p| &p.name,
-            );
-            profile_combo(ui, "profile_scope", "scope", &mut b.scope, profile::scopes(), |p| {
+            profile_combo(ui, "profile_meter", "meters", &mut meter, profile::multimeters(), |p| {
                 &p.name
             });
-            profile_combo(ui, "profile_psu", "PSU", &mut b.psu, profile::supplies(), |p| &p.name);
+            profile_combo(ui, "profile_scope", "scope", &mut scope, profile::scopes(), |p| &p.name);
+            profile_combo(ui, "profile_psu", "PSU", &mut psu, profile::supplies(), |p| &p.name);
         });
+        if meter != self.bench.meter {
+            self.apply_meter_profile(meter, sim);
+        }
+        if scope != self.bench.scope {
+            self.apply_scope_profile(scope, sim);
+        }
+        if psu != self.bench.psu {
+            self.apply_psu_profile(psu, sim);
+        }
         if let Some(note) = self.bench.scope_note(scope_scale(self.kind).2, "mA") {
             ui.weak(note);
         }
     }
 
-    fn meter_bar(&mut self, ui: &mut Ui, snap: &Snapshot) {
+    fn meter_bar(&mut self, ui: &mut Ui, snap: &Snapshot, sim: Option<f64>) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Meters").strong());
             let volt = self.arm == Some(MeterKind::Volt);
             if ui.selectable_label(volt, "Voltmeter").clicked() {
-                self.arm = if volt { None } else { Some(MeterKind::Volt) };
-                self.pending_a = None;
-                self.meter_message = None;
-                self.choosing = None;
+                self.apply_meter_arm(if volt { None } else { Some(MeterKind::Volt) }, sim);
             }
             let amp = self.arm == Some(MeterKind::Amp);
             if ui.selectable_label(amp, "Ammeter").clicked() {
-                self.arm = if amp { None } else { Some(MeterKind::Amp) };
-                self.pending_a = None;
-                self.meter_message = None;
+                self.apply_meter_arm(if amp { None } else { Some(MeterKind::Amp) }, sim);
             }
             if self.arm.is_some() && self.choosing.is_none() {
                 let step = if self.pending_a.is_none() {
@@ -472,8 +730,7 @@ impl OhmforgeDemo {
             let meter = Multimeter::ammeter(&cands[i]);
             self.place(MeterKind::Amp, a, b, meter);
         } else if cancel {
-            self.choosing = None;
-            self.arm = None;
+            self.apply_meter_arm(None, sim);
         }
         if let Some(msg) = &self.meter_message {
             ui.colored_label(LED_RED, msg);
@@ -516,8 +773,10 @@ impl OhmforgeDemo {
         // Real-world profiles: the scope's 8-bit trace and the PSU's readback.
         self.bench.scope_trace(&mut snap.led_trace, scope_scale(self.kind).2);
         let psu_band = self.bench.supply(&mut snap.supply_status);
-        // Time travel: the schematic, meters, PSU and scope draw the pinned
-        // snapshot when a log entry is selected; everything else stays live.
+        // Time travel: the circuit view (schematic, meters, PSU, scope, clock,
+        // serial, logic, pot and supply readouts, status) draws the pinned
+        // snapshot when a log entry is selected. Play, Reset and Speed stay
+        // live: they control the simulation running underneath.
         let pinned = self.pin.as_ref().map(|(p, t, f)| (*p, *t, Arc::clone(f)));
         let pinned_view = pinned.as_ref().map(|(_, _, f)| f.display_snap());
         let (view_snap, view_band) = match (&pinned, &pinned_view) {
@@ -589,9 +848,9 @@ impl OhmforgeDemo {
                     ui.add_space(12.0);
                     let mut show = self.show_startup_animation;
                     if ui.checkbox(&mut show, "Show startup animation").changed() {
-                        self.show_startup_animation = show;
+                        self.apply_show_startup(show, Some(snap.time));
                         let mut prefs = crate::prefs::load();
-                        prefs.show_startup_animation = show;
+                        prefs.show_startup_animation = self.show_startup_animation;
                         if let Err(err) = crate::prefs::save(&prefs) {
                             eprintln!("Ohmforge preferences: {err}");
                             self.log(
@@ -626,7 +885,7 @@ impl OhmforgeDemo {
                         self.restart();
                         self.log(Level::Info, Source::Ui, "Reset", Some(snap.time));
                     }
-                    ui.monospace(format!("{:.3} ms", snap.time * 1e3));
+                    ui.monospace(format!("{:.3} ms", view_snap.time * 1e3));
                     ui.weak(format!("{} requested", trace::format_multiplier(snap.speed)));
                     let rt = format!("{} realtime", trace::format_multiplier(snap.rt_factor));
                     if snap.lagging {
@@ -643,89 +902,98 @@ impl OhmforgeDemo {
                         .logarithmic(true)
                         .text("Speed")
                         .custom_formatter(|n, _| trace::format_multiplier(n));
-                    if ui.add(slider).changed() {
-                        self.speed = speed;
-                        self.session.send(Command::SetSpeed(speed));
+                    let resp = ui.add(slider);
+                    if resp.changed() {
+                        self.apply_speed(speed, false, Some(snap.time));
+                    }
+                    if control_committed(&resp) {
+                        self.apply_speed(self.speed, true, Some(snap.time));
                     }
                 });
 
                 if self.kind.has_pot() {
                     ui.add_space(8.0);
-                    let mut pot = self.pot;
+                    let viewing = pinned.is_some();
+                    let mut pot = if viewing { view_snap.pot } else { self.pot };
                     let slider = Slider::new(&mut pot, 0.0..=1.0)
                         .text("Potentiometer")
                         .custom_formatter(|n, _| format!("{:.0}%", n * 100.0))
                         .custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0));
-                    let resp = ui.add(slider);
-                    if resp.changed() {
-                        self.pot = pot;
-                        self.session.send(Command::SetPot(pot));
-                    }
-                    if resp.drag_stopped() || (resp.changed() && !resp.dragged()) {
-                        let text = format!("Potentiometer set to {:.0}%", self.pot * 100.0);
-                        self.log(Level::Debug, Source::Ui, text, Some(snap.time));
+                    let resp = ui.add_enabled(!viewing, slider);
+                    if !viewing {
+                        if resp.changed() {
+                            self.apply_pot(pot, false, Some(snap.time));
+                        }
+                        if control_committed(&resp) {
+                            self.apply_pot(self.pot, true, Some(snap.time));
+                        }
                     }
                 }
 
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    let mut on = self.supply.on;
-                    if ui.checkbox(&mut on, "Supply on").changed() {
-                        self.supply.on = on;
-                        self.session.send(Command::SetSupply(self.supply));
-                        let text = if on { "Supply on" } else { "Supply off" };
-                        self.log(Level::Info, Source::Psu, text, Some(snap.time));
+                    let viewing = pinned.is_some();
+                    let shown_supply = if viewing { view_snap.supply } else { self.supply };
+                    let mut on = shown_supply.on;
+                    if ui
+                        .add_enabled(!viewing, egui::Checkbox::new(&mut on, "Supply on"))
+                        .changed()
+                    {
+                        self.apply_supply_on(on, Some(snap.time));
                     }
-                    let mut v = self.supply.volts;
-                    let resp = ui.add(Slider::new(&mut v, 0.0..=5.0).text("Vset").suffix(" V").min_decimals(2));
-                    if resp.changed() {
-                        self.supply.volts = v;
-                        self.session.send(Command::SetSupply(self.supply));
-                    }
-                    if resp.drag_stopped() || (resp.changed() && !resp.dragged()) {
-                        let text = format!("PSU set to {:.2} V", self.supply.volts);
-                        self.log(Level::Debug, Source::Psu, text, Some(snap.time));
+                    let mut v = shown_supply.volts;
+                    let resp = ui.add_enabled(
+                        !viewing,
+                        Slider::new(&mut v, 0.0..=5.0).text("Vset").suffix(" V").min_decimals(2),
+                    );
+                    if !viewing {
+                        if resp.changed() {
+                            self.apply_supply_volts(v, false, Some(snap.time));
+                        }
+                        if control_committed(&resp) {
+                            self.apply_supply_volts(self.supply.volts, true, Some(snap.time));
+                        }
                     }
                     #[cfg(test)]
                     if let Some(s) = self.test_supply.take() {
                         self.supply = s;
                         self.session.send(Command::SetSupply(s));
-                        self.log(
-                            Level::Debug,
-                            Source::Psu,
-                            format!("PSU set to {:.2} V", s.volts),
-                            Some(snap.time),
-                        );
+                        self.apply_supply_volts(s.volts, true, Some(snap.time));
                     }
-                    let mut rs = self.supply.series_r;
-                    if ui
-                        .add(
-                            Slider::new(&mut rs, 0.01..=10.0)
-                                .logarithmic(true)
-                                .text("Rs")
-                                .suffix(" Ω"),
-                        )
-                        .changed()
-                    {
-                        self.supply.series_r = rs;
-                        self.session.send(Command::SetSupply(self.supply));
+                    let mut rs = shown_supply.series_r;
+                    let resp = ui.add_enabled(
+                        !viewing,
+                        Slider::new(&mut rs, 0.01..=10.0)
+                            .logarithmic(true)
+                            .text("Rs")
+                            .suffix(" Ω"),
+                    );
+                    if !viewing {
+                        if resp.changed() {
+                            self.apply_supply_rs(rs, false, Some(snap.time));
+                        }
+                        if control_committed(&resp) {
+                            self.apply_supply_rs(self.supply.series_r, true, Some(snap.time));
+                        }
                     }
-                    let mut lim = self.supply.current_limit * 1e3;
-                    if ui
-                        .add(
-                            Slider::new(&mut lim, 0.1..=1000.0)
-                                .logarithmic(true)
-                                .text("Ilim")
-                                .suffix(" mA"),
-                        )
-                        .changed()
-                    {
-                        self.supply.current_limit = lim / 1e3;
-                        self.session.send(Command::SetSupply(self.supply));
+                    let mut lim = shown_supply.current_limit * 1e3;
+                    let resp = ui.add_enabled(
+                        !viewing,
+                        Slider::new(&mut lim, 0.1..=1000.0)
+                            .logarithmic(true)
+                            .text("Ilim")
+                            .suffix(" mA"),
+                    );
+                    if !viewing {
+                        if resp.changed() {
+                            self.apply_supply_ilimit(lim / 1e3, false, Some(snap.time));
+                        }
+                        if control_committed(&resp) {
+                            self.apply_supply_ilimit(self.supply.current_limit, true, Some(snap.time));
+                        }
                     }
                 });
 
-                let status = snap.supply_status;
                 let shown_psu = view_snap.supply_status;
                 ui.horizontal(|ui| {
                     let band = view_band
@@ -741,7 +1009,7 @@ impl OhmforgeDemo {
                 // Warnings and errors from the loaded circuit, in a strip of fixed
                 // height (latched, so nothing pops in and out per frame).
                 let mut current = Vec::new();
-                if let Some(warn) = supply::rating_warning(&status, &self.supply, &self.rail) {
+                if let Some(warn) = supply::rating_warning(&snap.supply_status, &self.supply, &self.rail) {
                     current.push(Message::warning(Source::Psu, warn));
                 }
                 // `booting` is the worker's placeholder while it builds the first sim, not an error.
@@ -767,25 +1035,68 @@ impl OhmforgeDemo {
                     }
                 }
                 ui.add_space(4.0);
-                if crate::status::strip(ui, &self.status) {
+                // The strip follows the pinned snapshot, so a later live warning
+                // does not contradict the frozen PSU and schematic.
+                if pinned.is_some() {
+                    let mut shown = Vec::new();
+                    if let Some(warn) = supply::rating_warning(&view_snap.supply_status, &view_snap.supply, &self.rail)
+                    {
+                        shown.push(Message::warning(Source::Psu, warn));
+                    }
+                    if let Some(error) = view_snap
+                        .error
+                        .as_ref()
+                        .filter(|e| !view_snap.booting && e.as_str() != "booting")
+                    {
+                        shown.push(Message::error(
+                            Source::Engine,
+                            format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
+                        ));
+                    }
+                    let mut strip = StatusLog::default();
+                    strip.update(0.0, &shown);
+                    if crate::status::strip(ui, &strip) {
+                        self.console.open();
+                    }
+                } else if crate::status::strip(ui, &self.status) {
                     self.console.open();
                 }
 
                 if self.kind.has_button() {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        let mut on = self.bounce.enabled;
-                        if ui.checkbox(&mut on, "SW1 bounce").changed() {
-                            self.bounce.enabled = on;
-                            self.session.send(Command::SetBounce(self.bounce));
-                        }
-                        let mut seed = self.bounce.seed;
+                        let viewing = pinned.is_some();
+                        let shown = if viewing { view_snap.bounce } else { self.bounce };
+                        let mut on = shown.enabled;
+                        let sw = self.switch_ref();
                         if ui
-                            .add(egui::DragValue::new(&mut seed).prefix("seed ").speed(1.0))
+                            .add_enabled(!viewing, egui::Checkbox::new(&mut on, format!("{sw} bounce")))
                             .changed()
                         {
-                            self.bounce.seed = seed;
+                            self.bounce.enabled = on;
                             self.session.send(Command::SetBounce(self.bounce));
+                            let text = if on {
+                                format!("{sw} bounce on")
+                            } else {
+                                format!("{sw} bounce off")
+                            };
+                            self.log(Level::Info, Source::Ui, text, Some(snap.time));
+                        }
+                        let mut seed = shown.seed;
+                        let resp = ui.add_enabled(!viewing, egui::DragValue::new(&mut seed).prefix("seed ").speed(1.0));
+                        if !viewing {
+                            if resp.changed() {
+                                self.bounce.seed = seed;
+                                self.session.send(Command::SetBounce(self.bounce));
+                            }
+                            if control_committed(&resp) {
+                                self.log(
+                                    Level::Info,
+                                    Source::Ui,
+                                    format!("{sw} bounce seed set to {}", self.bounce.seed),
+                                    Some(snap.time),
+                                );
+                            }
                         }
                         if self.kind.has_mcu() {
                             ui.weak("seed 0 is the firmware bounce test train");
@@ -794,20 +1105,22 @@ impl OhmforgeDemo {
                 }
 
                 ui.add_space(8.0);
-                self.profile_bar(ui);
-                self.meter_bar(ui, view_snap);
+                self.profile_bar(ui, Some(snap.time));
+                self.meter_bar(ui, view_snap, Some(snap.time));
 
                 ui.add_space(8.0);
                 readouts(ui, view_snap);
 
                 ui.add_space(14.0);
-                if snap.booting {
+                if view_snap.booting {
                     ui.label("Booting the ESP32-C3 from the fetched ROM and bootloader…");
                 }
                 // The panels draw whether or not the simulation runs: an error
                 // pauses it and shows in the status strip; the instruments keep
                 // the last good readings.
                 {
+                    let prev_div = self.time_div;
+                    let prev_hold = self.scope_hold;
                     let hit = {
                         let view = MeterView {
                             arm: self.arm,
@@ -827,17 +1140,48 @@ impl OhmforgeDemo {
                             &self.session,
                         )
                     };
-                    if self.kind.has_button() && hit.button != self.button {
-                        self.button = hit.button;
-                        self.session.send(Command::SetButton(hit.button));
+                    if (self.time_div - prev_div).abs() > 1e-15 {
+                        self.log(
+                            Level::Info,
+                            Source::Meters,
+                            format!(
+                                "Scope time/div set from {} to {}",
+                                trace::format_time_div(prev_div),
+                                trace::format_time_div(self.time_div)
+                            ),
+                            Some(snap.time),
+                        );
+                    }
+                    if self.scope_hold != prev_hold {
+                        let text = if self.scope_hold {
+                            "Scope hold on"
+                        } else {
+                            "Scope hold off"
+                        };
+                        self.log(Level::Info, Source::Meters, text, Some(snap.time));
+                    }
+                    if pinned.is_none() && self.kind.has_button() && hit.button != self.button {
+                        self.apply_button(hit.button, Some(snap.time));
                     }
                     if let Some(probe) = hit.probe {
-                        self.on_probe(probe, &snap.layout);
+                        self.on_probe(probe, &view_snap.layout);
                     }
                     ui.add_space(12.0);
-                    let now = SimTime::from_secs_f64(snap.time);
-                    self.serial_panel.show(ui, &mut self.monitor, "UART0", now);
-                    crate::digital_ui::show(ui, &snap.consoles, &snap.logic, snap.time);
+                    if pinned.is_some() {
+                        let mut frozen = SerialMonitor::new();
+                        frozen.set_delivery(Delivery::Attached);
+                        frozen.set_baud(view_snap.uart_baud);
+                        for b in &view_snap.uart {
+                            frozen.push_rx(b.at, &[b.byte]);
+                        }
+                        self.serial_panel
+                            .show(ui, &mut frozen, "UART0", SimTime::from_secs_f64(view_snap.time));
+                        crate::digital_ui::show(ui, &view_snap.consoles, &view_snap.logic, view_snap.time);
+                    } else {
+                        let now = SimTime::from_secs_f64(snap.time);
+                        self.serial_panel.show(ui, &mut self.monitor, "UART0", now);
+                        crate::digital_ui::show(ui, &snap.consoles, &snap.logic, snap.time);
+                    }
                 }
             });
 
@@ -874,6 +1218,12 @@ impl OhmforgeDemo {
             ui.ctx().request_repaint_after(Duration::from_millis(16));
         }
     }
+}
+
+/// A slider or drag-value gesture has finished: the pointer was released,
+/// the field lost focus (typed values), or a click changed it in one frame.
+fn control_committed(resp: &egui::Response) -> bool {
+    resp.drag_stopped() || resp.lost_focus() || (resp.changed() && !resp.dragged() && !resp.has_focus())
 }
 
 fn brightness(ma: f64) -> f32 {
@@ -1736,6 +2086,369 @@ mod render_tests {
                 assert!(fit.drawn.right() <= width + 0.5, "{kind:?} at {width}: {:?}", fit.drawn);
             }
         }
+    }
+    /// While a log entry is selected, every sim-derived readout on the page
+    /// stays on that snapshot: the clock, PSU set point, status strip and
+    /// LED figures. Later live changes must not appear in the view.
+    #[test]
+    fn pinned_view_freezes_the_whole_circuit_display() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+            painted_text(&out.shapes)
+        };
+        let started = std::time::Instant::now();
+        app.select(DemoKind::Ne555Astable);
+        loop {
+            frame(&mut app, Vec::new());
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Ne555Astable && !s.booting && s.supply_status.volts > 4.5 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 30, "555 astable did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        while app.snapshots.len() < 2 {
+            frame(&mut app, Vec::new());
+            assert!(started.elapsed().as_secs() < 40, "no snapshots taken");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        app.log(Level::Info, Source::Ui, "Pin marker", None);
+        let id = app.console.log.entries().last().map(|e| e.id).unwrap();
+        frame(&mut app, Vec::new());
+        let snap_id = app.console.log.get(id).and_then(|e| e.snapshot).expect("linked");
+        let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
+        let pinned_t = stored.snap.time;
+        let pinned_ms = format!("{:.3} ms", pinned_t * 1e3);
+        let pinned_vset = format!("{:.2}", stored.snap.supply.volts);
+
+        app.console.select(id);
+        frame(&mut app, Vec::new());
+        assert!(app.pin.is_some());
+
+        let mut set = app.session.snapshot().supply;
+        set.volts = 2.90;
+        app.test_supply = Some(set);
+        loop {
+            frame(&mut app, Vec::new());
+            let live = app.session.snapshot();
+            if live.time > pinned_t + 0.05 && (live.supply.volts - 2.90).abs() < 0.05 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 50, "live supply did not reach 2.90 V");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = frame(&mut app, Vec::new());
+        let live = app.session.snapshot();
+        let live_ms = format!("{:.3} ms", live.time * 1e3);
+        assert_ne!(pinned_ms, live_ms, "need the live clock to have moved");
+        assert!(
+            text.iter().any(|s| s == &pinned_ms),
+            "clock is not the snapshot's {pinned_ms:?} in {text:?}"
+        );
+        assert!(
+            !text.iter().any(|s| s == &live_ms),
+            "live clock {live_ms} leaked into the pinned view"
+        );
+        assert!(
+            text.iter().any(|s| s.contains(&pinned_vset) && !s.contains("2.90")),
+            "Vset should still show the pinned {pinned_vset} V"
+        );
+        assert!(
+            !text
+                .iter()
+                .any(|s| s.contains("2.90 V") && s.contains("outside the rated")),
+            "live PSU warning leaked into the status strip: {text:?}"
+        );
+        let led = format!("LED {:.2} mA", stored.snap.led_ma);
+        assert!(
+            text.iter().any(|s| s == &led),
+            "LED readout is not the snapshot's {led:?}"
+        );
+    }
+
+    /// UART and logic panels are part of the circuit view: they must show
+    /// the pinned moment, not keep scrolling with the live simulation.
+    #[test]
+    fn pinned_view_freezes_serial_output() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+            painted_text(&out.shapes)
+        };
+        let started = std::time::Instant::now();
+        app.select(DemoKind::Clock555);
+        loop {
+            frame(&mut app, Vec::new());
+            if app.session.snapshot().uart.len() >= 8 && app.snapshots.len() >= 2 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 40, "clock demo produced no UART");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        app.log(Level::Info, Source::Ui, "Serial pin", None);
+        let id = app.console.log.entries().last().map(|e| e.id).unwrap();
+        frame(&mut app, Vec::new());
+        let snap_id = app.console.log.get(id).and_then(|e| e.snapshot).expect("linked");
+        let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
+        let pinned_uart: String = stored.snap.uart.iter().map(|b| b.byte as char).collect();
+        let before = stored.snap.uart.len();
+        loop {
+            frame(&mut app, Vec::new());
+            if app.session.snapshot().uart.len() > before {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 50, "UART did not grow past the snapshot");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        app.console.select(id);
+        frame(&mut app, Vec::new());
+        let live_uart: String = app.session.snapshot().uart.iter().map(|b| b.byte as char).collect();
+        let new_suffix = live_uart
+            .strip_prefix(&pinned_uart)
+            .unwrap_or(&live_uart)
+            .trim()
+            .to_owned();
+        assert!(
+            !new_suffix.is_empty(),
+            "need later UART text to look for, live={live_uart:?}"
+        );
+        let text = frame(&mut app, Vec::new());
+        let joined = text.join("\n");
+        assert!(
+            !joined.contains(&new_suffix),
+            "later UART leaked into the pinned serial view: {new_suffix:?} in {joined:?}"
+        );
+    }
+
+    /// Switching demo drops the previous circuit's log (entries, selection,
+    /// leftover footer, and entry-id counter) and starts with a Loaded line
+    /// for the new demo.
+    #[test]
+    fn switching_demo_clears_the_console_for_the_new_circuit() {
+        let mut app = OhmforgeDemo::new();
+        app.log(Level::Info, Source::Ui, "old-demo-marker", None);
+        let old_id = app.console.log.entries().last().map(|e| e.id).unwrap();
+        assert!(old_id.0 >= 1, "the blink load line plus this marker");
+        app.console.select(old_id);
+        app.console.notice("stale footer from the previous demo");
+        app.select(DemoKind::Ne555Astable);
+        let entries: Vec<&str> = app.console.log.entries().map(|e| e.text.as_str()).collect();
+        assert!(
+            !entries.iter().any(|t| t.contains("old-demo-marker")),
+            "previous demo entries remained: {entries:?}"
+        );
+        assert!(
+            !entries.iter().any(|t| t.contains("ESP32-C3 LED blink")),
+            "previous Loaded line remained: {entries:?}"
+        );
+        assert!(
+            entries.iter().any(|t| t.contains("NE555 astable LED flasher")),
+            "missing Loaded line for the new demo: {entries:?}"
+        );
+        assert!(app.console.selected().is_none(), "selection survived the switch");
+        let first = app.console.log.entries().next().expect("new log");
+        assert_eq!(
+            first.id,
+            crate::console::log::EntryId(0),
+            "entry ids should start again"
+        );
+    }
+
+    /// A pot drag (or typed values mid-edit) is sent to the sim as it
+    /// changes, but the log records one Info line for the final value,
+    /// naming the schematic part.
+    #[test]
+    fn committing_a_pot_drag_logs_one_info_entry_naming_the_part() {
+        let mut app = OhmforgeDemo::new();
+        app.select(DemoKind::Dimmer);
+        app.apply_pot(0.21, false, Some(0.0));
+        app.apply_pot(0.40, false, Some(0.0));
+        assert!(
+            app.console.log.entries().all(|e| !e.text.contains("pot set")),
+            "mid-drag pot values were logged"
+        );
+        app.apply_pot(0.47, true, Some(0.1));
+        let logged: Vec<_> = app
+            .console
+            .log
+            .entries()
+            .filter(|e| e.text.contains("pot set"))
+            .collect();
+        assert_eq!(logged.len(), 1, "expected one commit, got {logged:?}");
+        assert_eq!(logged[0].level, Level::Info);
+        assert_eq!(logged[0].source, Source::Ui);
+        assert_eq!(logged[0].text, "RV1 pot set to 47 %");
+    }
+
+    /// Typed or dragged PSU set-point changes log once, at Info, when the
+    /// gesture finishes — not once per intermediate value.
+    #[test]
+    fn committing_vset_logs_the_final_value_once() {
+        let mut app = OhmforgeDemo::new();
+        app.apply_supply_volts(2.0, false, Some(0.0));
+        app.apply_supply_volts(2.9, false, Some(0.0));
+        assert!(
+            app.console.log.entries().all(|e| !e.text.contains("PSU set to")),
+            "intermediate Vset values were logged"
+        );
+        app.apply_supply_volts(2.90, true, Some(0.1));
+        let logged: Vec<_> = app
+            .console
+            .log
+            .entries()
+            .filter(|e| e.text.contains("PSU set to"))
+            .collect();
+        assert_eq!(logged.len(), 1, "expected one commit, got {logged:?}");
+        assert_eq!(logged[0].level, Level::Info);
+        assert_eq!(logged[0].source, Source::Psu);
+        assert_eq!(logged[0].text, "PSU set to 2.90 V");
+    }
+
+    /// Speed, Rs, current limit, the supply switch, bounce and the
+    /// schematic button each produce an Info log naming what changed.
+    #[test]
+    fn other_controls_log_an_info_entry_on_commit() {
+        let mut app = OhmforgeDemo::new();
+        app.select(DemoKind::Ne555Monostable);
+        app.apply_speed(2.0, true, Some(0.0));
+        app.apply_supply_rs(1.0, true, Some(0.0));
+        app.apply_supply_ilimit(0.05, true, Some(0.0));
+        app.apply_supply_on(false, Some(0.0));
+        app.apply_button(true, Some(0.0));
+        app.apply_button(false, Some(0.1));
+        let texts: Vec<String> = app.console.log.entries().map(|e| e.text.clone()).collect();
+        let info = |needle: &str| {
+            let e = app
+                .console
+                .log
+                .entries()
+                .find(|e| e.text.contains(needle))
+                .unwrap_or_else(|| panic!("missing {needle:?} in {texts:?}"));
+            assert_eq!(e.level, Level::Info, "{needle}");
+            e.text.as_str()
+        };
+        assert_eq!(info("Speed set to"), "Speed set to 2.00×");
+        assert_eq!(info("PSU Rs set to"), "PSU Rs set to 1.00 Ω");
+        assert_eq!(info("PSU Ilim set to"), "PSU Ilim set to 50.0 mA");
+        assert_eq!(info("Supply off"), "Supply off");
+        assert_eq!(info("SW1 pressed"), "SW1 pressed");
+        assert_eq!(info("SW1 released"), "SW1 released");
+    }
+
+    /// The Profiles row (meters, scope, PSU) and the other still-silent
+    /// selectors each write one Info line naming the control and the
+    /// previous and new values.
+    #[test]
+    fn profile_and_selector_changes_log_info_entries() {
+        let mut app = OhmforgeDemo::new();
+        let fluke = of_instruments::profile::multimeters()
+            .find(|p| p.id == "fluke.87v")
+            .expect("Fluke 87V");
+        let scope = of_instruments::profile::scopes()
+            .find(|p| p.id == "rigol.ds1054z")
+            .expect("Rigol DS1054Z");
+        let psu = of_instruments::profile::supplies()
+            .find(|p| p.id == "rigol.dp832")
+            .expect("Rigol DP832");
+
+        app.apply_meter_profile(Some(fluke), Some(0.0));
+        app.apply_meter_profile(Some(fluke), Some(0.0));
+        app.apply_scope_profile(Some(scope), Some(0.0));
+        app.apply_psu_profile(Some(psu), Some(0.0));
+        app.apply_meter_profile(None, Some(0.1));
+        app.apply_show_startup(false, Some(0.1));
+        app.apply_show_startup(false, Some(0.1));
+        app.apply_show_startup(true, Some(0.1));
+        app.apply_scope_time_div(50e-3, Some(0.1));
+        app.apply_scope_time_div(50e-3, Some(0.1));
+        app.apply_scope_hold(true, Some(0.1));
+        app.apply_scope_hold(true, Some(0.1));
+        app.apply_scope_hold(false, Some(0.1));
+        app.apply_meter_arm(Some(MeterKind::Volt), Some(0.1));
+        app.apply_meter_arm(Some(MeterKind::Volt), Some(0.1));
+        app.apply_meter_arm(None, Some(0.1));
+        app.apply_meter_arm(Some(MeterKind::Amp), Some(0.1));
+
+        let texts: Vec<String> = app.console.log.entries().map(|e| e.text.clone()).collect();
+        let info = |needle: &str| {
+            let matches: Vec<_> = app.console.log.entries().filter(|e| e.text.contains(needle)).collect();
+            assert_eq!(
+                matches.len(),
+                1,
+                "expected one Info line containing {needle:?}, got {matches:?} in {texts:?}"
+            );
+            assert_eq!(matches[0].level, Level::Info, "{needle}");
+            matches[0]
+        };
+        let meter_lines: Vec<_> = app
+            .console
+            .log
+            .entries()
+            .filter(|e| e.text.contains("Meters profile"))
+            .collect();
+        assert_eq!(
+            meter_lines.iter().map(|e| e.text.as_str()).collect::<Vec<_>>(),
+            [
+                "Meters profile set from Ideal to Fluke 87V",
+                "Meters profile set from Fluke 87V to Ideal"
+            ]
+        );
+        assert!(
+            meter_lines
+                .iter()
+                .all(|e| e.level == Level::Info && e.source == Source::Meters)
+        );
+        let sc = info("Scope profile set from");
+        assert_eq!(sc.source, Source::Meters);
+        assert_eq!(sc.text, "Scope profile set from Ideal to Rigol DS1054Z");
+        let psu_e = info("PSU profile set from");
+        assert_eq!(psu_e.source, Source::Psu);
+        assert_eq!(psu_e.text, "PSU profile set from Ideal to Rigol DP832");
+        assert_eq!(info("Startup animation off").text, "Startup animation off");
+        assert_eq!(info("Startup animation on").text, "Startup animation on");
+        let td = info("Scope time/div set from");
+        assert_eq!(td.source, Source::Meters);
+        assert_eq!(
+            td.text,
+            format!(
+                "Scope time/div set from {} to {}",
+                trace::format_time_div(DEFAULT_TIME_DIV),
+                trace::format_time_div(50e-3)
+            )
+        );
+        assert_eq!(info("Scope hold on").text, "Scope hold on");
+        assert_eq!(info("Scope hold off").text, "Scope hold off");
+        assert_eq!(info("Voltmeter armed").text, "Voltmeter armed");
+        assert_eq!(info("Voltmeter disarmed").text, "Voltmeter disarmed");
+        let amp = info("Ammeter armed");
+        assert_eq!(amp.source, Source::Meters);
+        assert_eq!(amp.text, "Ammeter armed");
     }
 }
 
