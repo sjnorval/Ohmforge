@@ -2271,6 +2271,9 @@ mod render_tests {
             assert!(started.elapsed().as_secs() < 30, "no snapshots taken");
             std::thread::sleep(Duration::from_millis(5));
         }
+        // The finest time/div keeps the window to 50 µs, so live time clears
+        // it after a sliver of sim time, however slowly the runner simulates.
+        apply_time_div(&app.session, &mut app.time_div, TIME_DIVS[0]);
         app.log(Level::Info, Source::Ui, "Scope pin", None);
         let id = app.console.log.entries().last().map(|e| e.id).unwrap();
         frame(&mut app, Vec::new());
@@ -2289,7 +2292,7 @@ mod render_tests {
         let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
-            if app.session.snapshot().time > pinned_t + window + 0.05 {
+            if app.session.snapshot().time > pinned_t + 2.0 * window {
                 break;
             }
             assert!(
