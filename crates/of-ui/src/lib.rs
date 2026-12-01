@@ -22,6 +22,8 @@ mod digital_ui;
 #[cfg(feature = "gui")]
 mod kind;
 #[cfg(feature = "gui")]
+mod kit;
+#[cfg(feature = "gui")]
 mod live;
 #[cfg(feature = "gui")]
 mod meters;
