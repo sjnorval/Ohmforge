@@ -129,28 +129,35 @@ pub const STRIP_HEIGHT: f32 = 24.0;
 #[cfg(feature = "gui")]
 pub fn strip(ui: &mut egui::Ui, log: &StatusLog) -> bool {
     use egui::text::{LayoutJob, TextWrapping};
-    use egui::{Color32, FontId, Sense, TextFormat, vec2};
+    use egui::{FontId, Sense, TextFormat, vec2};
 
-    use crate::theme::LED_RED;
-
-    const AMBER: Color32 = Color32::from_rgb(232, 168, 56);
-    let colour = |l: Level| if l == Level::Error { LED_RED } else { AMBER };
+    // Status colours are theme tokens (Classic: the red and amber it
+    // always used).
+    let pal = crate::theme::current(ui.ctx());
+    let (warn, fail) = (pal.warn, pal.fail);
+    let colour = |l: Level| if l == Level::Error { fail } else { warn };
     let (warnings, errors) = log.counts();
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), STRIP_HEIGHT), Sense::click());
     let painter = ui.painter_at(rect);
     let muted = ui.visuals().weak_text_color();
-    painter.rect_filled(rect, 4.0, ui.visuals().faint_bg_color);
+    // Classic keeps its rounded strip; the Cyber-brutalist one is square
+    // with the panel border.
+    let radius = if pal.radius == 0 { 0.0 } else { 4.0 };
+    painter.rect_filled(rect, radius, ui.visuals().faint_bg_color);
+    if pal.rule != egui::Stroke::NONE {
+        painter.rect_stroke(rect, 0.0, pal.rule, egui::StrokeKind::Inside);
+    }
     let badge = match (errors, warnings) {
         (0, 0) => None,
-        (0, w) => Some((format!("\u{26a0} {w} warning{}", if w == 1 { "" } else { "s" }), AMBER)),
-        (e, 0) => Some((format!("\u{26a0} {e} error{}", if e == 1 { "" } else { "s" }), LED_RED)),
+        (0, w) => Some((format!("\u{26a0} {w} warning{}", if w == 1 { "" } else { "s" }), warn)),
+        (e, 0) => Some((format!("\u{26a0} {e} error{}", if e == 1 { "" } else { "s" }), fail)),
         (e, w) => Some((
             format!(
                 "\u{26a0} {e} error{} \u{00b7} {w} warning{}",
                 if e == 1 { "" } else { "s" },
                 if w == 1 { "" } else { "s" }
             ),
-            LED_RED,
+            fail,
         )),
     };
     let mut x = rect.left() + 8.0;

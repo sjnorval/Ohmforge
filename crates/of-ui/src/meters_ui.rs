@@ -6,7 +6,6 @@ use of_instruments::Reading;
 
 use crate::bench::BenchProfiles;
 use crate::meters::{MeterKind, PlacedMeter, ProbeRef};
-use crate::theme::TEAL;
 
 /// A clickable node on the schematic, in schematic coordinates (the fixed
 /// demos use static strings; the 555 painter borrows its file's).
@@ -61,6 +60,7 @@ pub fn meter_layer(
     view: &MeterView<'_>,
     muted: Color32,
 ) -> Option<ProbeRef> {
+    let live = crate::theme::current(ui.ctx()).data_alt;
     let mut clicked = None;
     if view.arm.is_some() {
         for p in probes {
@@ -69,7 +69,7 @@ pub fn meter_layer(
             let id = ui.scope_id().with(("probe", p.id));
             let r = ui.interact(rect, id, Sense::click());
             let armed_a = view.pending_a == Some(p.id);
-            let color = if r.hovered() || armed_a { TEAL } else { muted };
+            let color = if r.hovered() || armed_a { live } else { muted };
             painter.circle_stroke(c, 4.0, Stroke::new(1.7, color));
             if r.hovered() {
                 r.clone().on_hover_text(p.label);
@@ -93,12 +93,12 @@ pub fn meter_layer(
         };
         let a = point(pa.xy.0, pa.xy.1);
         let b = point(pb.xy.0, pb.xy.1);
-        painter.line_segment([a, b], Stroke::new(1.7, TEAL));
-        painter.circle_filled(a, 3.0, TEAL);
-        painter.circle_filled(b, 3.0, TEAL);
+        painter.line_segment([a, b], Stroke::new(1.7, live));
+        painter.circle_filled(a, 3.0, live);
+        painter.circle_filled(b, 3.0, live);
         let mid = Pos2::new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5 - 8.0);
         let text = view.text(meter.id);
-        painter.text(mid, egui::Align2::CENTER_BOTTOM, text, FontId::monospace(12.0), TEAL);
+        painter.text(mid, egui::Align2::CENTER_BOTTOM, text, FontId::monospace(12.0), live);
     }
     clicked
 }

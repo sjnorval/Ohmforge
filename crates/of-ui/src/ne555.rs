@@ -11,7 +11,6 @@ use crate::meters_ui::{MeterView, ProbePoint, SchematicHit, meter_layer};
 use crate::schematic::draw_psu;
 use crate::schematic::{draw_led, fit_canvas};
 use crate::supply::{self, SupplyStatus};
-use crate::theme::{TEAL, panel};
 use crate::wiring::{self, Component, Direction, Point};
 
 /// What a body draws as, from its file part.
@@ -84,8 +83,8 @@ pub(crate) fn show(
         .iter()
         .find(|c| symbol_of(file, c) == Symbol::Switch)
         .map(|c| c.reference.clone());
-    panel().show(ui, |ui| {
-        ui.label(RichText::new("Schematic").strong());
+    crate::kit::framed(ui, |ui| {
+        ui.label(crate::theme::title(ui, "Schematic"));
         let (probe, pressed) = draw(ui, file, board, brightness, closed, supply, meters);
         hit.probe = probe;
         hit.button = pressed;
@@ -192,9 +191,10 @@ fn draw(
     let mut switches: Vec<(&str, egui::Rect)> = Vec::new();
     let text = ui.visuals().text_color();
     let muted = ui.visuals().weak_text_color();
-    let wire = Stroke::new(1.7, muted);
+    let pal = crate::theme::current(ui.ctx());
+    let wire = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     let on = brightness > 0.02;
-    let lit = Stroke::new(2.0, TEAL);
+    let lit = Stroke::new(2.0, pal.data);
 
     // Nets: the supply rail teal, the output path teal while the LED is lit.
     for net in &board.nets {
@@ -212,7 +212,15 @@ fn draw(
             }
         }
         for j in &route.junctions {
-            painter.circle_filled(pt(*j), 3.0, if stroke == lit { TEAL } else { muted });
+            painter.circle_filled(
+                pt(*j),
+                3.0,
+                if stroke == lit {
+                    pal.data
+                } else {
+                    pal.wire.unwrap_or(muted)
+                },
+            );
         }
     }
 

@@ -344,7 +344,7 @@ impl Console {
 
     fn settings_ui(&mut self, ui: &mut egui::Ui) -> bool {
         let mut s = self.log.settings();
-        crate::theme::panel()
+        crate::theme::panel(ui)
             .fill(Color32::from_rgb(30, 35, 43))
             .show(ui, |ui| {
                 egui::Grid::new("of-console-settings")

@@ -7,7 +7,7 @@ use egui::{
     vec2,
 };
 
-use crate::theme::{LED_RED, TEAL};
+use crate::theme::LED_RED;
 
 /// Invisible hover target with a tooltip, no extra drawing.
 pub fn hover_tooltip(ui: &Ui, rect: Rect, id: &'static str, text: &str) {
@@ -264,7 +264,8 @@ pub fn draw_psu(
     muted: Color32,
 ) -> (Pos2, Pos2, Rect) {
     let box_r = Rect::from_min_size(origin, egui::vec2(78.0, 52.0));
-    let stroke = Stroke::new(1.7, muted);
+    let pal = crate::theme::current(painter.ctx());
+    let stroke = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     painter.rect_stroke(box_r, 2.0, stroke, egui::StrokeKind::Outside);
     let font = FontId::monospace(12.0);
     painter.text(
@@ -284,7 +285,7 @@ pub fn draw_psu(
         egui::Align2::CENTER_CENTER,
         label,
         font.clone(),
-        if on { TEAL } else { muted },
+        if on { pal.data } else { muted },
     );
     if on {
         let ma = amps * 1e3;
@@ -300,7 +301,7 @@ pub fn draw_psu(
             egui::Align2::CENTER_CENTER,
             i_label,
             font,
-            TEAL,
+            pal.data,
         );
     }
     let (plus, minus, inward) = if plus_left {
@@ -316,7 +317,7 @@ pub fn draw_psu(
             -6.0,
         )
     };
-    painter.line_segment([Pos2::new(plus.x + inward, plus.y), plus], Stroke::new(1.7, TEAL));
+    painter.line_segment([Pos2::new(plus.x + inward, plus.y), plus], Stroke::new(1.7, pal.data));
     painter.text(
         Pos2::new(plus.x + inward * 1.6, plus.y),
         if plus_left {
@@ -326,7 +327,7 @@ pub fn draw_psu(
         },
         "+",
         FontId::monospace(11.0),
-        TEAL,
+        pal.data,
     );
     painter.line_segment([Pos2::new(minus.x + inward, minus.y), minus], stroke);
     painter.text(
@@ -349,7 +350,8 @@ pub fn draw_psu(
 /// (left = GPIO side, right = ground side).
 pub fn draw_switch(painter: &egui::Painter, origin: Pos2, closed: bool, muted: Color32) -> (Rect, Pos2, Pos2) {
     let body = Rect::from_min_size(origin, egui::vec2(56.0, 36.0));
-    let stroke = Stroke::new(1.7, muted);
+    let pal = crate::theme::current(painter.ctx());
+    let stroke = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     painter.text(
         Pos2::new(body.center().x, body.top() + 2.0),
         egui::Align2::CENTER_TOP,
@@ -369,7 +371,7 @@ pub fn draw_switch(painter: &egui::Painter, origin: Pos2, closed: bool, muted: C
     if closed {
         painter.line_segment(
             [Pos2::new(left.x + 3.0, mid_y), Pos2::new(right.x - 3.0, mid_y)],
-            Stroke::new(2.0, TEAL),
+            Stroke::new(2.0, pal.data),
         );
     } else {
         painter.line_segment(

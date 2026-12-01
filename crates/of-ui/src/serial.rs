@@ -1,17 +1,12 @@
 //! Serial monitor console panel for egui.
 
-use egui::{Color32, Frame, Key, Margin, RichText, ScrollArea, TextEdit, Ui};
+use egui::{Color32, Key, RichText, ScrollArea, TextEdit, Ui};
 
 use of_core::SimTime;
 use of_instruments::{Delivery, Dir, SerialMonitor};
 
-const PANEL: Color32 = Color32::from_rgb(22, 26, 32);
 const HIT: Color32 = Color32::from_rgb(24, 160, 150);
 const HEX_WIDTH: usize = 16;
-
-pub(crate) fn panel() -> Frame {
-    Frame::new().fill(PANEL).corner_radius(8).inner_margin(Margin::same(14))
-}
 
 fn arrow(dir: Dir) -> &'static str {
     match dir {
@@ -76,7 +71,7 @@ impl Default for SerialMonitorPanel {
 impl SerialMonitorPanel {
     /// Draws the serial monitor inside the current UI region.
     pub fn show(&mut self, ui: &mut Ui, monitor: &mut SerialMonitor, title: &str, sim_now: SimTime) {
-        panel().show(ui, |ui| {
+        crate::kit::framed(ui, |ui| {
             ui.set_min_width(ui.available_width());
 
             ui.horizontal(|ui| {
