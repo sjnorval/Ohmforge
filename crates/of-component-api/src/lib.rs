@@ -276,6 +276,14 @@ pub trait Component: Send {
     /// Current into each pin (A), in `info().pins` order; must sum to zero.
     fn terminal_currents(&self, view: &dyn SolutionView, out: &mut [f64]);
 
+    /// False when [`Self::terminal_currents`] has no model for this part and
+    /// reports zeros (a capacitor's displacement current, a timer chip's
+    /// pins): the moving-current wires then infer them by KCL or show them
+    /// as unknown rather than as 0 A.
+    fn reports_terminal_currents(&self) -> bool {
+        true
+    }
+
     /// Named internal readings, for example `("mode", 1.0)`.
     fn readings(&self, _view: &dyn SolutionView, _out: &mut Vec<(String, f64)>) {}
 
