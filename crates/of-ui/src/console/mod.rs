@@ -5,6 +5,8 @@
 pub mod log;
 #[cfg(feature = "gui")]
 mod panel;
+pub mod snapshots;
+pub mod traces;
 
 #[cfg(feature = "gui")]
 pub use panel::{Console, DEFAULT_WIDTH, SimState};

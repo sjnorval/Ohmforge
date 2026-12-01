@@ -99,6 +99,18 @@ pub(crate) struct Snapshot {
     pub file_meters: Vec<(String, String, String)>,
     /// Bumped on every boot/reset so the UI can drop stale UART.
     pub generation: u64,
+    /// Every net's voltage and every part's pin currents at `time` (time
+    /// travel keeps them; moving-current wires will draw from them).
+    pub circuit: CircuitState,
+}
+
+/// The solved circuit at one instant: node voltages and branch currents.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct CircuitState {
+    /// `(net, volts)`, sorted by net name.
+    pub nodes: Vec<(String, f64)>,
+    /// `(refdes, current into each pin in A)`, pins in the part's order.
+    pub pin_currents: Vec<(String, Vec<f64>)>,
 }
 
 impl Snapshot {
@@ -134,6 +146,7 @@ impl Snapshot {
             file_scopes: Vec::new(),
             file_meters: Vec::new(),
             generation: 0,
+            circuit: CircuitState::default(),
         }
     }
 }
@@ -407,6 +420,7 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
     snap.consoles = s.consoles();
     snap.logic = s.logic();
     snap.layout = s.layout();
+    snap.circuit = s.circuit_state(&snap.layout);
 }
 
 fn worker(rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, start: DemoKind) {

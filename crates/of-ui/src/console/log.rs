@@ -7,6 +7,8 @@
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 
+use super::snapshots::SnapId;
+
 /// How serious an entry is (ordered: `Trace` < ... < `Error`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Level {
@@ -110,6 +112,8 @@ pub struct Entry {
     pub count: u32,
     /// App time of the latest repeat.
     pub last_at: f64,
+    /// The state snapshot taken with it (time travel), once linked.
+    pub snapshot: Option<SnapId>,
 }
 
 /// Console settings (persisted with the desktop preferences).
@@ -255,9 +259,21 @@ impl Log {
             sim,
             count: 1,
             last_at: at,
+            snapshot: None,
         });
         self.trim();
         Some(id)
+    }
+
+    /// Link entry `id` to snapshot `snap`; an entry keeps its first link.
+    pub fn link(&mut self, id: EntryId, snap: SnapId) {
+        let first = self.entries.front().map_or(0, |e| e.id.0);
+        if let Some(i) = id.0.checked_sub(first).and_then(|i| usize::try_from(i).ok())
+            && let Some(e) = self.entries.get_mut(i).filter(|e| e.id == id)
+            && e.snapshot.is_none()
+        {
+            e.snapshot = Some(snap);
+        }
     }
 
     /// Drop every entry (ids keep counting).

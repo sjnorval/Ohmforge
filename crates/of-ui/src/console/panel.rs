@@ -80,9 +80,39 @@ impl Console {
         }
     }
 
-    /// Record a message (see [`Log::push`]).
-    pub fn push(&mut self, level: Level, source: Source, text: impl Into<String>, at: f64, sim: Option<f64>) {
-        self.log.push(level, source, text, at, sim);
+    /// Record a message (see [`Log::push`]); its id, unless below the capture level.
+    pub fn push(
+        &mut self,
+        level: Level,
+        source: Source,
+        text: impl Into<String>,
+        at: f64,
+        sim: Option<f64>,
+    ) -> Option<EntryId> {
+        self.log.push(level, source, text, at, sim)
+    }
+
+    /// The entry the user clicked: time travel pins the view to it.
+    pub fn selected(&self) -> Option<EntryId> {
+        self.selected
+    }
+
+    /// Select an entry, as a click does.
+    #[cfg(test)]
+    pub fn select(&mut self, id: EntryId) {
+        self.selected = Some(id);
+        self.note = None;
+    }
+
+    /// Back to live (the Live button, Esc).
+    pub fn clear_selection(&mut self) {
+        self.selected = None;
+        self.note = None;
+    }
+
+    /// Show `text` in the footer (until the next click or export).
+    pub fn notice(&mut self, text: impl Into<String>) {
+        self.note = Some(text.into());
     }
 
     pub fn open(&mut self) {
@@ -117,8 +147,13 @@ impl Console {
         if !typing && tilde {
             self.open = !self.open;
         }
-        if self.open && escape && !typing {
-            self.open = false;
+        // Esc returns a pinned view to live first, then closes the panel.
+        if escape && !typing {
+            if self.selected.is_some() || self.note.is_some() {
+                self.clear_selection();
+            } else if self.open {
+                self.open = false;
+            }
         }
         let t = ctx.animate_bool_with_time_and_easing(
             Id::unique("of-console-slide"),
@@ -279,23 +314,24 @@ impl Console {
             });
         if let Some(id) = clicked {
             self.selected = if self.selected == Some(id) { None } else { Some(id) };
+            self.note = None;
         }
         ui.add_space(6.0);
         let footer = match (&self.note, self.selected.and_then(|id| self.log.get(id))) {
             (Some(n), _) => n.clone(),
             (None, Some(e)) => format!(
-                "Selected #{}  {}{}",
+                "Viewing #{}  {}{}\u{b7} Live or Esc returns",
                 e.id.0,
                 e.sim.map(|t| format!("sim {:.6} s  ", t)).unwrap_or_default(),
                 if e.count > 1 {
-                    format!("\u{d7}{} until {:.3} s", e.count, e.last_at)
+                    format!("\u{d7}{} until {:.3} s  ", e.count, e.last_at)
                 } else {
                     String::new()
                 }
             ),
             (None, None) if self.log.is_empty() => "Nothing logged yet \u{b7} ~ to close".to_owned(),
             (None, None) => format!(
-                "{} shown \u{b7} ~ to close \u{b7} click an entry to select it",
+                "{} shown \u{b7} ~ to close \u{b7} click an entry to see that moment",
                 rows.len()
             ),
         };
@@ -342,7 +378,7 @@ impl Console {
                         );
                         ui.end_row();
                     });
-                ui.weak("Snapshots are for stepping back to an entry's state (coming next).");
+                ui.weak("Click a log entry to see the circuit at that moment, within this memory budget.");
             });
         if s != self.log.settings() {
             self.log.set_settings(s);
@@ -538,5 +574,41 @@ mod tests {
         assert_eq!(paused.button(), ("Resume sim", true));
         // Disabled exactly when the main Play/Pause is (error or booting).
         assert_eq!(failed.button(), ("Resume sim", false));
+    }
+    /// Esc first returns a pinned (time-travel) view to live, even with the
+    /// panel closed, and only then closes the panel.
+    #[test]
+    fn esc_returns_to_live_before_closing_the_panel() {
+        use super::super::log::{Level, Settings, Source};
+        use super::{Console, DEFAULT_WIDTH};
+        let mut c = Console::new(Settings::default(), DEFAULT_WIDTH);
+        let id = c.push(Level::Warn, Source::Ui, "PSU low for U1", 0.0, None).unwrap();
+        let ctx = egui::Context::default();
+        let esc = || egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let press = |c: &mut Console| {
+            let mut out = ctx.run_ui(esc(), |ui| {
+                c.show(ui.ctx(), SimState::default());
+            });
+            out.textures_delta.clear();
+        };
+        c.open();
+        c.select(id);
+        c.notice("No snapshot of entry #3 in memory (older than the snapshot budget keeps)");
+        press(&mut c);
+        assert_eq!((c.selected(), c.open, c.note.as_deref()), (None, true, None));
+        press(&mut c);
+        assert!(!c.open);
+        c.select(id);
+        press(&mut c);
+        assert_eq!((c.selected(), c.open), (None, false));
     }
 }
