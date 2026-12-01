@@ -2379,15 +2379,21 @@ mod render_tests {
         let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
         let pinned_uart: String = stored.snap.uart.iter().map(|b| b.byte as char).collect();
         let before = stored.snap.uart.len();
-        // Each wait has its own budget, so a slow earlier phase on a busy CI
-        // runner cannot starve this one.
+        // The firmware prints once per 100 ms gate of sim time, so judge the
+        // wait in sim time: a loaded runner can simulate at 0.002x real time.
+        // The wall-clock limit only catches a stalled simulation.
         let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
-            if app.session.snapshot().uart.len() > before {
+            let live = app.session.snapshot();
+            if live.uart.len() > before {
                 break;
             }
-            assert!(waited.elapsed().as_secs() < 60, "UART did not grow past the snapshot");
+            assert!(
+                live.time - stored.snap.time < 0.5,
+                "UART did not grow within 0.5 s of sim time past the snapshot"
+            );
+            assert!(waited.elapsed().as_secs() < 300, "simulation stalled before UART grew");
             std::thread::sleep(Duration::from_millis(5));
         }
         app.console.select(id);
