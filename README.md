@@ -76,7 +76,7 @@ An open-source, true-to-life ESP32 circuit simulator written in Rust, with built
 | `of-web` | WASM entry point |
 | `of-cli` | `ohmforge` headless runner |
 
-Other folders: `parts/` (CC-BY-SA-4.0 parts library), `firmware/` (small test firmware, see [`firmware/README.md`](firmware/README.md)), `circuits/` (CC-BY-SA-4.0 circuit files, see [`circuits/README.md`](circuits/README.md)), `scripts/` (riscv-tests, ESP ROM fetch and ngspice golden-data helpers), `docs/` (design, plan, roadmap and UX research), `rfcs/` (design proposals), `assets/` (logo, icons, and the [startup animation](assets/startup/README.md)), `.github/workflows/` (CI: fmt, clippy, cargo-deny, tests on Linux/Windows/macOS, wasm, GUI and riscv-tests).
+Other folders: `parts/` (CC-BY-SA-4.0 parts library), `firmware/` (small test firmware, see [`firmware/README.md`](firmware/README.md)), `circuits/` (CC-BY-SA-4.0 circuit files, see [`circuits/README.md`](circuits/README.md)), `scripts/` (riscv-tests, ESP ROM fetch and ngspice golden-data helpers), `docs/` (design, plan, roadmap and UX research), `rfcs/` (design proposals), `assets/` (logo, icons, the [brand artwork](assets/brand/README.md) (CC-BY-SA-4.0), and the [startup animation](assets/startup/README.md)), `.github/workflows/` (CI: fmt, clippy, cargo-deny, tests on Linux/Windows/macOS, wasm, GUI and riscv-tests).
 
 ## Building
 
@@ -108,6 +108,8 @@ New to Ohmforge? [Your first schematic](docs/src/guide/first-schematic.md) previ
 Code: [GNU AGPL-3.0-or-later](LICENSE). If you distribute Ohmforge or a modified version, or offer it to users over a network, you must share the full source under the same licence. For closed-source commercial use, ask about a separate commercial licence.
 
 Parts data, circuit files, artwork and docs: CC-BY-SA-4.0 ([parts/LICENSE.md](parts/LICENSE.md), [circuits/LICENSE.md](circuits/LICENSE.md)). See [NOTICE](NOTICE).
+
+Fonts: the optional Cyber-brutalist theme bundles [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (no-ligature build), © The JetBrains Mono Project Authors, under the SIL Open Font License 1.1 ([assets/fonts/JetBrainsMono-OFL.txt](assets/fonts/JetBrainsMono-OFL.txt)).
 
 Contributions are accepted under the Developer Certificate of Origin; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
