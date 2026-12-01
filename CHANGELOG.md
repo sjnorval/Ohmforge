@@ -130,6 +130,8 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Fixed
 
+- **ESP ROM downloads in CI:** `scripts/fetch-esp-rom-elfs.sh` retries transient HTTP errors (including non-standard codes such as 618) and GitHub Actions caches the pinned ROM tarball and bootloader, verifying SHA-256 before reuse.
+
 - **Pause shows at once:** pausing the simulation now updates the Play/Pause button straight away; before, a paused worker published no new snapshot, so the button kept saying *Pause* until something else changed.
 - **No false error at start-up:** the worker's `booting` placeholder, set while it builds the first simulation, no longer shows for a moment as *Simulation paused: booting* in the status strip (and now the log) on demos that need no ROM.
 
