@@ -131,6 +131,7 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Fixed
 
+- **Time travel left the scope on live time:** while a log entry is selected, the scope and file-scope plots (axis ticks, now-cursor and traces) use the snapshot's time window, even if Hold still has a later live buffer. Play, Reset and Speed stay live.
 - **Time travel showed a mixed live/pinned view:** clicking a log entry now freezes the clock, PSU set points, status strip, serial monitor and logic analysers at that snapshot as well; later live warnings and UART no longer continue on the page. Switching demo clears the previous circuit's log (entries, filters, selection, footer note and entry ids) so the new demo starts fresh.
 
 - **ESP ROM downloads in CI:** `scripts/fetch-esp-rom-elfs.sh` retries transient HTTP errors (including non-standard codes such as 618) and GitHub Actions caches the pinned ROM tarball and bootloader, verifying SHA-256 before reuse.
