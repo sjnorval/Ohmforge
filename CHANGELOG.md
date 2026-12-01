@@ -126,6 +126,7 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Fixed
 
+- **LED blink demo is visibly 1 Hz:** the desktop blink demo ran the 250 µs test firmware, so GPIO8 toggled at 2 kHz and the 2 ms display average made the LED look steadily half-on. It now runs a bare-metal image that sleeps in `wfi` and toggles GPIO8 every 500 ms (1 Hz: 500 ms on, 500 ms off), at 1× wall-clock, and draws 16 mA from 3V3 while the CPU is idle. The 250 µs `firmware/esp32c3-blinky` image stays for the SoC tests.
 - **Pause shows at once:** pausing the simulation now updates the Play/Pause button straight away; before, a paused worker published no new snapshot, so the button kept saying *Pause* until something else changed.
 - **No false error at start-up:** the worker's `booting` placeholder, set while it builds the first simulation, no longer shows for a moment as *Simulation paused: booting* in the status strip (and now the log) on demos that need no ROM.
 
