@@ -14,7 +14,7 @@ An open-source, true-to-life ESP32 circuit simulator written in Rust, with built
 ## Goals
 
 - Run unmodified ESP32 firmware (ESP-IDF, Arduino-ESP32, esp-hal, MicroPython) against a SPICE-grade analog circuit, in one deterministic simulation. MicroPython on the ESP32-C3 is scheduled in P4 ([`docs/design/micropython.md`](docs/design/micropython.md)).
-- Native desktop app and a WASM web app from one codebase. Firmware is written in your editor, not inside Ohmforge ([`docs/design/editor-integration.md`](docs/design/editor-integration.md)).
+- Native desktop app today, and a WASM web app from the same simulation core (`of-web` is still a stub; planned in P4). Firmware is written in your editor, not inside Ohmforge ([`docs/design/editor-integration.md`](docs/design/editor-integration.md)).
 - Every part is a real, orderable part, so the BOM, cost (ZAR) and build checklist come straight from the design.
 
 ## Planned changes: base engine and plug-in components
@@ -66,14 +66,14 @@ An open-source, true-to-life ESP32 circuit simulator written in Rust, with built
 | `of-soc-esp32c3`, `of-soc-esp32` | SoC memory maps and peripherals (ESP32-C3 first) |
 | `of-firmware` | ELF loading, ESP flash images and partition tables (DWARF later) |
 | `of-plugin-wasm` | Sandboxed WASM component host |
-| `of-instruments` | Measurement service and instruments: scope, logic analyser, decoders, multimeter, logger; serial monitor model (`SerialMonitor`, lean console) and the E5a measurement-service core (signals, sample rings, statistics), real-world profiles with ± bands and instrument loading (E5f: Fluke 87V, Rigol DS1054Z, Rigol DP832; data in `parts/instruments/`, chosen in the desktop's Profiles row); E5g: a logic analyser with the Saleae Logic 8 profile, `d(..)` signals (VCD wires in `ohmforge run --log`) and a UART console that decodes a TX pin (`ohmforge run --uart`, the ESP32-C3's U0TXD on GPIO21, and desktop console and logic analyser panels); the instruments to do, phase E5 in P3, #49, RFC 0004. The bench PSU becomes a component (E2) |
+| `of-instruments` | Measurement service and instruments: scope, logic analyser, decoders, multimeter, logger; serial monitor model (`SerialMonitor`, lean console) and the E5a measurement-service core (signals, sample rings, statistics), real-world profiles with ± bands and instrument loading (E5f: Fluke 87V, Rigol DS1054Z, Rigol DP832; data in `parts/instruments/`, chosen in the desktop's Profiles row); E5g: a logic analyser with the Saleae Logic 8 profile, `d(..)` signals (VCD wires in `ohmforge run --log`) and a UART console that decodes a TX pin (`ohmforge run --uart`, the ESP32-C3's U0TXD on GPIO21, and desktop console and logic analyser panels). E5a to E5g are on `main` (#49, RFC 0004 Accepted; listed follow-ups remain). The bench PSU is a component (`bench.psu`), not an instrument |
 | `of-engine` | Base engine: builds components and circuit files into the solvers, checks the circuit, runs the kernel (E2, #62; circuit files E4, #48) |
 | `of-bom` | Bill of materials, costing, CSV export |
 | `of-kicad` | KiCad netlist and schematic export |
 | `of-gdb` | GDB remote protocol |
-| `of-ui` | egui views (schematic, breadboard, panels, the `~` log console) |
+| `of-ui` | egui views (schematic, instrument panels, the `~` log console) |
 | `of-app` | Desktop app (`--features gui` for the window) |
-| `of-web` | WASM entry point |
+| `of-web` | WASM entry point (P4; three-line stub on `main`) |
 | `of-cli` | `ohmforge` headless runner |
 
 Other folders: `parts/` (CC-BY-SA-4.0 parts library), `firmware/` (small test firmware, see [`firmware/README.md`](firmware/README.md)), `circuits/` (CC-BY-SA-4.0 circuit files, see [`circuits/README.md`](circuits/README.md)), `scripts/` (riscv-tests, ESP ROM fetch and ngspice golden-data helpers), `docs/` (design, plan, roadmap and UX research), `rfcs/` (design proposals), `assets/` (logo, icons, and the [startup animation](assets/startup/README.md)), `.github/workflows/` (CI: fmt, clippy, cargo-deny, tests on Linux/Windows/macOS, wasm, GUI and riscv-tests).
@@ -122,7 +122,7 @@ Contributions are accepted under the Developer Certificate of Origin; see [CONTR
 
 ## Roadmap
 
-The planned path from the work already on `main` through to 1.0 is below.
+How the crates and runtime fit together, and a snapshot of what is still planned, is in [`docs/architecture.md`](docs/architecture.md). The planned path from the work already on `main` through to 1.0 is below.
 
 | Phase | Status | What it covers | Release |
 | --- | --- | --- | --- |
@@ -130,9 +130,11 @@ The planned path from the work already on `main` through to 1.0 is below.
 | RISC-V core (phase one) | ✅ Done | RV32IMC, 75 of 77 riscv-tests | n/a |
 | P1 Analog core | ✅ Done | DC, AC and transient analyses within 1 % of ngspice | n/a |
 | P2 ESP32-C3 MVP | 🚧 In progress | Boot, GPIO, ADC, PWM, UART, live demo, BOM | 0.1 |
-| P3 Breadth | 📋 Planned | Classic ESP32, I2C/SPI, breadboard, examples and sharing, engine E4–E6, part creator | 0.2 |
+| P3 Breadth | 📋 Planned | Classic ESP32, I2C/SPI, breadboard, examples and sharing, engine E6, part creator | 0.2 |
 | P4 Own Xtensa core and web | 📋 Planned | Own Xtensa core, web app, Wi-Fi, MicroPython on the C3, Verilog-A sidecar | 0.3 |
 | P5 Realism | 📋 Planned | Monte Carlo, thermal model, fault injection, IBIS, converter switch mode | 0.4 |
 | P6 1.0 | 📋 Planned | Stable API, ESP32-S3 and ESP32-C6, standalone part creator | 1.0 |
 
 The full checklist is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+The architecture diagrams were generated with [Archify](https://github.com/tt-a1i/archify) by [tt-a1i](https://github.com/tt-a1i) (Apache License 2.0). Thank you — details and links are in [`docs/architecture.md`](docs/architecture.md#acknowledgements).
