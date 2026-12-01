@@ -4,7 +4,7 @@ This page shows how the crates and runtime on `main` fit together, and which pie
 
 ## How Ohmforge works
 
-The following diagram reflects the code on `main` at [`52ce0bf`](https://github.com/sjnorval/Ohmforge/commit/52ce0bf75dfcefb92b7f305ad169a9144c254fef) (the log-console merge, PR #104). Current `main` has moved on only by the operating-envelope roadmap item (PR #105) and a Dependabot lockfile bump (PR #106); the runtime structure is unchanged.
+The following diagram reflects the code on `main` at [`52ce0bf`](https://github.com/sjnorval/Ohmforge/commit/52ce0bf75dfcefb92b7f305ad169a9144c254fef) (the log-console merge, PR #104). Current `main` has since gained the operating-envelope roadmap item (PR #105), a Dependabot lockfile bump (PR #106) and time travel in the log console (PR #107). The how-it-works diagram does not yet show time travel and should be regenerated in a later pass; the rest of the runtime picture is unchanged.
 
 A circuit file (`*.circuit.toml`), the parts library, firmware (by path and SHA-256) and the fetched ESP32-C3 ROM (never committed) are loaded by `of-circuit`, `of-parts` and `of-firmware`. Those become a `Session` on the picosecond `Kernel` in `of-engine` / `of-core`. The analog MNA solver (`of-analog`) and the ESP32-C3 plus RISC-V core (`of-soc-esp32c3`, `of-cpu-riscv`) run as engines under that kernel; GPIO, ADC and LEDC pads couple them. Instruments and the BOM (`of-instruments`, `of-bom`) record probes from the session. The bench PSU is a component, not an instrument.
 
@@ -22,11 +22,11 @@ On the desktop, a worker thread owns the session and ticks the kernel. The UI th
 
 ## What's coming
 
-The planned-work diagram is a snapshot as of 1 December 2026. It is sourced from `docs/ROADMAP.md`, `docs/DESIGN_AND_PLAN.md` and the stub crates on `main` at `52ce0bf`, plus in-flight work already agreed (time travel, moving-current wires, and the operating envelope, which landed as a roadmap item in PR #105 later the same day). It is not a live checklist; prefer [`docs/ROADMAP.md`](ROADMAP.md) for current boxes.
+The planned-work diagram is a snapshot as of 1 December 2026. It is sourced from `docs/ROADMAP.md`, `docs/DESIGN_AND_PLAN.md` and the stub crates on `main` at `52ce0bf`, plus work that was in flight that day (time travel, moving-current wires, and the operating envelope, which landed as a roadmap item in PR #105). Time travel has since landed in PR #107; the diagram still shows it as in progress (amber) and should be regenerated in a later pass. It is not a live checklist; prefer [`docs/ROADMAP.md`](ROADMAP.md) for current boxes.
 
-Grey outlined nodes are already on `main`. Amber is in progress. Green nodes are planned, tagged *next*, *P2 next*, *P3*, *P4*, *P4 later* or *later*. Each later slice sits in the column of the existing component it hooks into (UI work under `of-ui`, engine and sidecars under Session, wire and analog views under `of-analog`, SoC and bus work under the C3). The log console from PR #104 is already on `main`, so it is not shown as planned.
+Grey outlined nodes are already on `main`. Amber is in progress. Green nodes are planned, tagged *next*, *P2 next*, *P3*, *P4*, *P4 later* or *later*. Each later slice sits in the column of the existing component it hooks into (UI work under `of-ui`, engine and sidecars under Session, wire and analog views under `of-analog`, SoC and bus work under the C3). The log console from PR #104 is already on `main`, so it is not shown as planned. Time travel from PR #107 is also on `main` now, but this snapshot still paints it as in progress.
 
-- **In flight and next:** time travel (snapshots at a log `EntryId`; budget settings already exist, the snapshot ring does not), then moving-current wires (signal-flow G1), then the live operating envelope (a two-axis map of the schematic's knobs, not the later P4 sweep-file shmoo reports). Remaining P2 Arduino / ESP-IDF demos also sit here.
+- **In flight and next:** time travel landed in #107 (still shown amber here until the diagram is regenerated). Next: moving-current wires (signal-flow G1), then the live operating envelope (a two-axis map of the schematic's knobs, not the later P4 sweep-file shmoo reports). Remaining P2 Arduino / ESP-IDF demos also sit here.
 - **P3 Breadth (exit 0.2):** classic ESP32 through a QEMU sidecar (`of-cpu-qemu-ipc`, `of-soc-esp32` are empty stubs; QEMU is never linked), I2C/SPI buses, the editor control API and `of-gdb`, a breadboard view, the part creator and E6, KiCad / HTML BOM, sweep files (S1), and examples, packs and checks.
 - **P4 (exit 0.3):** `of-web` in the browser, an in-tree Xtensa core that replaces the sidecar where possible, sweep reports including shmoo plots (S2), a Wi-Fi virtual radio and MicroPython. Later in P4: a Verilog-A sidecar and slow-motion edge travel along wires (G4–G7).
 - **P5 Realism (0.4) and P6 1.0:** Monte Carlo, thermal and hardware-in-the-loop work, then a stable plugin WASM SDK, ESP32-S3 and ESP32-C6, and a standalone part creator.
@@ -35,7 +35,7 @@ Grey outlined nodes are already on `main`. Amber is in progress. Green nodes are
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="architecture/ohmforge-planned.svg">
   <source media="(prefers-color-scheme: light)" srcset="architecture/ohmforge-planned-light.svg">
-  <img src="architecture/ohmforge-planned-light.svg" alt="Ohmforge planned work, snapshot of 1 December 2026: existing crates greyed, time travel in progress, and later phases grouped under the components they attach to." width="992">
+  <img src="architecture/ohmforge-planned-light.svg" alt="Ohmforge planned work, snapshot of 1 December 2026: existing crates greyed, time travel shown in progress (it has since landed in PR #107; regenerate this diagram later), and later phases grouped under the components they attach to." width="992">
 </picture>
 </p>
 

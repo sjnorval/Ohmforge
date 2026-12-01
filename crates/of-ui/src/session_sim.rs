@@ -972,6 +972,27 @@ impl SessionSim {
             .collect()
     }
 
+    /// Every net's voltage and every part's pin currents from the latest
+    /// solution (nets that the analog solver does not know are left out).
+    pub(crate) fn circuit_state(&mut self, layout: &[PartPins]) -> crate::live::CircuitState {
+        let mut nets: Vec<&str> = layout
+            .iter()
+            .flat_map(|p| p.pins.iter().map(|(_, net)| net.as_str()))
+            .filter(|n| !n.is_empty())
+            .collect();
+        nets.sort_unstable();
+        nets.dedup();
+        let nodes = nets
+            .into_iter()
+            .filter_map(|n| self.s.value(&format!("v({n})")).map(|v| (n.to_owned(), v)))
+            .collect();
+        let pin_currents = layout
+            .iter()
+            .filter_map(|p| self.s.terminal_currents(&p.refdes).map(|c| (p.refdes.clone(), c)))
+            .collect();
+        crate::live::CircuitState { nodes, pin_currents }
+    }
+
     /// Sample `meter`'s signal from the next sample on.
     pub(crate) fn watch_meter(&mut self, meter: &Multimeter) {
         self.meters.watch_default(meter.signal.clone());
