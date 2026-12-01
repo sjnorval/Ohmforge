@@ -193,6 +193,7 @@ impl TraceArchive {
         self.led.capture(pts)
     }
 
+    #[cfg(feature = "gui")]
     pub fn capture_file_scopes(
         &mut self,
         traces: &crate::session_sim::ScopeTraces,
@@ -219,6 +220,7 @@ impl TraceArchive {
     }
 }
 
+#[cfg(feature = "gui")]
 pub fn materialize_file_scopes(segs: &[(String, Vec<(String, TraceSeg)>)]) -> crate::session_sim::ScopeTraces {
     segs.iter()
         .map(|(name, chans)| {
