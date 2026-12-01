@@ -1,10 +1,11 @@
 //! Time travel on the desktop: what a state snapshot holds, and the banner
 //! that says the view is pinned. Snapshots are taken in [crate::OhmforgeDemo]
 //! every snapshot interval and on every warning or error; clicking a log
-//! entry pins the schematic, meters, PSU readout and scope to its snapshot
-//! while the simulation carries on (or stays paused) underneath.
+//! entry pins the whole circuit view (schematic, meters, PSU, scope, clock,
+//! serial and logic) to its snapshot while the simulation carries on (or
+//! stays paused) underneath.
 
-use std::mem::size_of;
+use std::mem::{size_of, size_of_val};
 
 use egui::{Align2, Area, Color32, Context, Frame, Id, Margin, Order, RichText, Stroke, vec2};
 use of_instruments::profile::Readback;
@@ -16,7 +17,6 @@ use crate::theme::TEAL;
 
 /// What the pinned view draws: the frame's snapshot after the bench
 /// profiles (so readings are those the live view showed) and its PSU band.
-/// UART, consoles and logic analysers stay live and are not kept.
 /// Scope traces live in shared chunks ([TraceSeg]), not in snap.
 #[derive(Clone)]
 pub(crate) struct ViewFrame {
@@ -32,9 +32,6 @@ impl ViewFrame {
         let led = traces.capture_led(&snap.led_trace);
         let file_scopes = traces.capture_file_scopes(&snap.file_scopes);
         let mut snap = snap.clone();
-        snap.uart = Vec::new();
-        snap.consoles = Vec::new();
-        snap.logic = Vec::new();
         snap.led_trace = Vec::new();
         snap.file_scopes = Vec::new();
         Self {
@@ -81,6 +78,21 @@ impl Footprint for ViewFrame {
                 .pin_currents
                 .iter()
                 .map(|(r, c)| str_bytes(r) + size_of::<Vec<f64>>() + c.len() * size_of::<f64>())
+                .sum::<usize>()
+            + s.uart.len() * size_of::<of_soc_esp32c3::UartByte>()
+            + s.consoles
+                .iter()
+                .map(|c| str_bytes(&c.title) + str_bytes(&c.text) + size_of::<usize>())
+                .sum::<usize>()
+            + s.logic
+                .iter()
+                .map(|(title, la)| {
+                    str_bytes(title)
+                        + la.channels
+                            .iter()
+                            .map(|ch| size_of_val(ch) + ch.edges.len() * size_of::<(f64, bool)>())
+                            .sum::<usize>()
+                })
                 .sum::<usize>()
     }
 
