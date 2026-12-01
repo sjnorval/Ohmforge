@@ -132,6 +132,7 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 ### Fixed
 
 - **LED blink demo is visibly 1 Hz:** the desktop blink demo ran the 250 µs test firmware, so GPIO8 toggled at 2 kHz and the 2 ms display average made the LED look steadily half-on. It now runs a bare-metal image that sleeps in `wfi` and toggles GPIO8 every 500 ms (1 Hz: 500 ms on, 500 ms off), at 1× wall-clock, and draws 16 mA from 3V3 while the CPU is idle. The 250 µs `firmware/esp32c3-blinky` image stays for the SoC tests.
+- **Time travel left the scope on live time:** while a log entry is selected, the scope and file-scope plots (axis ticks, now-cursor and traces) use the snapshot's time window, even if Hold still has a later live buffer. Play, Reset and Speed stay live.
 - **Time travel showed a mixed live/pinned view:** clicking a log entry now freezes the clock, PSU set points, status strip, serial monitor and logic analysers at that snapshot as well; later live warnings and UART no longer continue on the page. Switching demo clears the previous circuit's log (entries, filters, selection, footer note and entry ids) so the new demo starts fresh.
 
 - **ESP ROM downloads in CI:** `scripts/fetch-esp-rom-elfs.sh` retries transient HTTP errors (including non-standard codes such as 618) and GitHub Actions caches the pinned ROM tarball and bootloader, verifying SHA-256 before reuse.
