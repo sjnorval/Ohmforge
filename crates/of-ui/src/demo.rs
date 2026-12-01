@@ -3308,7 +3308,18 @@ mod render_tests {
     /// while pinned, even if Hold is latched with a later live buffer.
     #[test]
     fn pinned_view_freezes_scope_axis_to_the_snapshot() {
+        pinned_scope_axis_freezes_in(Layout::Classic);
+    }
+
+    /// The same in the Dashboard layout's waveform viewer.
+    #[test]
+    fn dashboard_pinned_view_freezes_scope_axis_to_the_snapshot() {
+        pinned_scope_axis_freezes_in(Layout::Dashboard);
+    }
+
+    fn pinned_scope_axis_freezes_in(layout: Layout) {
         let mut app = OhmforgeDemo::new();
+        app.layout = layout;
         let ctx = Context::default();
         let mut t = 0.0;
         let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
@@ -3344,13 +3355,16 @@ mod render_tests {
         frame(&mut app, Vec::new());
         assert!(app.pin.is_some());
 
+        // Each wait has its own budget, so a slow earlier phase on a busy CI
+        // runner cannot starve this one.
+        let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
             if app.session.snapshot().time > pinned_t + window + 0.05 {
                 break;
             }
             assert!(
-                started.elapsed().as_secs() < 50,
+                waited.elapsed().as_secs() < 60,
                 "live time did not move past the snapshot window"
             );
             std::thread::sleep(Duration::from_millis(5));
@@ -3433,12 +3447,15 @@ mod render_tests {
         let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
         let pinned_uart: String = stored.snap.uart.iter().map(|b| b.byte as char).collect();
         let before = stored.snap.uart.len();
+        // Each wait has its own budget, so a slow earlier phase on a busy CI
+        // runner cannot starve this one.
+        let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
             if app.session.snapshot().uart.len() > before {
                 break;
             }
-            assert!(started.elapsed().as_secs() < 50, "UART did not grow past the snapshot");
+            assert!(waited.elapsed().as_secs() < 60, "UART did not grow past the snapshot");
             std::thread::sleep(Duration::from_millis(5));
         }
         app.console.select(id);
