@@ -971,6 +971,14 @@ impl OhmforgeDemo {
                         readings: &view_snap.meter_readings,
                         bench: self.bench,
                     };
+                    // While pinned, don't feed or update the live Hold
+                    // buffer: the plot must stay on the snapshot.
+                    let mut frozen_hold = None;
+                    let held = if self.pin.is_some() {
+                        &mut frozen_hold
+                    } else {
+                        &mut self.held_scope
+                    };
                     instruments(
                         ui,
                         view_snap,
@@ -978,7 +986,7 @@ impl OhmforgeDemo {
                         &view,
                         &mut self.time_div,
                         &mut self.scope_hold,
-                        &mut self.held_scope,
+                        held,
                         &self.session,
                     )
                 };
@@ -1090,13 +1098,21 @@ impl OhmforgeDemo {
                         };
                         crate::kit::Panel::new("Waveform viewer").dot(live).show(ui, |ui| {
                             let prev = (self.time_div, self.scope_hold);
+                            // While pinned, don't feed or update the live Hold
+                            // buffer: the plot must stay on the snapshot.
+                            let mut frozen_hold = None;
+                            let held = if self.pin.is_some() {
+                                &mut frozen_hold
+                            } else {
+                                &mut self.held_scope
+                            };
                             scope_contents(
                                 ui,
                                 view_snap,
                                 self.kind,
                                 &mut self.time_div,
                                 &mut self.scope_hold,
-                                &mut self.held_scope,
+                                held,
                                 &self.session,
                                 DASH_SCOPE_H,
                             );
@@ -2222,6 +2238,26 @@ fn apply_time_div(session: &LiveSession, time_div: &mut f64, new: f64) {
     session.send(Command::SetScopeWindow(trace::visible_window(new)));
 }
 
+/// Visible plot range ending at `time` (or starting at 0 if the span would go negative).
+fn scope_window(time: f64, time_div: f64) -> (f64, f64) {
+    let window = trace::visible_window(time_div);
+    let start = (time - window).max(0.0);
+    (start, start + window)
+}
+
+/// X-axis tick labels the scope paints for that window (5 divisions).
+#[cfg(test)]
+fn scope_axis_labels(time: f64, time_div: f64) -> Vec<String> {
+    let (start, end) = scope_window(time, time_div);
+    let span = (end - start).max(1e-12);
+    (0..=5)
+        .map(|i| {
+            let t = start + span * f64::from(i) / 5.0;
+            trace::format_axis_time(t, span).0
+        })
+        .collect()
+}
+
 fn instruments(
     ui: &mut Ui,
     snap: &Snapshot,
@@ -2310,9 +2346,7 @@ fn scope_contents(
         let held = held_scope.as_ref();
         let time = held.map(|h| h.time).unwrap_or(snap.time);
         let trace_src: &[(f64, f64)] = held.map(|h| h.trace.as_slice()).unwrap_or(snap.led_trace.as_slice());
-        let window = trace::visible_window(*time_div);
-        let start = (time - window).max(0.0);
-        let end = start + window;
+        let (start, end) = scope_window(time, *time_div);
         let (min_y, max_y, y_step) = scope_scale(kind);
         let zoom = scope(
             ui,
@@ -2340,9 +2374,7 @@ fn scope_contents(
 /// samples, and each meter's reading.
 fn file_instruments(ui: &mut Ui, snap: &Snapshot, time_div: &mut f64, session: &LiveSession, plot_h: f32) {
     {
-        let window = trace::visible_window(*time_div);
-        let start = (snap.time - window).max(0.0);
-        let end = start + window;
+        let (start, end) = scope_window(snap.time, *time_div);
         for (reference, chans) in &snap.file_scopes {
             for (name, pts) in chans {
                 ui.label(RichText::new(format!("{reference} \u{00b7} {name}")).strong());
@@ -3269,6 +3301,97 @@ mod render_tests {
         assert!(
             text.iter().any(|s| s == &led),
             "LED readout is not the snapshot's {led:?}"
+        );
+    }
+
+    /// The scope axis, now-cursor and trace window stay on the snapshot
+    /// while pinned, even if Hold is latched with a later live buffer.
+    #[test]
+    fn pinned_view_freezes_scope_axis_to_the_snapshot() {
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(2184.0, 1261.0))),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+            painted_text(&out.shapes)
+        };
+        let started = std::time::Instant::now();
+        while app.snapshots.len() < 2 {
+            frame(&mut app, Vec::new());
+            assert!(started.elapsed().as_secs() < 30, "no snapshots taken");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        app.log(Level::Info, Source::Ui, "Scope pin", None);
+        let id = app.console.log.entries().last().map(|e| e.id).unwrap();
+        frame(&mut app, Vec::new());
+        let snap_id = app.console.log.get(id).and_then(|e| e.snapshot).expect("linked");
+        let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
+        let pinned_t = stored.display_snap().time;
+        let time_div = app.time_div;
+        let window = trace::visible_window(time_div);
+
+        app.console.select(id);
+        frame(&mut app, Vec::new());
+        assert!(app.pin.is_some());
+
+        loop {
+            frame(&mut app, Vec::new());
+            if app.session.snapshot().time > pinned_t + window + 0.05 {
+                break;
+            }
+            assert!(
+                started.elapsed().as_secs() < 50,
+                "live time did not move past the snapshot window"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let live = app.session.snapshot();
+        // A live Hold buffer must not win over the pinned snapshot.
+        app.scope_hold = true;
+        app.held_scope = Some(HeldScope {
+            time: live.time,
+            trace: live.led_trace.clone(),
+        });
+        let text = frame(&mut app, Vec::new());
+        let pinned_labels = scope_axis_labels(pinned_t, time_div);
+        let live_labels = scope_axis_labels(live.time, time_div);
+        for label in &pinned_labels {
+            assert!(
+                text.iter().any(|s| s == label),
+                "scope axis missing snapshot tick {label:?} (pinned t={pinned_t}); got {text:?}"
+            );
+        }
+        let leaked: Vec<_> = live_labels
+            .iter()
+            .filter(|l| !pinned_labels.contains(l))
+            .filter(|l| text.iter().any(|s| s == *l))
+            .cloned()
+            .collect();
+        assert!(
+            leaked.is_empty(),
+            "live scope axis leaked into the pinned view: {leaked:?} (live t={}, labels {live_labels:?}) in {text:?}",
+            live.time
+        );
+        let pinned_ms = format!("{:.3} ms", pinned_t * 1e3);
+        let live_ms = format!("{:.3} ms", live.time * 1e3);
+        assert_ne!(pinned_ms, live_ms, "need the live clock to have moved");
+        assert!(
+            text.iter().any(|s| s == &pinned_ms),
+            "clock is not the snapshot's {pinned_ms:?}"
+        );
+        assert!(
+            !text.iter().any(|s| s == &live_ms),
+            "live clock {live_ms} leaked into the pinned view"
         );
     }
 
