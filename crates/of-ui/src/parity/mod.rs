@@ -292,11 +292,11 @@ fn idle_golden_path() -> PathBuf {
         .join(format!("{IDLE_GOLDEN}.trace.txt"))
 }
 
-/// The shipped blink file keeps the ESP32-C3's 23 mA supply current. Its
-/// trace is a separate, reviewed golden: everything but the PSU current
-/// matches the idle-draw-off blink exactly, and the PSU current is higher by
-/// `quiescent_a` times the rail over 3.3 V (just under 23 mA, as the rail
-/// sits a few mV under 3.3 V).
+/// The shipped blink file keeps the ESP32-C3's 16 mA supply current (CPU
+/// idle in wfi). Its trace is a separate, reviewed golden: everything but
+/// the PSU current matches the idle-draw-off blink exactly, and the PSU
+/// current is higher by `quiescent_a` times the rail over 3.3 V (just under
+/// 16 mA, as the rail sits a few mV under 3.3 V).
 #[test]
 fn shipped_blink_file_matches_the_idle_draw_golden() {
     let mut sim = file::start(Demo::Blink, file::IdleDraw::AsShipped).expect("blink file");
@@ -327,7 +327,7 @@ fn shipped_blink_file_matches_the_idle_draw_golden() {
         assert!((on.1 - off.1).abs() < 0.05, "LED current moved by {} mA", on.1 - off.1);
         let extra = on.2 - off.2;
         assert!(
-            (22.8..=23.0).contains(&extra),
+            (15.8..=16.0).contains(&extra),
             "idle draw adds {extra} mA at t = {}",
             on.0
         );

@@ -135,10 +135,10 @@ fn shipped_demos_keep_the_idle_draw_and_name_their_boot() {
         assert_eq!(
             u1.params.get("quiescent_a"),
             // ESP32-C3 datasheet v2.5, Table 5-8, 160 MHz: 23 mA with the CPU
-            // running, 16 mA for button-irq and the clock counter, which
-            // sleep in `wfi`.
+            // running, 16 mA for blink, button-irq and the clock counter,
+            // which sleep in `wfi`.
             Some(&of_circuit::ParamValue::Number(
-                if matches!(d.name, "button-irq" | "esp32c3-555-clock") {
+                if matches!(d.name, "blink" | "button-irq" | "esp32c3-555-clock") {
                     0.016
                 } else {
                     0.023

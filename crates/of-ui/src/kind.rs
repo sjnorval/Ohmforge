@@ -62,7 +62,9 @@ impl DemoKind {
 
     pub(crate) fn hint(self) -> &'static str {
         match self {
-            Self::Blink => "Bundled bare-metal firmware toggles GPIO8. No ROM download required.",
+            Self::Blink => {
+                "Bundled bare-metal firmware blinks GPIO8 at 1 Hz (500 ms on, 500 ms off). No ROM download required."
+            }
             Self::Dimmer => "esp-hal reads the pot on GPIO2 (ADC) and sets a 1 kHz LEDC duty on GPIO8.",
             Self::Fade => "esp-hal fades the LED on GPIO8 up and down in hardware (LEDC, 5 kHz).",
             Self::ButtonPoll => {

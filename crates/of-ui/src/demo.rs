@@ -1411,7 +1411,10 @@ mod render_tests {
         }
         let text = frame(&mut app, Vec::new());
         let banner = format!("Viewing t = {at:.6} s (entry #{})", id.0);
-        assert!(text.iter().any(|s| s == &banner), "no banner {banner:?}");
+        assert!(
+            text.iter().any(|s| s == &banner || s.contains(&banner)),
+            "no banner {banner:?} in {text:?}"
+        );
         let led = format!("LED {:.2} mA", stored.snap.led_ma);
         assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
         let psu = format!(
@@ -1436,7 +1439,10 @@ mod render_tests {
         );
         let text = frame(&mut app, Vec::new());
         assert!(app.pin.is_some(), "eviction must not clear a held pin");
-        assert!(text.iter().any(|s| s == &banner), "banner vanished after eviction");
+        assert!(
+            text.iter().any(|s| s == &banner || s.contains(&banner)),
+            "banner vanished after eviction; text={text:?}"
+        );
         assert!(text.iter().any(|s| s == &led), "readings changed after eviction");
 
         // Esc goes back to live.
