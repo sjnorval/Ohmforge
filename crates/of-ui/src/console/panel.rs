@@ -115,6 +115,18 @@ impl Console {
         self.note = Some(text.into());
     }
 
+    /// Start a fresh log for a newly loaded circuit: entries, ids, filters,
+    /// selection, footer note and pause. The panel stays open and its
+    /// saved settings (width, capture level, snapshot budget) stay put.
+    pub fn reset_for_circuit(&mut self) {
+        self.log.reset();
+        self.filter = Filter::default();
+        self.auto_scroll = true;
+        self.selected = None;
+        self.note = None;
+        self.saving = None;
+    }
+
     pub fn open(&mut self) {
         self.open = true;
     }
@@ -610,5 +622,36 @@ mod tests {
         c.select(id);
         press(&mut c);
         assert_eq!((c.selected(), c.open), (None, false));
+    }
+    /// A demo switch starts a fresh console: no leftover entries, filters,
+    /// selection, footer note, pause counter or entry ids.
+    #[test]
+    fn reset_for_a_new_circuit_starts_the_log_fresh() {
+        use super::super::log::{EntryId, Filter, Level, Settings, Source};
+        use super::{Console, DEFAULT_WIDTH};
+        let mut c = Console::new(Settings::default(), DEFAULT_WIDTH);
+        let id = c.push(Level::Warn, Source::Ui, "old entry", 0.0, None).unwrap();
+        c.open();
+        c.select(id);
+        c.notice("stale footer from the previous demo");
+        c.filter.search = "old".into();
+        c.filter.min_level = Level::Error;
+        c.filter.set_source(Source::Psu, false);
+        c.log.pause();
+        c.log.push(Level::Info, Source::Ui, "while paused", 1.0, None);
+        c.auto_scroll = false;
+        c.reset_for_circuit();
+        assert!(c.log.is_empty(), "entries remained");
+        assert_eq!(c.selected(), None);
+        assert_eq!(c.note.as_deref(), None);
+        assert_eq!(c.filter, Filter::default());
+        assert!(!c.log.is_paused());
+        assert!(c.auto_scroll);
+        assert!(c.open, "the open panel should stay open");
+        assert_eq!(
+            c.push(Level::Info, Source::Ui, "fresh", 0.0, None),
+            Some(EntryId(0)),
+            "entry ids should start again"
+        );
     }
 }

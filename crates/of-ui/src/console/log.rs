@@ -284,6 +284,13 @@ impl Log {
         }
     }
 
+    /// Drop every entry and start ids from zero (a new circuit was loaded).
+    pub fn reset(&mut self) {
+        self.entries.clear();
+        self.next_id = 0;
+        self.paused = None;
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
