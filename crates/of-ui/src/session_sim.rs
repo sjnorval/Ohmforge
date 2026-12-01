@@ -986,9 +986,16 @@ impl SessionSim {
             .into_iter()
             .filter_map(|n| self.s.value(&format!("v({n})")).map(|v| (n.to_owned(), v)))
             .collect();
+        // Parts without a current model (capacitors, the NE555) would report
+        // zeros; leave them out so the moving-current wires infer them by KCL.
         let pin_currents = layout
             .iter()
-            .filter_map(|p| self.s.terminal_currents(&p.refdes).map(|c| (p.refdes.clone(), c)))
+            .filter_map(|p| {
+                if !self.s.reports_terminal_currents(&p.refdes) {
+                    return None;
+                }
+                self.s.terminal_currents(&p.refdes).map(|c| (p.refdes.clone(), c))
+            })
             .collect();
         crate::live::CircuitState { nodes, pin_currents }
     }
@@ -2027,6 +2034,69 @@ mod tests {
         assert!((3.0..4.5).contains(&(analytic * 1e3)), "{} mA", analytic * 1e3);
         // Same current, opposite sign, if the leads are swapped.
         assert!((amps_through(&mut s, "led_a", "gpio8", "R1") + analytic).abs() < 1e-9);
+    }
+
+    /// COD-13: the solved blink circuit balances at every part and every
+    /// net. U1's GPIO8 pad sources the LED current from its 3V3 pin (on top
+    /// of the 23 mA quiescent draw), as a real pad does.
+    #[test]
+    fn blink_circuit_state_balances_every_part_and_net() {
+        let mut s = start(DemoKind::Blink, StartOptions::default()).expect("blink needs no ROM");
+        s.advance(125e-6).unwrap();
+        let layout = s.layout();
+        let state = s.circuit_state(&layout);
+        let led = amps_through(&mut s, "gpio8", "led_a", "R1");
+        assert!(led > 1e-3, "LED lit at 125 us: {led} A");
+        let pins = |r: &str| {
+            state
+                .pin_currents
+                .iter()
+                .find(|(x, _)| x == r)
+                .map(|(_, c)| c.clone())
+                .unwrap_or_else(|| panic!("{r} pin currents"))
+        };
+        let part = |r: &str| layout.iter().find(|p| p.refdes == r).expect("part");
+        let u1 = pins("U1");
+        let at = |r: &str, pin: &str| {
+            let k = part(r).pins.iter().position(|(p, _)| p == pin).expect("pin");
+            pins(r)[k]
+        };
+        // The quiescent draw leaves through GND (current into GND is negative).
+        let iq = -at("U1", "GND");
+        assert!(iq >= 0.0, "U1 GND: {u1:?}");
+        assert!((at("U1", "GPIO8") + led).abs() < 1e-9, "GPIO8 sources the LED: {u1:?}");
+        assert!(
+            (at("U1", "3V3") - (iq + led)).abs() < 1e-9,
+            "3V3 draws iq + LED: {u1:?}"
+        );
+        assert!(u1.iter().sum::<f64>().abs() < 1e-9, "U1 KCL: {u1:?}");
+        // Each net's pin currents sum to zero.
+        let mut nets: std::collections::BTreeMap<&str, f64> = std::collections::BTreeMap::new();
+        for p in &layout {
+            let c = pins(&p.refdes);
+            for ((_, net), i) in p.pins.iter().zip(&c) {
+                *nets.entry(net.as_str()).or_default() += i;
+            }
+        }
+        for (net, sum) in nets {
+            assert!(sum.abs() < 1e-9, "net {net}: pin currents sum to {sum} A");
+        }
+    }
+
+    /// Parts without a current model are left out of the circuit state
+    /// rather than reported as 0 A.
+    #[test]
+    fn unmodelled_parts_report_no_pin_currents() {
+        let Some(mut s) = start(DemoKind::Ne555Astable, StartOptions::default()) else {
+            return;
+        };
+        s.advance(1e-3).unwrap();
+        let layout = s.layout();
+        let state = s.circuit_state(&layout);
+        let has = |r: &str| state.pin_currents.iter().any(|(x, _)| x == r);
+        assert!(has("R1") && has("PSU"), "{:?}", state.pin_currents);
+        assert!(!has("C1"), "C1 has no current model");
+        assert!(!has("U1"), "the NE555 has no current model");
     }
 
     #[test]

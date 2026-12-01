@@ -19,7 +19,7 @@ pub(crate) fn show(
 ) -> SchematicHit {
     let mut hit = SchematicHit::default();
     panel().show(ui, |ui| {
-        ui.label(RichText::new("Schematic").strong());
+        crate::wire_flow::title(ui, meters.wires);
         hit = draw(ui, board, brightness, closed, supply, meters);
         ui.horizontal(|ui| {
             let pct = (brightness * 100.0).round() as i32;
@@ -285,6 +285,7 @@ fn draw(
             xy: (96.0, 252.0),
         },
     ];
+    crate::wire_flow::paint(ui, &painter, "button", board, meters.wires, |p| fit.screen(p.x, p.y));
     let probe = meter_layer(ui, point, &painter, &probes, meters, muted);
     SchematicHit { button, probe }
 }

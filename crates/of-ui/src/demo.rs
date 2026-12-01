@@ -70,6 +70,8 @@ pub struct OhmforgeDemo {
     scope_hold: bool,
     held_scope: Option<HeldScope>,
     show_startup_animation: bool,
+    /// Moving-current wires on the schematic (COD-13; off by default).
+    show_current_flow: bool,
     /// Real-world profiles of the meters, scope and PSU readout (ideal by default).
     bench: BenchProfiles,
     /// The parts on the bench supply's + rail that state a supply range.
@@ -161,6 +163,7 @@ impl OhmforgeDemo {
             lag_changed_at: None,
             fits_stale: true,
             show_startup_animation: prefs.show_startup_animation,
+            show_current_flow: prefs.show_current_flow,
         };
         demo.log_loaded();
         demo
@@ -269,6 +272,34 @@ impl OhmforgeDemo {
     fn save_console_prefs(&mut self) {
         let mut prefs = crate::prefs::load();
         prefs.console = crate::prefs::ConsolePrefs::from_settings(self.console.log.settings(), self.console.width());
+        if let Err(err) = crate::prefs::save(&prefs) {
+            self.log(
+                Level::Error,
+                Source::Ui,
+                format!("Could not save preferences: {err}"),
+                None,
+            );
+        }
+    }
+
+    /// The header's "Current flow" box: saved, and logged on a change.
+    fn current_flow_toggle(&mut self, ui: &mut Ui, sim: f64) {
+        let mut on = self.show_current_flow;
+        let r = ui.checkbox(&mut on, "Current flow").on_hover_text(
+            "Tint each wire by its voltage and move dots along it with the conventional current; hover a wire for V and I",
+        );
+        if !r.changed() {
+            return;
+        }
+        self.show_current_flow = on;
+        let text = if on {
+            "Current flow view on"
+        } else {
+            "Current flow view off"
+        };
+        self.log(Level::Info, Source::Ui, text, Some(sim));
+        let mut prefs = crate::prefs::load();
+        prefs.show_current_flow = on;
         if let Err(err) = crate::prefs::save(&prefs) {
             self.log(
                 Level::Error,
@@ -602,6 +633,8 @@ impl OhmforgeDemo {
                             );
                         }
                     }
+                    ui.add_space(12.0);
+                    self.current_flow_toggle(ui, snap.time);
                 });
                 ui.add_space(4.0);
                 ui.weak(self.kind.hint());
@@ -809,12 +842,18 @@ impl OhmforgeDemo {
                 // the last good readings.
                 {
                     let hit = {
+                        // The wires draw the same snapshot as the rest of the view.
+                        let wires = self
+                            .show_current_flow
+                            .then(|| crate::wire_flow::Overlay::new(self.kind, view_snap, pinned.is_some()))
+                            .flatten();
                         let view = MeterView {
                             arm: self.arm,
                             pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
                             meters: &self.meters,
                             readings: &view_snap.meter_readings,
                             bench: self.bench,
+                            wires: wires.as_ref(),
                         };
                         instruments(
                             ui,
@@ -902,7 +941,7 @@ fn readouts(ui: &mut Ui, snap: &Snapshot) {
     });
 }
 
-fn schematic(
+pub(crate) fn schematic(
     ui: &mut Ui,
     kind: DemoKind,
     current: f64,
@@ -1701,6 +1740,7 @@ mod render_tests {
                 meters: &[],
                 readings: &[],
                 bench: BenchProfiles::default(),
+                wires: None,
             };
             for width in [980.0, 470.0, 320.0] {
                 let ctx = Context::default();

@@ -20,7 +20,7 @@ pub(crate) fn show(
 ) -> SchematicHit {
     let mut hit = SchematicHit::default();
     panel().show(ui, |ui| {
-        ui.label(RichText::new("Schematic").strong());
+        crate::wire_flow::title(ui, meters.wires);
         hit = draw(ui, board, brightness, position, supply, meters);
         ui.horizontal(|ui| {
             let pct = (brightness * 100.0).round() as i32;
@@ -349,6 +349,8 @@ fn draw(
             },
         ]);
     }
+    let canvas = if position.is_some() { "dimmer" } else { "fade" };
+    crate::wire_flow::paint(ui, &painter, canvas, board, meters.wires, |p| fit.screen(p.x, p.y));
     let probe = meter_layer(ui, point, &painter, &probes, meters, muted);
     SchematicHit { button: false, probe }
 }

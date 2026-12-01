@@ -17,6 +17,9 @@ pub struct AppPrefs {
     /// without changing this value.
     #[serde(default = "default_true")]
     pub show_startup_animation: bool,
+    /// Moving-current wires on the schematic (COD-13); off by default.
+    #[serde(default)]
+    pub show_current_flow: bool,
     /// The `~` log console.
     #[serde(default)]
     pub console: ConsolePrefs,
@@ -81,6 +84,7 @@ impl Default for AppPrefs {
     fn default() -> Self {
         Self {
             show_startup_animation: true,
+            show_current_flow: false,
             console: ConsolePrefs::default(),
         }
     }
@@ -244,6 +248,23 @@ mod tests {
             (c.max_entries, c.capture_level),
             (500, Settings::default().capture_level)
         );
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn current_flow_is_off_by_default_and_round_trips() {
+        let path = temp_prefs_path("current-flow");
+        assert!(!AppPrefs::default().show_current_flow);
+        // A file from before the setting keeps it off.
+        fs::write(&path, "show_startup_animation = true\n").unwrap();
+        assert!(!load_from(&path).show_current_flow);
+        let prefs = AppPrefs {
+            show_current_flow: true,
+            ..AppPrefs::default()
+        };
+        save_to(&path, &prefs).unwrap();
+        assert_eq!(load_from(&path), prefs);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_dir(path.parent().unwrap());
     }
