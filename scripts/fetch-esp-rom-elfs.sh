@@ -27,41 +27,82 @@ BL_FILE="espflash-$ESPFLASH-esp32c3-bootloader.bin"
 BL_SHA256=7c04141e1fd8da5a391e8004ffe3d8ee8e20eeb5baf9bd3abc05c03a17b1ed09
 BL_URL="https://raw.githubusercontent.com/esp-rs/espflash/$ESPFLASH/espflash/resources/bootloaders/esp32c3-bootloader.bin"
 
+# curl --retry alone does not retry non-standard codes such as HTTP 618.
+# --retry-all-errors plus --fail-with-body does; a short outer loop also
+# covers wget, which has no equivalent retries.
 download() { # url file
-  if command -v curl >/dev/null; then
-    curl -fsSL --retry 3 -o "$2" "$1"
-  else
-    wget -q -O "$2" "$1"
-  fi
+  local url="$1" dest="$2" attempt=0 max=3
+  while [ "$attempt" -lt "$max" ]; do
+    attempt=$((attempt + 1))
+    if command -v curl >/dev/null; then
+      if curl -sSL --fail-with-body --retry 5 --retry-all-errors \
+          --retry-delay 2 --retry-max-time 120 -o "$dest" "$url"; then
+        return 0
+      fi
+    elif command -v wget >/dev/null; then
+      if wget -q -O "$dest" "$url"; then
+        return 0
+      fi
+    else
+      echo "error: need curl or wget to download $url" >&2
+      exit 1
+    fi
+    echo "warning: download attempt $attempt/$max failed for $url" >&2
+    if [ "$attempt" -lt "$max" ]; then
+      sleep $((2 * attempt))
+    fi
+  done
+  echo "error: failed to download $url after $max attempts" >&2
+  exit 1
 }
-check() { # file sha256
-  local got
+
+digest() { # file -> sha256 on stdout
   if command -v sha256sum >/dev/null; then
-    got="$(sha256sum "$1" | cut -d' ' -f1)"
+    sha256sum "$1" | cut -d' ' -f1
   else
-    got="$(shasum -a 256 "$1" | cut -d' ' -f1)"
-  fi
-  if [ "$got" != "$2" ]; then
-    echo "error: $(basename "$1") has SHA-256 $got, expected $2" >&2; exit 1
+    shasum -a 256 "$1" | cut -d' ' -f1
   fi
 }
 
+check() { # file sha256 (fatal)
+  local got
+  got="$(digest "$1")"
+  if [ "$got" != "$2" ]; then
+    echo "error: $(basename "$1") has SHA-256 $got, expected $2" >&2
+    exit 1
+  fi
+}
+
+check_ok() { # file sha256 -> 0 if it matches
+  [ -f "$1" ] && [ "$(digest "$1")" = "$2" ]
+}
+
+# Reuse a cached file only after SHA-256 matches; otherwise delete and fetch again.
+ensure() { # url file sha256
+  if check_ok "$2" "$3"; then
+    echo "$(basename "$2") already in $OUT (SHA-256 ok)"
+    return 0
+  fi
+  if [ -f "$2" ]; then
+    echo "warning: $(basename "$2") failed SHA-256 check; re-downloading" >&2
+    rm -f "$2"
+  fi
+  download "$1" "$2"
+  check "$2" "$3"
+}
+
 mkdir -p "$OUT"
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-if [ -f "$OUT/esp32c3_rev3_rom.elf" ]; then
-  echo "esp-rom-elfs $RELEASE already in $OUT"
-else
-  download "$URL" "$tmp/$TARBALL"
-  check "$tmp/$TARBALL" "$SHA256"
-  tar -xzf "$tmp/$TARBALL" -C "$OUT"
+if ! { check_ok "$OUT/$TARBALL" "$SHA256" && [ -f "$OUT/esp32c3_rev3_rom.elf" ]; }; then
+  ensure "$URL" "$OUT/$TARBALL" "$SHA256"
+  tar -xzf "$OUT/$TARBALL" -C "$OUT"
   echo "unpacked esp-rom-elfs $RELEASE into $OUT"
-fi
-if [ -f "$OUT/$BL_FILE" ]; then
-  echo "$BL_FILE already in $OUT"
 else
-  download "$BL_URL" "$tmp/$BL_FILE"
-  check "$tmp/$BL_FILE" "$BL_SHA256"
-  mv "$tmp/$BL_FILE" "$OUT/$BL_FILE"
+  echo "esp-rom-elfs $RELEASE already in $OUT (SHA-256 ok)"
+fi
+if check_ok "$OUT/$BL_FILE" "$BL_SHA256"; then
+  echo "$BL_FILE already in $OUT (SHA-256 ok)"
+else
+  ensure "$BL_URL" "$OUT/$BL_FILE" "$BL_SHA256"
   echo "fetched $BL_FILE into $OUT"
 fi
 echo "run: cargo test -p of-soc-esp32c3 --test rom_boot --test esp_hal_blinky"
