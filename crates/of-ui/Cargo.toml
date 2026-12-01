@@ -25,6 +25,7 @@ of-engine = { workspace = true, optional = true }
 of-components = { workspace = true, optional = true }
 of-firmware = { workspace = true, optional = true }
 of-parts = { workspace = true, optional = true }
+of-bom = { workspace = true, optional = true }
 of-soc-esp32c3 = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
@@ -52,6 +53,7 @@ gui = [
     "dep:of-firmware",
     "dep:of-instruments",
     "dep:of-parts",
+    "dep:of-bom",
     "dep:of-soc-esp32c3",
     "dep:image",
     "dep:serde",

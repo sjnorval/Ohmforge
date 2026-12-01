@@ -2193,6 +2193,7 @@ dependencies = [
  "egui",
  "image",
  "of-analog",
+ "of-bom",
  "of-circuit",
  "of-component-api",
  "of-components",
