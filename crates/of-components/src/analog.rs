@@ -49,8 +49,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    BiasedCurrentSource, Bjt, BjtModel, Capacitor, Diode, DiodeModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
-    Resistor,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, DcMotor, DcMotorModel, Diode, DiodeModel, Inductor,
+    JunctionCapacitor, MosModel, Mosfet, Resistor,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
@@ -635,6 +635,22 @@ pub fn add_placement(
             c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
             name
         }
+        "motor" => {
+            let p = r.all(&["load", "j_load"]);
+            let known = ["r", "l", "ke", "kt", "vb", "tc", "b", "j"];
+            note(
+                &mut warnings,
+                p.keys()
+                    .filter(|k| !known.contains(&k.as_str()) && k.as_str() != "tnom")
+                    .cloned()
+                    .collect(),
+            );
+            let mut m = DcMotor::new(&name, nodes[0], nodes[1], DcMotorModel::from_params(&p));
+            m.load = pl.params.get("load").copied().unwrap_or(0.0);
+            m.j_load = pl.params.get("j_load").copied().unwrap_or(0.0).max(0.0);
+            c.add(m)?;
+            name
+        }
         "photodiode" => {
             let (dm, unknown) = DiodeModel::from_params(&with_tnom(r.all(&[
                 "area",
@@ -893,6 +909,39 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
                     let _ = writeln!(cards, "C{name}_gd {d} {g} {cj0:e}");
                 }
                 writeln!(cards, "M{name} {nets} {s} m{name} W={w:e} L={l:e}")
+            }
+            "motor" => {
+                let p = r.all(&["load", "j_load"]);
+                let m = DcMotorModel::from_params(&p);
+                let load = pl.params.get("load").copied().unwrap_or(0.0);
+                let j = m.j + pl.params.get("j_load").copied().unwrap_or(0.0).max(0.0);
+                let mut pins = nets.split_whitespace();
+                let (a, k) = (pins.next().unwrap_or("0"), pins.next().unwrap_or("0"));
+                // The armature and the shaft as linear primitives: node
+                // {name}_w carries the speed in rad/s, J is a capacitor and
+                // K·i charges it. The brush drop and dry friction reverse with
+                // direction, which needs B sources; they are given for ngspice
+                // in comments, so the deck here is the linear part.
+                let _ = writeln!(
+                    cards,
+                    "* {name}: brushed DC motor, speed v({name}_w) in rad/s. Not in this linear deck, for ngspice:\n\
+                     * (in series between L{name} and E{name}_emf) B{name}_vb {name}_3 {name}_3b V={vb:e}*I(V{name}_s)/sqrt(1e-4+I(V{name}_s)^2)\n\
+                     * B{name}_tc {name}_w 0 I={tc:e}*V({name}_w)/sqrt(1+V({name}_w)^2)",
+                    vb = m.vb,
+                    tc = m.tc
+                );
+                let _ = writeln!(cards, "V{name}_s {a} {name}_1 0");
+                let _ = writeln!(cards, "R{name} {name}_1 {name}_2 {:e}", m.r.max(1e-6));
+                let _ = writeln!(cards, "L{name} {name}_2 {name}_3 {:e}", m.l.max(1e-12));
+                let _ = writeln!(cards, "E{name}_emf {name}_3 {k} {name}_w 0 {:e}", m.ke);
+                let _ = writeln!(cards, "F{name}_t 0 {name}_w V{name}_s {:e}", m.ke);
+                let _ = writeln!(cards, "C{name}_j {name}_w 0 {j:e}");
+                if m.b > 0.0 {
+                    let _ = writeln!(cards, "R{name}_b {name}_w 0 {:e}", 1.0 / m.b);
+                } else {
+                    let _ = writeln!(cards, "R{name}_b {name}_w 0 1e12");
+                }
+                writeln!(cards, "I{name}_load {name}_w 0 {load:e}")
             }
             "photodiode" => {
                 let _ = writeln!(

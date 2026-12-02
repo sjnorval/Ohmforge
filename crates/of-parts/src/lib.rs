@@ -227,6 +227,7 @@ pub const ANALOG_KINDS: &[&str] = &[
     "nmos",
     "pmos",
     "photodiode",
+    "motor",
     "load",
     "switch",
     "potentiometer",

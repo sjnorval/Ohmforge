@@ -1,0 +1,120 @@
+# Mabuchi FA-130RA-2270 brushed DC hobby motor, 1.5 V nominal (1.5 to 3 V).
+# Datasheet: Mabuchi FA-130RA sheet (2005), performance table, FA-130RA-2270
+# row at 1.5 V constant: no load 9100 r/min, 0.20 A; maximum efficiency
+# 6990 r/min, 0.66 A, 0.59 mN·m, 0.43 W; stall 2.55 mN·m, 2.20 A. The same
+# numbers are on product.mabuchi-motor.com (FA-130RA-2270).
+# Terminals from the end-cap drawing: (+) and (−), 8.5 mm apart.
+#
+# Ohmforge's own fit of the linear motor model (of-analog DcMotor):
+#   V = R·i + L·di/dt + Vb + Ke·ω,   J·dω/dt = Kt·i − Tc − T_load
+# solved exactly from the no-load and stall points (Kt = Ke in SI units):
+# - ke = Ts / (Is − I0) = 2.55 mN·m / 2.0 A (the torque line's slope);
+# - tc = ke · I0, the friction that the no-load current overcomes;
+# - r = ke · ω0 / (Is − I0) and vb = V − Is · r. ke from the slope is 12 %
+#   below what the no-load speed alone would give (V − I0·R) / ω0, so the
+#   no-load speed needs a drop that does not grow with current: vb 0.163 V,
+#   brush and commutator drop plus losses that the table cannot separate.
+#   With vb = 0 the viscous term would have to be negative.
+# - The maximum-efficiency row is then a check, not a fit input: the model
+#   gives 6995 r/min, 0.663 A and 0.432 W at 0.59 mN·m.
+# - l and j are not on the datasheet and are estimates: j = 1.3e-7 kg·m²
+#   from a 12.5 mm, 10 mm long three-pole armature (about 6.7 g), giving a
+#   mechanical time constant J·R/K² = 49 ms; l = 0.2 mH (τe = L/R = 0.33 ms,
+#   inside the 0.1 to 5 mH usual for this size). Override them from a
+#   measurement (locked-rotor current rise, free-run spin-up).
+# Benches: crates/of-components/tests/fa130_datasheet.rs.
+format = 1
+
+[part]
+id = "mabuchi.fa-130ra-2270"
+name = "FA-130RA-2270 brushed DC motor, 1.5 V"
+category = "electromechanical/motor"
+datasheet = "https://product.mabuchi-motor.com/detail.html?id=9"
+model = "rust:dc-motor"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.motor", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "+"
+kind = "passive"
+[[pin]]
+number = "2"
+name = "-"
+kind = "passive"
+
+[electrical]
+voltage = { min = 1.5, typ = 1.5, max = 3.0, unit = "V", note = "operating range, 1.5 V nominal" }
+no_load_speed = { typ = 9100.0, unit = "r/min", note = "1.5 V" }
+no_load_current = { typ = 0.20, unit = "A", note = "1.5 V" }
+max_eff_speed = { typ = 6990.0, unit = "r/min", note = "1.5 V, at maximum efficiency" }
+max_eff_current = { typ = 0.66, unit = "A" }
+max_eff_torque = { typ = 0.59e-3, unit = "N·m" }
+max_eff_output = { typ = 0.43, unit = "W" }
+stall_torque = { typ = 2.55e-3, unit = "N·m", note = "1.5 V" }
+stall_current = { typ = 2.20, unit = "A", note = "1.5 V" }
+
+[analog]
+kind = "motor"
+pins = ["+", "-"]
+[analog.params]
+r = { typ = 0.60751, unit = "Ω", note = "armature, from the stall and no-load points" }
+vb = { typ = 0.16349, unit = "V", note = "brush and commutator drop (effective)" }
+ke = { typ = 1.275e-3, unit = "V·s/rad", note = "= Kt in N·m/A" }
+tc = { typ = 2.55e-4, unit = "N·m", note = "dry friction, ke × no-load current" }
+b = { typ = 0.0, unit = "N·m·s/rad", note = "viscous friction; not separable from tc in the table" }
+j = { typ = 1.3e-7, unit = "kg·m²", note = "estimate, not on the datasheet" }
+l = { typ = 2.0e-4, unit = "H", note = "estimate, not on the datasheet" }
+
+[[variant]]
+label = "FA-130RA-2270, solder tabs"
+mpn = "FA-130RA-2270"
+manufacturer = "Mabuchi Motor"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "motor"
+frame = "pins"
+axis = ["+", "-"]
+body = [0.0, 0.0, 32.0, 48.0]
+[[symbol.anchor]]
+pin = "+"
+at = [16.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "-"
+at = [16.0, 48.0]
+dir = "S"
+# u runs from + to −, v to the right of it. A circle with an M, the leads
+# to the pins, and a small + beside the positive lead.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [-13.0, 0.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "segment"
+points = [[13.0, 0.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "circle"
+centre = [0.0, 0.0]
+radius = 13.0
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "line"
+points = [[6.0, -6.0], [-6.0, -6.0], [2.0, 0.0], [-6.0, 6.0], [6.0, 6.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-17.0, 5.0], [-17.0, 11.0]]
+stroke = { role = "wire", width = 1.2 }
+[[symbol.shape]]
+kind = "segment"
+points = [[-20.0, 8.0], [-14.0, 8.0]]
+stroke = { role = "wire", width = 1.2 }

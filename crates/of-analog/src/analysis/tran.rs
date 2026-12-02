@@ -655,7 +655,13 @@ impl Stepper {
             }
 
             // Accept.
-            let quiet = fired.is_none() && !hit && {
+            // A sliver step (a slice end a few ulps past the last point) moves
+            // nothing measurable, so it cannot show the solution is flat: it
+            // keeps the verdict of the step before it. Judged on its own, a
+            // 1e-16 s step would call a spinning motor's shaft "quiet" and the
+            // engine would then hold it at that speed.
+            let sliver = t_new - t < 1e-3 * self.max_step;
+            let quiet = fired.is_none() && !hit && (!sliver || self.quiescent) && {
                 let dt = (t_new - t).max(self.h_min);
                 let mut max_dx: f64 = 0.0;
                 for (a, b) in self.x.iter().zip(self.x_new.iter()) {

@@ -43,8 +43,9 @@ A symbol is TOML shape data drawn by one shared painter (`of-ui` `pack_symbol`),
 - **`photodiode`**: a diode, plus a current source `<ref>.ph` from cathode to anode carrying `sensitivity × irradiance`. Irradiance is in W/m² and is a placement and host parameter, so `set_param("D1", "irradiance", 10.0)` changes the light while the circuit runs. The pack's `[analog.curves.spectral]` (relative sensitivity against nm) and `[analog.curves.angular]` (against degrees) scale it at the `wavelength` and `angle` parameters (defaults `sensitivity_nm`, 950 nm, and 0°), and `tk_iph` gives its temperature coefficient. First part: `vishay.bpw34`.
 
 - **`npn` / `pnp` symbols**: the existing `npn` / `pnp` kinds (of-analog's SPICE3 Gummel-Poon BJT, pins `[C, B, E]`, every parameter including `xtf`/`itf`/`vtf`, `tr` and `eg`/`xti`/`xtb` from the pack) gain the symbol classes `npn` / `pnp`, drawn from collector to emitter. First datasheet parts: `onsemi.2n3904`, `onsemi.p2n2222a`, `onsemi.bc547b`.
+- **`motor`** (`analog.motor`): of-analog's `DcMotor`, a brushed permanent-magnet DC motor between pins `[+, -]`. The armature is a branch `i(<ref>)` with `V = R·i + L·di/dt + Vb·s(i) + Ke·ω`, and the shaft an internal node `<ref>#w` whose value is the speed in rad/s, with `J·dω/dt = Kt·i − Tc·s(ω) − B·ω − T_load` (Kt = Ke in SI units; `s` is a smooth sign, rounded over 10 mA and 1 rad/s, so the brush drop and dry friction reverse with direction). Probes `w(<ref>)`, `rpm(<ref>)` and `torque(<ref>)`. `load` (N·m, opposing forward rotation) and `j_load` (kg·m², extra inertia) are placement and host parameters. First part: `mabuchi.fa-130ra-2270`.
 
-Both report terminal currents that sum to zero (`of-engine/tests/pack_parts.rs`).
+All of them report terminal currents that sum to zero (`of-engine/tests/pack_parts.rs`).
 
 ## Fit record: 2N7002 and BPW34
 
@@ -144,6 +145,22 @@ Datasheet conflicts, and how the fit treats each:
 - BC547B: the table and the figures disagree on VBE(sat) and VCE(sat) at 100 mA, on Cibo (10 pF typ against 6.3 pF) and on fT (300 MHz typ against 232 MHz). The fit follows the figures and stays inside every table limit. The curve page is watermarked OBSOLETE. VAF and XTB are assumed.
 
 Gaps: no PNP part yet (the `pnp` kind and symbol class are in place), no quasi-saturation, and no breakdown or noise.
+
+## Fit record: Mabuchi FA-130RA-2270
+
+Source: Mabuchi's FA-130RA sheet (2005), performance table row FA-130RA-2270 at 1.5 V; the same numbers are on product.mabuchi-motor.com. The table is the whole datasheet: one straight speed-torque line. The model is solved exactly from the no-load and stall points: `ke` = Ts / (Is − I0) = 1.275 mV·s/rad, `tc` = ke · I0 = 0.255 mN·m, `r` = ke · ω0 / (Is − I0) = 0.6075 Ω and `vb` = V − Is · r = 0.163 V. The slope's `ke` is 12 % below what the no-load speed alone gives, so the no-load speed needs a drop that does not grow with current; `vb` is that drop (brushes, commutator and losses the table cannot separate). `b` is 0: viscous and dry friction cannot be separated from one line. The maximum-efficiency row is the independent check. `j` (1.3e-7 kg·m², from a 12.5 mm three-pole armature of about 6.7 g, τm = J·R/K² = 49 ms) and `l` (0.2 mH, τe = 0.33 ms) are not on the datasheet and are estimates, marked as such in the pack. Pins from the end-cap drawing: 1 is (+), 2 is (−). Benches: `of-components/tests/fa130_datasheet.rs`, `of-engine/tests/motor_parts.rs`.
+
+| Datasheet (1.5 V) | Datasheet | Model | Tolerance |
+| --- | --- | --- | --- |
+| No load | 9100 r/min, 0.20 A | 9100 r/min, 0.200 A | ±1 %, ±2 % |
+| Maximum efficiency, 0.59 mN·m | 6990 r/min, 0.66 A, 0.43 W | 6995 r/min, 0.663 A, 0.432 W | ±1 %, ±1 %, ±2 % |
+| Peak efficiency | 0.43 / (1.5 × 0.66) = 43.4 % at 0.59 mN·m | 43.5 % at 0.591 mN·m | ±2 %, load ±10 % |
+| Stall (speed-torque line extrapolated to 0) | 2.55 mN·m | 2.550 mN·m | ±1 % |
+| Locked-rotor current | 2.20 A | 2.200 A | ±1 % |
+| Reversed supply | (symmetric) | −9100 r/min, −0.200 A | 1e-6 |
+| τe, τm (estimates) | not given | 0.33 ms, 49 ms | ±10 % of the model |
+
+The exported SPICE deck is the linear part (R, L, E for the back-EMF, F for the torque, C for J, I for the load); the brush drop and dry friction need ngspice B sources, given in a comment.
 
 ## Terminal currents and the integration method
 

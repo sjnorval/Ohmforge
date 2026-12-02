@@ -46,6 +46,7 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `onsemi.2n3904` | `parts/discretes/2n3904` | 2N3904 NPN, Gummel-Poon fit to onsemi 2N3904/D |
 | `onsemi.p2n2222a` | `parts/discretes/p2n2222a` | P2N2222A NPN, Gummel-Poon fit to onsemi P2N2222A/D |
 | `onsemi.bc547b` | `parts/discretes/bc547b` | BC547B NPN, Gummel-Poon fit to onsemi BC546/D |
+| `mabuchi.fa-130ra-2270` | `parts/motors/mabuchi-fa-130ra` | FA-130RA-2270 brushed DC motor, 1.5 V, fitted to the Mabuchi performance table |
 | `ams.ams1117-3.3` | `parts/regulators/ams1117` | AMS1117-3.3 1 A LDO macromodel (`ams1117.lib`), checked against the datasheet and ngspice |
 | `ti.ne555` | `parts/timers/ne555` | NE555 timer macromodel (`ne555.lib`), checked against TI SLFS022K |
 | `bosch.bme280` | `parts/sensors/bosch-bme280` | GY-BME280 supply load only; I2C behaviour is not implemented |

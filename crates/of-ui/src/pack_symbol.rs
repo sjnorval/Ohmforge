@@ -603,4 +603,28 @@ mod tests {
             );
         }
     }
+
+    /// The motor pack paints its circle, M and + mark between the pins in
+    /// every orientation, with the + mark nearer the + pin.
+    #[test]
+    fn the_motor_pack_paints_between_its_pins() {
+        let s = style();
+        let m = of_parts::parse_part(include_str!("../../../parts/motors/mabuchi-fa-130ra/part.toml")).unwrap();
+        let sym = m.symbol.as_ref().unwrap();
+        let centre = pos2(50.0, 50.0);
+        for (a, z) in [
+            (pos2(50.0, 26.0), pos2(50.0, 74.0)),
+            (pos2(50.0, 74.0), pos2(50.0, 26.0)),
+            (pos2(26.0, 50.0), pos2(74.0, 50.0)),
+        ] {
+            let frame = Frame::pins(centre, a, z);
+            let drawn = shapes(|pt| paint(pt, sym, &frame, State::default(), &s));
+            assert_eq!(drawn.len(), 6, "two leads, circle, M, and the + mark");
+            let egui::Shape::LineSegment { points, .. } = &drawn[4].shape else {
+                panic!("the + mark is a segment: {:?}", drawn[4].shape)
+            };
+            let mid = ((points[0].to_vec2() + points[1].to_vec2()) / 2.0).to_pos2();
+            assert!((mid - a).length() < (mid - z).length(), "the + mark is by the + pin");
+        }
+    }
 }

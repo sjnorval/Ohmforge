@@ -4,6 +4,7 @@ pub mod bjt;
 pub mod diode;
 pub mod limit;
 pub mod mosfet;
+pub mod motor;
 pub mod passive;
 pub mod sources;
 pub mod supply;
@@ -15,6 +16,7 @@ pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
 pub use mosfet::MosGeometry;
 pub use mosfet::{MosModel, Mosfet};
+pub use motor::{DcMotor, DcMotorModel};
 pub use passive::{Capacitor, Inductor, JunctionCapacitor, MutualInductance, Resistor};
 pub use sources::{
     BiasedCurrentSource, Control, ControlledSource, CurrentSource, PinDriver, PolyKind, PolySource, SourceValue,

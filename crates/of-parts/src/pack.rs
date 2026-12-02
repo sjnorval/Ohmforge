@@ -33,6 +33,8 @@ pub const CAPABILITIES: &[&str] = &[
     "analog.subckt",
     // A MOSFET device (levels 1 and 3 in of-analog).
     "analog.mosfet",
+    // A brushed DC motor: armature circuit plus a shaft speed unknown.
+    "analog.motor",
     // An in-tree Rust model (`model = "rust:..."`, no `[analog]`).
     "rust.model",
     // `[symbol]`: a schematic symbol drawn from the pack.
@@ -54,6 +56,7 @@ pub const SUPPORTED_CAPABILITIES: &[&str] = &[
     "analog.primitive",
     "analog.subckt",
     "analog.mosfet",
+    "analog.motor",
     "rust.model",
     "symbol.schematic",
     "currents.terminals",
@@ -76,6 +79,7 @@ pub const SYMBOL_CLASSES: &[&str] = &[
     "pmos",
     "npn",
     "pnp",
+    "motor",
     "switch",
     "supply",
 ];
@@ -372,6 +376,7 @@ impl PartFile {
         match self.analog.as_ref().map(|a| a.kind.as_str()) {
             Some("subckt") => need.push("analog.subckt"),
             Some("nmos" | "pmos") => need.push("analog.mosfet"),
+            Some("motor") => need.push("analog.motor"),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}

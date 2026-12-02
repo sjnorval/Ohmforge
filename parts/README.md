@@ -32,6 +32,7 @@ Current parts:
 | `discretes/2n3904` | `onsemi.2n3904` | 2N3904 NPN, 40 V 200 mA (Gummel-Poon fit to onsemi 2N3904/D) |
 | `discretes/2n7002` | `onsemi.2n7002` | 2N7002 N-channel MOSFET, 60 V 115 mA (level 3 fit to onsemi NDS7002A/D, with body diode and nonlinear Cgd) |
 | `discretes/bc547b` | `onsemi.bc547b` | BC547B NPN, 45 V 100 mA (Gummel-Poon fit to onsemi BC546/D) |
+| `motors/mabuchi-fa-130ra` | `mabuchi.fa-130ra-2270` | FA-130RA-2270 brushed DC motor, 1.5 V (fit to the Mabuchi performance table) |
 | `discretes/p2n2222a` | `onsemi.p2n2222a` | P2N2222A NPN, 40 V 600 mA (Gummel-Poon fit to onsemi P2N2222A/D) |
 | `optoelectronic/photodiode-bpw34` | `vishay.bpw34` | BPW34 PIN photodiode (diode plus photocurrent; placement `irradiance` in W/m², `wavelength` in nm, `angle` in degrees; pins 1 = K, 2 = A) |
 | `timers/ne555` | `ti.ne555` | NE555 precision timer macromodel (`ne555.lib`), checked against TI SLFS022K |

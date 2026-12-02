@@ -32,6 +32,8 @@ pub struct LibraryComponent {
     pot_refs: Option<(DeviceRef, DeviceRef)>,
     /// Switch resistor device.
     switch_ref: Option<DeviceRef>,
+    /// The motor device, for the run-time `load` and `j_load`.
+    motor_ref: Option<DeviceRef>,
     /// Held switch state as last requested by the host.
     closed: bool,
     /// Contact bounce for host `closed` changes (switches only).
@@ -84,6 +86,7 @@ impl LibraryComponent {
             pin_nets: BTreeMap::new(),
             pot_refs: None,
             switch_ref: None,
+            motor_ref: None,
             closed: false,
             bounce: BounceSettings::default(),
             pending: VecDeque::new(),
@@ -213,6 +216,9 @@ impl Component for LibraryComponent {
             self.switch_ref = cx.device_ref(&sw.device);
             self.closed = self.params.get("closed").copied().unwrap_or(0.0) != 0.0;
         }
+        if self.kind == "motor" {
+            self.motor_ref = self.instance.as_deref().and_then(|n| cx.device_ref(n));
+        }
         if let Some(b) = cx.param("bounce") {
             self.bounce.enabled = b != 0.0;
         }
@@ -239,6 +245,12 @@ impl Component for LibraryComponent {
                         self.params.insert(key, *value);
                         if let Some((ph, Some(r))) = &self.photo {
                             let _ = cx.set(*r, "dc", ph.current(Light::from_params(&self.params)));
+                        }
+                    }
+                    "load" | "j_load" if self.motor_ref.is_some() => {
+                        self.params.insert(key.clone(), *value);
+                        if let Some(r) = self.motor_ref {
+                            let _ = cx.set(r, &key, *value);
                         }
                     }
                     "bounce" => self.bounce.enabled = *value != 0.0,
@@ -275,6 +287,7 @@ impl Component for LibraryComponent {
                 | "nmos"
                 | "pmos"
                 | "photodiode"
+                | "motor"
         )
     }
 
@@ -315,6 +328,14 @@ impl Component for LibraryComponent {
                 let i = (v0 - v1) / r;
                 out[0] = i;
                 out[1] = -i;
+            }
+            "motor" => {
+                // The armature current is the motor's own branch unknown.
+                let name = self.instance.as_deref().unwrap_or("");
+                if let Some(i) = view.value(&format!("i({name})")) {
+                    out[0] = i;
+                    out[1] = -i;
+                }
             }
             "led" | "diode" => {
                 // The solver's diode current probe `i(name)` (E5c: every diode reports it).
