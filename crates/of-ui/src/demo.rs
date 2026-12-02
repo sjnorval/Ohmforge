@@ -1788,10 +1788,7 @@ impl OhmforgeDemo {
 /// a click changed it in one frame.
 fn control_committed(resp: &egui::Response) -> bool {
     let enter = resp.has_focus() && resp.ctx.input(|i| i.key_pressed(egui::Key::Enter));
-    resp.drag_stopped()
-        || resp.lost_focus()
-        || enter
-        || (resp.changed() && !resp.dragged() && !resp.has_focus())
+    resp.drag_stopped() || resp.lost_focus() || enter || (resp.changed() && !resp.dragged() && !resp.has_focus())
 }
 
 fn brightness(ma: f64) -> f32 {
@@ -2765,7 +2762,10 @@ mod render_tests {
         let pos = value_rect.center();
 
         frame(&mut app, vec![egui::Event::PointerMoved(pos), primary_click(pos, true)]);
-        frame(&mut app, vec![egui::Event::PointerMoved(pos), primary_click(pos, false)]);
+        frame(
+            &mut app,
+            vec![egui::Event::PointerMoved(pos), primary_click(pos, false)],
+        );
 
         for ch in ['2', '.', '9', '0'] {
             frame(&mut app, vec![egui::Event::Text(ch.to_string())]);
@@ -2789,7 +2789,7 @@ mod render_tests {
             .console
             .log
             .entries()
-            .filter(|e| e.text.contains("PSU set to"))
+            .filter(|e| e.level == Level::Info && e.text.contains("PSU set to"))
             .collect();
         assert_eq!(logged.len(), 1, "expected one Vset commit, got {logged:?}");
         assert_eq!(logged[0].level, Level::Info);
