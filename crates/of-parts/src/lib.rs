@@ -231,6 +231,7 @@ pub const ANALOG_KINDS: &[&str] = &[
     "half_h",
     "hc_gates",
     "hc595",
+    "tb6612",
     "load",
     "switch",
     "potentiometer",
@@ -393,6 +394,7 @@ impl PartFile {
                 "half_h" => Some(16),
                 "hc_gates" => Some(14),
                 "hc595" => Some(16),
+                "tb6612" => Some(24),
                 "subckt" => None,
                 _ => Some(2),
             };

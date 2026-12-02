@@ -6,12 +6,14 @@ pub mod bounce;
 pub mod hc595;
 pub mod library_component;
 pub mod psu;
+pub mod tb6612;
 
 pub use bounce::BounceSettings;
 pub use hc595::{Hc595, Hc595State};
 pub use library_component::LibraryComponent;
 pub use of_parts::Corner;
 pub use psu::{BenchPsu, SupplyMode, SupplySettings};
+pub use tb6612::{Tb6612, Tb6612State};
 
 use std::sync::Arc;
 
@@ -72,6 +74,21 @@ pub fn register_builtin(reg: &mut Registry, lib: Arc<Library>, corner: Corner, e
                 env,
             )?;
             Ok(Box::new(Hc595::new(c)) as Box<dyn Component>)
+        }),
+    );
+    let tb_lib = Arc::clone(&lib);
+    reg.register(
+        "rust:tb6612",
+        Box::new(move |spec: ComponentSpec<'_>| {
+            let c = LibraryComponent::new(
+                spec.refdes,
+                spec.part_id,
+                Arc::clone(&tb_lib),
+                spec.numeric_params(),
+                corner,
+                env,
+            )?;
+            Ok(Box::new(Tb6612::new(c)) as Box<dyn Component>)
         }),
     );
     reg.register(

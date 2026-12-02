@@ -557,6 +557,7 @@ impl PartFile {
             Some("half_h") => need.push("analog.driver"),
             Some("hc_gates") => need.push("analog.logic"),
             Some("hc595") => need.extend(["analog.logic", "logic.sequential"]),
+            Some("tb6612") => need.extend(["analog.driver", "logic.sequential"]),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}

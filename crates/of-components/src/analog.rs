@@ -53,6 +53,7 @@ use of_analog::devices::{
     DcMotorModel, Diode, DiodeModel, GateKind, HalfH, HalfHModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
     Resistor,
 };
+use of_analog::devices::{CurrentSource, PinDriver, SourceValue};
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
 use of_parts::{AnalogModel, Corner, Curve, PartFile};
@@ -561,6 +562,50 @@ pub fn hc595_devices(name: &str) -> Vec<String> {
     out
 }
 
+/// The TB6612FNG's control inputs `(tag, pin)` in datasheet numbering:
+/// AIN1 21, AIN2 22, PWMA 23, BIN1 17, BIN2 16, PWMB 15, STBY 19.
+pub const TB6612_INPUTS: [(&str, usize); 7] = [
+    ("ain1", 21),
+    ("ain2", 22),
+    ("pwma", 23),
+    ("bin1", 17),
+    ("bin2", 16),
+    ("pwmb", 15),
+    ("stby", 19),
+];
+
+/// The TB6612FNG's half-bridge legs `(tag, out pin, VM pin, PGND pin)`:
+/// AO1 on pins 1/2 and AO2 on 5/6 from VM1 (24) to PGND1 (3/4); BO1 on
+/// 11/12 and BO2 on 7/8 from VM2/VM3 (13/14) to PGND2 (9/10).
+pub const TB6612_LEGS: [(&str, usize, usize, usize); 4] = [
+    ("ao1", 1, 24, 3),
+    ("ao2", 5, 24, 3),
+    ("bo1", 11, 13, 9),
+    ("bo2", 7, 13, 9),
+];
+
+/// Pins the TB6612FNG ties together inside (the doubled output and PGND
+/// pins, VM2 and VM3).
+pub const TB6612_TIES: [(usize, usize); 7] = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14)];
+
+/// Solver devices of a `tb6612` placement named `name` (lower case).
+pub fn tb6612_devices(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (leg, ..) in TB6612_LEGS {
+        for d in ["u", "l", "gu", "gl", "du", "dl", "cgsu", "cgdu", "cgsl", "cgdl"] {
+            out.push(format!("{name}.{leg}{d}"));
+        }
+    }
+    for (tag, _) in TB6612_INPUTS {
+        out.push(format!("{name}.{tag}pd"));
+    }
+    for (a, b) in TB6612_TIES {
+        out.push(format!("{name}.t{a}_{b}"));
+    }
+    out.push(format!("{name}.icc"));
+    out
+}
+
 /// Solver devices of a `half_h` placement named `name` (lower case).
 pub fn half_h_devices(name: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -593,6 +638,10 @@ pub struct PlacementAdded {
     /// the sum of those elements' currents at the pin's net). Empty for
     /// every other kind.
     pub pin_taps: Vec<(usize, String)>,
+    /// The resolved parameters of a kind whose run-time behaviour lives in
+    /// a component (`tb6612`: gate drive, dead times, supply current);
+    /// empty for every other kind.
+    pub params: BTreeMap<String, f64>,
 }
 
 /// Add one placement's devices to an existing (unfinalised) circuit.
@@ -656,6 +705,7 @@ pub fn add_placement(
     let mut switch = None;
     let mut pot = None;
     let mut photo = None;
+    let mut params = BTreeMap::new();
     let instance = match model.kind.as_str() {
         "resistor" => {
             let ohms = positive("resistance")? * tc;
@@ -863,6 +913,109 @@ pub fn add_placement(
             c.add(Resistor::new(&format!("{name}.clk.tie"), tree, gnd, 1e9))?;
             name
         }
+        "tb6612" => {
+            // Toshiba TB6612FNG dual H-bridge (24 pins in datasheet order):
+            // per leg an upper and a lower N-channel DMOS (level-1, W = L)
+            // with gate-source and gate-drain capacitors, a gate driver
+            // (`PinDriver`: `vg` behind `rg_on` or 0 V behind `rg_off`, set
+            // by the component's engine) and the regenerative body diodes;
+            // 200 kΩ pull-downs on the inputs, the doubled pins tied, and
+            // the logic supply current `icc` (set by the engine). Built
+            // alone, every switch is off (standby).
+            let all = r.all(&[]);
+            let get = |k: &str, d: f64| all.get(k).copied().unwrap_or(d);
+            let mos: BTreeMap<String, f64> = ["kp", "vto", "lambda"]
+                .iter()
+                .filter_map(|k| all.get(*k).map(|v| ((*k).to_owned(), *v)))
+                .collect();
+            let (mm, unknown) = MosModel::from_params(1.0, &with_tnom(mos));
+            note(&mut warnings, unknown);
+            let bd: BTreeMap<String, f64> = all
+                .iter()
+                .filter_map(|(k, v)| k.strip_prefix("bd_").map(|k| (k.to_owned(), *v)))
+                .collect();
+            let (dm, unknown) = DiodeModel::from_params(&with_tnom(bd));
+            note(&mut warnings, unknown.into_iter().map(|k| format!("bd_{k}")).collect());
+            let known = [
+                "kp", "vto", "lambda", "vg", "rg_on", "rg_off", "cgs", "cgd", "rpd", "icc_a", "icc_b", "dead_hl",
+                "dead_lh", "tnom",
+            ];
+            note(
+                &mut warnings,
+                all.keys()
+                    .filter(|k| !known.contains(&k.as_str()) && !k.starts_with("bd_"))
+                    .cloned()
+                    .collect(),
+            );
+            let (cgs, cgd, rg_off, rpd) = (
+                get("cgs", 0.0),
+                get("cgd", 0.0),
+                get("rg_off", 100.0),
+                get("rpd", 200e3),
+            );
+            let n = |pin: usize| nodes[pin - 1];
+            for (leg, out, vm, pgnd) in TB6612_LEGS {
+                let (o, vm, pg) = (n(out), n(vm), n(pgnd));
+                let gu = c.node(&format!("{name}.{leg}.gu"));
+                let gl = c.node(&format!("{name}.{leg}.gl"));
+                c.add(
+                    Mosfet::new(
+                        &format!("{name}.{leg}u"),
+                        vm,
+                        gu,
+                        o,
+                        o,
+                        mm.clone(),
+                        100e-6,
+                        100e-6,
+                        1.0,
+                        false,
+                    )
+                    .with_temp(temp_k),
+                )?;
+                c.add(
+                    Mosfet::new(
+                        &format!("{name}.{leg}l"),
+                        o,
+                        gl,
+                        pg,
+                        pg,
+                        mm.clone(),
+                        100e-6,
+                        100e-6,
+                        1.0,
+                        false,
+                    )
+                    .with_temp(temp_k),
+                )?;
+                c.add(PinDriver::new(&format!("{name}.{leg}gu"), gu, o, 0.0, rg_off))?;
+                c.add(PinDriver::new(&format!("{name}.{leg}gl"), gl, pg, 0.0, rg_off))?;
+                c.add(Diode::new(&format!("{name}.{leg}du"), o, vm, dm.clone(), 1.0, false).with_temp(temp_k))?;
+                c.add(Diode::new(&format!("{name}.{leg}dl"), pg, o, dm.clone(), 1.0, false).with_temp(temp_k))?;
+                if cgs > 0.0 {
+                    c.add(Capacitor::new(&format!("{name}.{leg}cgsu"), gu, o, cgs, None))?;
+                    c.add(Capacitor::new(&format!("{name}.{leg}cgsl"), gl, pg, cgs, None))?;
+                }
+                if cgd > 0.0 {
+                    c.add(Capacitor::new(&format!("{name}.{leg}cgdu"), gu, vm, cgd, None))?;
+                    c.add(Capacitor::new(&format!("{name}.{leg}cgdl"), gl, o, cgd, None))?;
+                }
+            }
+            for (tag, pin) in TB6612_INPUTS {
+                c.add(Resistor::new(&format!("{name}.{tag}pd"), n(pin), n(18), rpd))?;
+            }
+            for (a, b) in TB6612_TIES {
+                c.add(Resistor::new(&format!("{name}.t{a}_{b}"), n(a), n(b), 1e-3))?;
+            }
+            c.add(CurrentSource::new(
+                &format!("{name}.icc"),
+                n(20),
+                n(18),
+                SourceValue::dc(0.0),
+            ))?;
+            params = all;
+            name
+        }
         "half_h" => {
             // Quad half-H driver in the L293D / SN754410 pinout (pins in
             // datasheet order 1 to 16): four channels sharing VCC1, VCC2 and
@@ -1028,6 +1181,7 @@ pub fn add_placement(
         photo,
         warnings,
         pin_taps,
+        params,
     })
 }
 
@@ -1248,6 +1402,10 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
             "hc595" => writeln!(
                 cards,
                 "* {name}: 74HC595 (of-analog CmosOutput plus a kernel engine) on {nets}: no SPICE equivalent, not exported"
+            ),
+            "tb6612" => writeln!(
+                cards,
+                "* {name}: TB6612FNG (of-analog MOSFETs plus a kernel engine) on {nets}: no SPICE equivalent, not exported"
             ),
             "half_h" => writeln!(
                 cards,

@@ -46,6 +46,8 @@ pub struct LibraryComponent {
     pin_taps: Vec<(usize, String)>,
     /// Photodiode: the photocurrent source and its device.
     photo: Option<(Photo, Option<DeviceRef>)>,
+    /// Resolved parameters the bridge hands back for engine-driven kinds.
+    resolved: BTreeMap<String, f64>,
 }
 
 impl LibraryComponent {
@@ -93,12 +95,19 @@ impl LibraryComponent {
             next_code: 0,
             pin_taps: Vec::new(),
             photo: None,
+            resolved: BTreeMap::new(),
         })
     }
 
     /// Solver instance name after elaboration (the root of its devices).
     pub fn instance(&self) -> Option<&str> {
         self.instance.as_deref()
+    }
+
+    /// Resolved part parameters for engine-driven kinds (the TB6612FNG's
+    /// gate drive and dead times), after elaboration.
+    pub fn resolved_params(&self) -> &BTreeMap<String, f64> {
+        &self.resolved
     }
 
     /// Pin name to net name, captured at elaboration.
@@ -215,6 +224,7 @@ impl Component for LibraryComponent {
         self.switch = added.switch;
         self.pot = added.pot;
         self.pin_taps = added.pin_taps;
+        self.resolved = added.params;
         if let Some(ph) = added.photo {
             let r = cx.device_ref(&ph.source);
             self.photo = Some((ph, r));
@@ -301,12 +311,13 @@ impl Component for LibraryComponent {
                 | "half_h"
                 | "hc_gates"
                 | "hc595"
+                | "tb6612"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" | "hc595" => {
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" | "hc595" | "tb6612" => {
                 self.instance.clone()
             }
             _ => None,
@@ -405,16 +416,16 @@ impl Component for LibraryComponent {
                     }
                 }
             }
-            "half_h" | "hc595" => {
+            "half_h" | "hc595" | "tb6612" => {
                 // Every channel (or output stage), clamp diode and ground tie
                 // at each pin's net. Pins that share a net (ground pins wired
                 // together) report the total on the first of them, so KCL
                 // holds.
                 let name = self.instance.as_deref().unwrap_or("");
-                let devices = if self.kind == "hc595" {
-                    crate::analog::hc595_devices(name)
-                } else {
-                    crate::analog::half_h_devices(name)
+                let devices = match self.kind.as_str() {
+                    "hc595" => crate::analog::hc595_devices(name),
+                    "tb6612" => crate::analog::tb6612_devices(name),
+                    _ => crate::analog::half_h_devices(name),
                 };
                 let mut seen = std::collections::BTreeSet::new();
                 for (k, pin) in self.info.pins.iter().enumerate() {
