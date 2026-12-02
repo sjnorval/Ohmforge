@@ -278,3 +278,43 @@ fn supply_charge_per_cycle() {
     let want = 2.0 * 20e-12 * vcc;
     assert!(rel(q, want) < 0.05, "{q:e} vs {want:e}");
 }
+
+/// Input 1A pulled below ground and above VCC through `r` from `drive`
+/// volts (the other inputs grounded, VCC 5 V): the pin voltage and the
+/// clamp current.
+fn clamped_input(part: &str, drive: f64, r: f64) -> (f64, f64) {
+    let lib = common::library();
+    let p = &lib.get(part).unwrap().part;
+    let mut deck = "VCC vcc 0 DC 5\n".to_owned();
+    for pin in p.pins.iter().filter(|p| p.kind.as_deref() == Some("input")) {
+        let n = pin.name.to_ascii_lowercase();
+        if n == "1a" {
+            deck.push_str(&format!("VD drv 0 DC {drive}\nRS drv 1a {r}\n"));
+        } else {
+            deck.push_str(&format!("V{n} {n} 0 DC 0\n"));
+        }
+    }
+    let mut c = bench(part, &deck);
+    let o = analysis::operating_point(&mut c, &Options::default()).unwrap();
+    let v = o.get("v(1a)").unwrap();
+    (v, (drive - v) / r)
+}
+
+#[test]
+fn input_clamp_diodes_hold_the_iik_rating() {
+    // Section 6.1: IIK ±20 mA when VI < −0.5 V or VI > VCC + 0.5 V. The
+    // clamps conduct past half a volt and carry the rated 20 mA within a
+    // diode drop; a µA-level overdrive (an RC oscillator's input resistor)
+    // stays near −0.5 V. Every input of all three packs has them.
+    for part in [HC04, HC00, HC14] {
+        let (v, i) = clamped_input(part, -5.0, 215.0);
+        assert!((i + 20e-3).abs() < 2e-3, "{part}: {i} A");
+        assert!((-0.9..=-0.5).contains(&v), "{part}: {v} V at IIK");
+        let (v, i) = clamped_input(part, 10.0, 215.0);
+        assert!((i - 20e-3).abs() < 2e-3, "{part}: {i} A");
+        assert!((5.5..=5.9).contains(&v), "{part}: {v} V at IIK");
+        let (v, i) = clamped_input(part, -2.5, 220e3);
+        assert!(i.abs() < 12e-6, "{part}: {i} A");
+        assert!((-0.6..=-0.4).contains(&v), "{part}: {v} V through 220 kΩ");
+    }
+}
