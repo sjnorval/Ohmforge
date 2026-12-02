@@ -96,6 +96,16 @@ impl LibraryComponent {
         })
     }
 
+    /// Solver instance name after elaboration (the root of its devices).
+    pub fn instance(&self) -> Option<&str> {
+        self.instance.as_deref()
+    }
+
+    /// Pin name to net name, captured at elaboration.
+    pub fn pin_nets(&self) -> &BTreeMap<String, String> {
+        &self.pin_nets
+    }
+
     /// Contact bounce used when the host changes `closed`.
     pub fn bounce(&self) -> BounceSettings {
         self.bounce

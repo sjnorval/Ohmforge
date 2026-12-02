@@ -509,6 +509,17 @@ impl Stepper {
         resolution: f64,
     ) -> Result<StepEnd, AnalysisError> {
         let h_min = self.h_min;
+        if self.bp <= self.t + h_min {
+            // A hold (`hold_to`) ended on this corner without a step: treat
+            // it as reached, as a step that hit it would have, rather than
+            // stepping by zero towards it.
+            self.stats.breakpoints += 1;
+            let t = self.t;
+            self.hist.retain(|p| p.t == t);
+            self.order = 1;
+            self.bp = self.next_bp(ckt);
+            self.h = (0.1 * self.h.min(self.bp - self.t)).max(10.0 * h_min);
+        }
         let mut clip: Option<f64> = None;
         let mut redo = 0;
         let mut sw_redo = 0;

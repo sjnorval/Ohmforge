@@ -1,0 +1,163 @@
+# SN74HC595N 8-bit shift register with 3-state output registers.
+# Datasheet: TI SN74HC595 SCLS041J (December 1982, revised October 2021):
+# Table 5-1 pin functions, 6.3 recommended operating conditions, 6.5
+# electrical characteristics, 6.6 timing requirements, 6.7 switching
+# characteristics and 6.8 Cpd (74 columns, 25 °C; switching with CL = 50 or
+# 150 pF, Figure 7-1), Table 8-1 function table.
+# Ohmforge's model (crates/of-components/src/hc595.rs, the "Mixed-signal
+# boundary" in docs/design/component-packs.md): the registers live in a
+# kernel engine clocked by VCC/2 threshold crossings of the inputs; the
+# outputs are of-analog CmosOutput stages with the SN74HC04's square-law
+# output transistors (Figures 6-1 and 6-2 of SCLS078H), QA to QH at 1.5
+# times the FET k (VOH/VOL 4.3/0.17 V typ at 6 mA, against 4 mA for QH').
+# - Output timing: tau = a·VCC/(VCC − vti)^al + c per class, fitted
+#   (fit/hc595/fit595.py) to the 50 pF tpd and tt at 2, 4.5 and 6 V:
+#   RCLK→QA..QH tpd 50/17/14 ns, SRCLK→QH' 50/17/14 ns, tt 28/8/6 ns;
+#   ten 40/15/13 ns and tdis 42/23/20 ns through the enable path.
+# - Cpd 400 pF for the package (no load), interpreted as the supply charge
+#   per SRCLK/RCLK cycle (clocks tied, SER toggling every clock) over VCC;
+#   the clock tree's internal charge cpd_clk is that less what the nine
+#   output stages' crowbar draws (see the datasheet test).
+# - Ci 3 pF per input. Static ICC 0 (only an 8 uA maximum at 6 V is given).
+# - Clamp diodes on every input and output to both rails: assumed values
+#   (is 1e-14 A, rs 5 ohm); the datasheet gives only the ±20 mA rating.
+# - The registers power up cleared (a real part's are undefined).
+format = 1
+
+[part]
+id = "ti.sn74hc595n"
+name = "SN74HC595N 8-bit shift register, 3-state output latches"
+category = "ic/logic"
+datasheet = "https://www.ti.com/lit/ds/symlink/sn74hc595.pdf"
+model = "rust:hc595"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.logic", "logic.sequential", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "QB"
+kind = "output"
+[[pin]]
+number = "2"
+name = "QC"
+kind = "output"
+[[pin]]
+number = "3"
+name = "QD"
+kind = "output"
+[[pin]]
+number = "4"
+name = "QE"
+kind = "output"
+[[pin]]
+number = "5"
+name = "QF"
+kind = "output"
+[[pin]]
+number = "6"
+name = "QG"
+kind = "output"
+[[pin]]
+number = "7"
+name = "QH"
+kind = "output"
+[[pin]]
+number = "8"
+name = "GND"
+kind = "power"
+[[pin]]
+number = "9"
+name = "QH'"
+kind = "output"
+[[pin]]
+number = "10"
+name = "SRCLR"
+kind = "input"
+[[pin]]
+number = "11"
+name = "SRCLK"
+kind = "input"
+[[pin]]
+number = "12"
+name = "RCLK"
+kind = "input"
+[[pin]]
+number = "13"
+name = "OE"
+kind = "input"
+[[pin]]
+number = "14"
+name = "SER"
+kind = "input"
+[[pin]]
+number = "15"
+name = "QA"
+kind = "output"
+[[pin]]
+number = "16"
+name = "VCC"
+kind = "power"
+
+[electrical]
+vcc = { min = 2.0, typ = 5.0, max = 6.0, unit = "V", note = "6.3" }
+vih = { min = 3.15, unit = "V", note = "VCC = 4.5 V (1.5 at 2 V, 4.2 at 6 V); 6.3" }
+vil = { max = 1.35, unit = "V", note = "VCC = 4.5 V (0.5 at 2 V, 1.8 at 6 V); 6.3" }
+voh = { min = 3.98, typ = 4.3, unit = "V", note = "VCC = 4.5 V, QA-QH IOH = -6 mA, QH' -4 mA" }
+vol = { typ = 0.17, max = 0.26, unit = "V", note = "VCC = 4.5 V, QA-QH IOL = 6 mA, QH' 4 mA" }
+ioz = { typ = 0.01e-6, max = 0.5e-6, unit = "A", note = "VCC = 6 V, QA-QH" }
+icc = { max = 8e-6, unit = "A", note = "VCC = 6 V, IO = 0" }
+ci = { typ = 3e-12, max = 10e-12, unit = "F" }
+cpd = { typ = 400e-12, unit = "F", note = "no load" }
+fmax = { min = 31e6, typ = 38e6, unit = "Hz", note = "VCC = 4.5 V, CL = 50 pF" }
+tpd = { typ = 17e-9, max = 30e-9, unit = "s", note = "RCLK to QA-QH, VCC = 4.5 V, CL = 50 pF (50 ns at 2 V, 14 ns at 6 V)" }
+tt = { typ = 8e-9, max = 12e-9, unit = "s", note = "QA-QH, VCC = 4.5 V, CL = 50 pF (28 ns at 2 V, 6 ns at 6 V)" }
+tsu = { min = 20e-9, unit = "s", note = "SER before SRCLK rising, VCC = 4.5 V (100 ns at 2 V, 17 ns at 6 V)" }
+th = { min = 0.0, unit = "s", note = "SER after SRCLK rising" }
+
+[analog]
+kind = "hc595"
+pins = ["QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND", "QH'", "SRCLR", "SRCLK", "RCLK", "OE", "SER", "QA", "VCC"]
+[analog.params]
+kn = { typ = 14.285e-3, unit = "A/V²", note = "pull-down NMOS, SN74HC04 Figure 6-2 fit" }
+thetan = { typ = 0.13964, unit = "1/V" }
+vton = { typ = 0.7254, unit = "V" }
+kp = { typ = 7.4131e-3, unit = "A/V²", note = "pull-up PMOS, SN74HC04 Figure 6-1 fit" }
+thetap = { typ = 0.0, unit = "1/V" }
+vtop = { typ = 1.1612, unit = "V" }
+q_drive = { typ = 1.5, note = "QA-QH FET k over QH' (6 mA against 4 mA at the same VOH/VOL)" }
+td_c = { typ = 0.600e-9, unit = "s", note = "delay floor" }
+tr_c = { typ = 0.390e-9, unit = "s", note = "edge floor" }
+q_td_a = { typ = 10.412e-9, unit = "s", note = "QA-QH delay scale" }
+q_tr_a = { typ = 10.057e-9, unit = "s", note = "QA-QH edge scale" }
+q_vti = { typ = 0.5292, unit = "V", note = "QA-QH supply law threshold" }
+q_al = { typ = 1.3479, note = "QA-QH supply law exponent" }
+s_td_a = { typ = 12.409e-9, unit = "s", note = "QH' delay scale" }
+s_tr_a = { typ = 2.6812e-9, unit = "s", note = "QH' edge scale" }
+s_vti = { typ = 0.9030, unit = "V", note = "QH' supply law threshold" }
+s_al = { typ = 1.1593, note = "QH' supply law exponent" }
+te_a = { typ = 24.067e-9, unit = "s", note = "enable path scale" }
+toff_a = { typ = 36.241e-9, unit = "s", note = "disable path scale" }
+te_c = { typ = 0.600e-9, unit = "s" }
+tq_a = { typ = 0.01e-9, unit = "s", note = "gate-drive edge scale (fit at its floor)" }
+tq_c = { typ = 0.390e-9, unit = "s" }
+ci = { typ = 3e-12, unit = "F", note = "input capacitance" }
+cpd_out = { typ = 0.0, unit = "F", note = "internal charge per output rising edge" }
+cpd_clk = { typ = 300e-12, unit = "F", note = "clock-tree charge per SRCLK rising edge (Cpd less the outputs' crowbar)" }
+clamp_is = { typ = 1e-14, unit = "A", note = "assumed" }
+clamp_rs = { typ = 5.0, unit = "Ω", note = "assumed" }
+
+[[variant]]
+label = "SN74HC595N, PDIP-16"
+mpn = "SN74HC595N"
+manufacturer = "Texas Instruments"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "74HC595"
+body = [0.0, 0.0, 104.0, 200.0]
+# A box takes its pins (and their labels) from the placement.

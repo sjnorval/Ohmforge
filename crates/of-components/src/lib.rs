@@ -3,10 +3,12 @@
 
 pub mod analog;
 pub mod bounce;
+pub mod hc595;
 pub mod library_component;
 pub mod psu;
 
 pub use bounce::BounceSettings;
+pub use hc595::{Hc595, Hc595State};
 pub use library_component::LibraryComponent;
 pub use of_parts::Corner;
 pub use psu::{BenchPsu, SupplyMode, SupplySettings};
@@ -57,6 +59,21 @@ pub fn register_builtin(reg: &mut Registry, lib: Arc<Library>, corner: Corner, e
             }),
         );
     }
+    let hc_lib = Arc::clone(&lib);
+    reg.register(
+        "rust:hc595",
+        Box::new(move |spec: ComponentSpec<'_>| {
+            let c = LibraryComponent::new(
+                spec.refdes,
+                spec.part_id,
+                Arc::clone(&hc_lib),
+                spec.numeric_params(),
+                corner,
+                env,
+            )?;
+            Ok(Box::new(Hc595::new(c)) as Box<dyn Component>)
+        }),
+    );
     reg.register(
         "rust:bench-psu",
         Box::new(|spec: ComponentSpec<'_>| {

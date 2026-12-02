@@ -495,6 +495,37 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_that_ends_on_a_source_corner_steps_on_from_it() {
+        // An RC settled at DC until a PWL corner at 500 ns: the quiet slices
+        // hold up to the corner, and the next step must start from there
+        // (a stale breakpoint at the current time once gave h = 0).
+        let mut ckt = Circuit::new();
+        let a = ckt.node("a");
+        let b = ckt.node("b");
+        let w = crate::waveform::Wave::Pwl(vec![(0.0, 0.0), (500e-9, 0.0), (506e-9, 5.0)]);
+        ckt.add(VoltageSource::new("v1", a, GROUND, SourceValue::wave(w)))
+            .unwrap();
+        ckt.add(Resistor::new("r1", a, b, 1e3)).unwrap();
+        ckt.add(Capacitor::new("c1", b, GROUND, 10e-12, None)).unwrap();
+        let eng = AnalogEngine::new(
+            "analog",
+            ckt,
+            Options::default(),
+            EngineConfig {
+                max_step: 20e-9,
+                record: false,
+                ..EngineConfig::default()
+            },
+        )
+        .unwrap();
+        let mut k = Kernel::new(SimTime::from_ns(100));
+        let id = k.add_engine(Box::new(eng));
+        k.run_until(SimTime::from_ns(1000)).unwrap();
+        let v = k.engine_as::<AnalogEngine>(id).unwrap().value("v(b)").unwrap();
+        assert!((v - 5.0).abs() < 1e-3, "{v}");
+    }
+
+    #[test]
     fn set_same_value_is_not_a_discontinuity() {
         let mut k = Kernel::new(SimTime::from_us(50));
         let id = k.add_engine(Box::new(dc_divider()));
