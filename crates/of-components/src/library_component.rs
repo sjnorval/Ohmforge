@@ -290,12 +290,15 @@ impl Component for LibraryComponent {
                 | "motor"
                 | "half_h"
                 | "hc_gates"
+                | "hc595"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" => self.instance.clone(),
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" | "hc595" => {
+                self.instance.clone()
+            }
             _ => None,
         }
     }
@@ -392,11 +395,17 @@ impl Component for LibraryComponent {
                     }
                 }
             }
-            "half_h" => {
-                // Every channel, clamp diode and ground tie at each pin's
-                // net. Pins that share a net (ground pins wired together)
-                // report the total on the first of them, so KCL holds.
-                let devices = crate::analog::half_h_devices(self.instance.as_deref().unwrap_or(""));
+            "half_h" | "hc595" => {
+                // Every channel (or output stage), clamp diode and ground tie
+                // at each pin's net. Pins that share a net (ground pins wired
+                // together) report the total on the first of them, so KCL
+                // holds.
+                let name = self.instance.as_deref().unwrap_or("");
+                let devices = if self.kind == "hc595" {
+                    crate::analog::hc595_devices(name)
+                } else {
+                    crate::analog::half_h_devices(name)
+                };
                 let mut seen = std::collections::BTreeSet::new();
                 for (k, pin) in self.info.pins.iter().enumerate() {
                     if let Some(net) = self.pin_nets.get(&pin.name)

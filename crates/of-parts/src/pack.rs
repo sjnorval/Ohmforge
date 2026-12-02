@@ -39,6 +39,9 @@ pub const CAPABILITIES: &[&str] = &[
     "analog.driver",
     // Behavioural CMOS logic gates with analog I/O (of-analog `CmosGate`).
     "analog.logic",
+    // Sequential logic in a kernel engine with analog I/O (the 74HC595:
+    // of-analog `CmosOutput` stages set by the of-components engine).
+    "logic.sequential",
     // An in-tree Rust model (`model = "rust:..."`, no `[analog]`).
     "rust.model",
     // `[symbol]`: a schematic symbol drawn from the pack.
@@ -63,6 +66,7 @@ pub const SUPPORTED_CAPABILITIES: &[&str] = &[
     "analog.motor",
     "analog.driver",
     "analog.logic",
+    "logic.sequential",
     "rust.model",
     "symbol.schematic",
     "currents.terminals",
@@ -552,6 +556,7 @@ impl PartFile {
             Some("motor") => need.push("analog.motor"),
             Some("half_h") => need.push("analog.driver"),
             Some("hc_gates") => need.push("analog.logic"),
+            Some("hc595") => need.extend(["analog.logic", "logic.sequential"]),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}

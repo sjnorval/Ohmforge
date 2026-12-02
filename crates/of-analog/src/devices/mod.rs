@@ -16,7 +16,7 @@ pub mod switch;
 use std::collections::BTreeMap;
 
 pub use bjt::{Bjt, BjtModel};
-pub use cmos::{CmosGate, CmosGateModel, GateKind, OutputFet};
+pub use cmos::{CmosGate, CmosGateModel, CmosOutput, CmosOutputModel, GateKind, OutputFet};
 pub use diode::{Diode, DiodeModel};
 pub use halfh::{HalfH, HalfHModel};
 pub use mosfet::MosGeometry;

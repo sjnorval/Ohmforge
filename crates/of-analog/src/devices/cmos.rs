@@ -1,5 +1,7 @@
 //! One gate of a 74HC-class CMOS logic package: an inverter, a two-input
 //! NAND or a Schmitt-trigger inverter, with analog inputs and outputs.
+//! [`CmosOutput`] is the output stage alone, driven by a run-time logic
+//! level and enable (the 74HC595 outputs).
 //!
 //! Terminals: `a`, `b` (the second NAND input; ignored by inverters), `y`,
 //! `vcc` and `g` (ground).
@@ -359,6 +361,283 @@ impl Device for CmosGate {
                 let j = jac[r][c];
                 if j != 0.0 {
                     cx.add(self.slots[r * N + c], j);
+                    jx += j * x[c];
+                }
+            }
+            cx.rhs(self.vars[r], jx - res[r]);
+        }
+    }
+}
+
+/// Local unknowns of a [`CmosOutput`]: y, vcc, g, d, r, e, q.
+const NO: usize = 7;
+type DualO = D<NO>;
+const OY: usize = 0;
+const OVCC: usize = 1;
+const OG: usize = 2;
+const OD: usize = 3;
+const OR: usize = 4;
+const OE: usize = 5;
+const OQ: usize = 6;
+
+/// Parameters of a [`CmosOutput`] (SI units).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CmosOutputModel {
+    /// Data path delay scale and floor (s): `d` follows `level`.
+    pub td_a: f64,
+    /// Data delay floor (s).
+    pub td_c: f64,
+    /// Edge scale (s): `r` follows a comparator on `d`.
+    pub tr_a: f64,
+    /// Edge floor (s).
+    pub tr_c: f64,
+    /// Enable path delay scale (s): `e` follows `enable` when enabling.
+    pub te_a: f64,
+    /// Disable path delay scale (s): `e` follows `enable` when disabling.
+    pub toff_a: f64,
+    /// Enable delay floor (s).
+    pub te_c: f64,
+    /// Gate-drive edge scale (s): `q` follows a comparator on `e`.
+    pub tq_a: f64,
+    /// Gate-drive edge floor (s).
+    pub tq_c: f64,
+    /// Supply law threshold (V).
+    pub vti: f64,
+    /// Supply law exponent.
+    pub al: f64,
+    /// Pull-up PMOS.
+    pub p: OutputFet,
+    /// Pull-down NMOS.
+    pub n: OutputFet,
+    /// Internal switching capacitance charged on each rising edge of `r` (F).
+    pub cpd: f64,
+}
+
+impl Default for CmosOutputModel {
+    fn default() -> Self {
+        let g = CmosGateModel::default();
+        Self {
+            td_a: g.td_a,
+            td_c: g.td_c,
+            tr_a: g.tr_a,
+            tr_c: g.tr_c,
+            te_a: g.td_a,
+            toff_a: g.td_a,
+            te_c: g.td_c,
+            tq_a: g.tr_a,
+            tq_c: g.tr_c,
+            vti: g.vti,
+            al: g.al,
+            p: g.p,
+            n: g.n,
+            cpd: 0.0,
+        }
+    }
+}
+
+impl CmosOutputModel {
+    /// From named parameters with the given prefix stripped (`td_a`, `td_c`,
+    /// `tr_a`, `tr_c`, `te_a`, `toff_a`, `te_c`, `tq_a`, `tq_c`, `vti`, `al`,
+    /// `kp`, `thetap`, `vtop`, `kn`, `thetan`, `vton`, `cpd`); missing ones
+    /// keep [`Default`]. Returns the names it did not know.
+    pub fn from_params(p: &BTreeMap<String, f64>) -> (Self, Vec<String>) {
+        let d = Self::default();
+        let get = |k: &str, v: f64| super::param(p, &[k], v);
+        let m = Self {
+            td_a: get("td_a", d.td_a),
+            td_c: get("td_c", d.td_c),
+            tr_a: get("tr_a", d.tr_a),
+            tr_c: get("tr_c", d.tr_c),
+            te_a: get("te_a", d.te_a),
+            toff_a: get("toff_a", d.toff_a),
+            te_c: get("te_c", d.te_c),
+            tq_a: get("tq_a", d.tq_a),
+            tq_c: get("tq_c", d.tq_c),
+            vti: get("vti", d.vti),
+            al: get("al", d.al),
+            p: OutputFet {
+                k: get("kp", d.p.k),
+                theta: get("thetap", d.p.theta),
+                vt: get("vtop", d.p.vt),
+            },
+            n: OutputFet {
+                k: get("kn", d.n.k),
+                theta: get("thetan", d.n.theta),
+                vt: get("vton", d.n.vt),
+            },
+            cpd: get("cpd", d.cpd),
+        };
+        const KNOWN: [&str; 18] = [
+            "td_a", "td_c", "tr_a", "tr_c", "te_a", "toff_a", "te_c", "tq_a", "tq_c", "vti", "al", "kp", "thetap",
+            "vtop", "kn", "thetan", "vton", "cpd",
+        ];
+        let unknown = p.keys().filter(|k| !KNOWN.contains(&k.as_str())).cloned().collect();
+        (m, unknown)
+    }
+}
+
+/// A CMOS output stage driven by a logic level that something else
+/// computes, such as a register in a kernel engine (the 74HC595's outputs):
+/// the [`CmosGate`] output path with the input comparator replaced by the
+/// run-time parameter `level` (0 or 1), plus a tri-state enable.
+///
+/// Terminals `y`, `vcc`, `g`. State nodes: `d` follows `level` with `τd`,
+/// `r` a comparator on `d` with `τr` (as in [`CmosGate`]); `e` follows the
+/// parameter `enable` with `τe` (enabling) or `τoff` (disabling), and `q` a
+/// comparator on `e` with `τq`. All follow the gate's supply law. The PMOS
+/// gate drive is `q·r·VCC` and the NMOS `q·(1 − r)·VCC`, so `enable = 0`
+/// turns both off (high impedance). `cpd` charges `cpd·VCC` on every
+/// rising edge of `r`.
+#[derive(Debug, Clone)]
+pub struct CmosOutput {
+    name: String,
+    pins: [Var; 3],
+    /// Parameters.
+    pub model: CmosOutputModel,
+    level: f64,
+    enable: f64,
+    vars: [Var; NO],
+    slots: Vec<Slot>,
+    state: usize,
+}
+
+impl CmosOutput {
+    /// Output `name` with terminals `[y, vcc, g]`, starting low and enabled.
+    pub fn new(name: &str, pins: [Var; 3], model: CmosOutputModel) -> Self {
+        Self {
+            name: name.into(),
+            pins,
+            model,
+            level: 0.0,
+            enable: 1.0,
+            vars: [0; NO],
+            slots: Vec::new(),
+            state: 0,
+        }
+    }
+
+    fn eval(&self, x: &[f64; NO]) -> [DualO; NO] {
+        let m = &self.model;
+        let v: Vec<DualO> = (0..NO).map(|k| DualO::var(x[k], k)).collect();
+        let (y, vcc, g, d, r, e, q) = (v[OY], v[OVCC], v[OG], v[OD], v[OR], v[OE], v[OQ]);
+        let one = DualO::c(1.0);
+        let mut f = [DualO::c(0.0); NO];
+        let vs = vcc - g;
+        let span = (vs + -m.vti).softplus(0.05) + 1e-3;
+        let gv = vs / span.powf(m.al);
+        let td = gv * m.td_a + m.td_c;
+        let tr = gv * m.tr_a + m.tr_c;
+        let te = gv * if self.enable >= 0.5 { m.te_a } else { m.toff_a } + m.te_c;
+        let tq = gv * m.tq_a + m.tq_c;
+        f[OD] = (d + -self.level) * CN / td;
+        let c = ((d + -0.5) * (1.0 / D_WIDTH)).sigmoid();
+        f[OR] = (r - c) * CN / tr;
+        f[OE] = (e + -self.enable) * CN / te;
+        let ce = ((e + -0.5) * (1.0 / D_WIDTH)).sigmoid();
+        f[OQ] = (q - ce) * CN / tq;
+        let ip = fet(&m.p, q * r * vs, vcc - y);
+        let inn = fet(&m.n, q * (one - r) * vs, y - g);
+        f[OVCC] = f[OVCC] + ip;
+        f[OY] = f[OY] - ip + inn;
+        f[OG] = f[OG] - inn;
+        f
+    }
+}
+
+impl Device for CmosOutput {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn is_nonlinear(&self) -> bool {
+        true
+    }
+    fn setup(&mut self, s: &mut Setup<'_>) {
+        self.vars[..3].copy_from_slice(&self.pins);
+        for (k, tag) in [(OD, "d"), (OR, "r"), (OE, "e"), (OQ, "q")] {
+            self.vars[k] = s.internal_node(&self.name, tag);
+        }
+        self.slots.clear();
+        for r in 0..NO {
+            for c in 0..NO {
+                self.slots.push(s.slot(self.vars[r], self.vars[c]));
+            }
+        }
+        self.state = s.states(8);
+    }
+    fn set_param(&mut self, name: &str, value: f64) -> bool {
+        match name {
+            "level" => self.level = if value >= 0.5 { 1.0 } else { 0.0 },
+            "enable" => self.enable = if value >= 0.5 { 1.0 } else { 0.0 },
+            _ => return false,
+        }
+        true
+    }
+    fn get_param(&self, name: &str) -> Option<f64> {
+        match name {
+            "level" => Some(self.level),
+            "enable" => Some(self.enable),
+            _ => None,
+        }
+    }
+    fn load(&mut self, cx: &mut LoadCtx<'_>) {
+        let mut x = [0.0; NO];
+        for (k, &v) in self.vars.iter().enumerate() {
+            x[k] = cx.x[v];
+        }
+        let f = self.eval(&x);
+        let mut jac = [[0.0; NO]; NO];
+        let mut res = [0.0; NO];
+        for r in 0..NO {
+            jac[r] = f[r].d;
+            res[r] = f[r].v;
+        }
+        let mut drdt = (0.0, 0.0);
+        for (k, node) in [OD, OR, OE, OQ].into_iter().enumerate() {
+            let st = self.state + 2 * k;
+            match cx.mode {
+                Mode::Dc => cx.states.now[st] = CN * x[node],
+                Mode::TranInit => {
+                    cx.states.now[st] = CN * x[node];
+                    cx.states.now[st + 1] = 0.0;
+                }
+                Mode::Tran => {
+                    cx.states.now[st] = CN * x[node];
+                    let (geq, i) = cx.integrate(st, CN);
+                    jac[node][node] += geq;
+                    res[node] += i;
+                    if node == OR {
+                        drdt = (i / CN, geq / CN);
+                    }
+                }
+            }
+        }
+        if self.model.cpd > 0.0 && drdt != (0.0, 0.0) {
+            let (rate, drate) = drdt;
+            let s = 1e4;
+            let z = rate / s;
+            let (relu, drelu) = if z > 30.0 {
+                (rate, 1.0)
+            } else {
+                let e = z.exp();
+                (s * e.ln_1p(), e / (1.0 + e))
+            };
+            let vs = x[OVCC] - x[OG];
+            let i = self.model.cpd * vs * relu;
+            let di_dr = self.model.cpd * vs * drelu * drate;
+            let di_dv = self.model.cpd * relu;
+            for (row, sign) in [(OVCC, 1.0), (OG, -1.0)] {
+                res[row] += sign * i;
+                jac[row][OR] += sign * di_dr;
+                jac[row][OVCC] += sign * di_dv;
+                jac[row][OG] -= sign * di_dv;
+            }
+        }
+        for r in 0..NO {
+            let mut jx = 0.0;
+            for c in 0..NO {
+                let j = jac[r][c];
+                if j != 0.0 {
+                    cx.add(self.slots[r * NO + c], j);
                     jx += j * x[c];
                 }
             }

@@ -230,6 +230,7 @@ pub const ANALOG_KINDS: &[&str] = &[
     "motor",
     "half_h",
     "hc_gates",
+    "hc595",
     "load",
     "switch",
     "potentiometer",
@@ -391,6 +392,7 @@ impl PartFile {
                 "npn" | "pnp" | "nmos" | "pmos" | "potentiometer" => Some(3),
                 "half_h" => Some(16),
                 "hc_gates" => Some(14),
+                "hc595" => Some(16),
                 "subckt" => None,
                 _ => Some(2),
             };

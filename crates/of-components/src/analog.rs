@@ -49,8 +49,9 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    BiasedCurrentSource, Bjt, BjtModel, Capacitor, CmosGate, CmosGateModel, DcMotor, DcMotorModel, Diode, DiodeModel,
-    GateKind, HalfH, HalfHModel, Inductor, JunctionCapacitor, MosModel, Mosfet, Resistor,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, CmosGate, CmosGateModel, CmosOutput, CmosOutputModel, DcMotor,
+    DcMotorModel, Diode, DiodeModel, GateKind, HalfH, HalfHModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
+    Resistor,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
@@ -523,6 +524,43 @@ pub fn hc_gate_devices(name: &str, nand: bool) -> Vec<String> {
     out
 }
 
+/// The 74HC595's inputs `(tag, pin)` in datasheet numbering (SCLS041J
+/// Table 5-1): SER 14, SRCLK 11, RCLK 12, SRCLR 10, OE 13.
+pub const HC595_INPUTS: [(&str, usize); 5] = [("ser", 14), ("srclk", 11), ("rclk", 12), ("srclr", 10), ("oe", 13)];
+
+/// The 74HC595's outputs `(tag, pin)`: QA 15, QB to QH 1 to 7, then QH' 9.
+pub const HC595_OUTPUTS: [(&str, usize); 9] = [
+    ("qa", 15),
+    ("qb", 1),
+    ("qc", 2),
+    ("qd", 3),
+    ("qe", 4),
+    ("qf", 5),
+    ("qg", 6),
+    ("qh", 7),
+    ("qhp", 9),
+];
+
+/// Solver devices of an `hc595` placement named `name` (lower case): the
+/// nine output stages, the clock tree and its tie, and every pin's clamps
+/// and input capacitors.
+pub fn hc595_devices(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (tag, _) in HC595_OUTPUTS {
+        out.push(format!("{name}.{tag}"));
+        out.push(format!("{name}.{tag}h"));
+        out.push(format!("{name}.{tag}l"));
+    }
+    for (tag, _) in HC595_INPUTS {
+        out.push(format!("{name}.{tag}h"));
+        out.push(format!("{name}.{tag}l"));
+        out.push(format!("{name}.{tag}c"));
+    }
+    out.push(format!("{name}.clk"));
+    out.push(format!("{name}.clk.tie"));
+    out
+}
+
 /// Solver devices of a `half_h` placement named `name` (lower case).
 pub fn half_h_devices(name: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -739,6 +777,87 @@ pub fn add_placement(
                     }
                 }
             }
+            name
+        }
+        "hc595" => {
+            // The 74HC595's analog side (pins in datasheet order 1 to 16,
+            // GND 8, VCC 16): an output stage per output (`q_*` for the
+            // tri-state QA to QH, which drive `q_drive` times the FET k,
+            // `s_*` for QH'), a clock-tree stage carrying `cpd_clk`, input
+            // capacitance and clamps. The registers live in the component's
+            // kernel engine (`rust:hc595`), which sets the stages' `level`
+            // and `enable`; built alone, the outputs stay low and enabled.
+            let all = r.all(&[]);
+            let (clamp, rest): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                all.into_iter().partition(|(k, _)| k.starts_with("clamp_"));
+            let get = |k: &str, d: f64| rest.get(k).copied().unwrap_or(d);
+            let shared = [
+                "kp", "thetap", "vtop", "kn", "thetan", "vton", "td_c", "tr_c", "te_c", "tq_c", "te_a", "toff_a",
+                "tq_a",
+            ];
+            let class = |prefix: &str, drive: f64, cpd: f64| {
+                let mut m: BTreeMap<String, f64> = shared
+                    .iter()
+                    .filter_map(|k| rest.get(*k).map(|v| ((*k).to_owned(), *v)))
+                    .collect();
+                for k in ["td_a", "tr_a", "vti", "al"] {
+                    if let Some(v) = rest.get(&format!("{prefix}{k}")) {
+                        m.insert(k.to_owned(), *v);
+                    }
+                }
+                m.insert("cpd".into(), cpd);
+                let (mut om, _) = CmosOutputModel::from_params(&m);
+                om.p.k *= drive;
+                om.n.k *= drive;
+                om
+            };
+            let known_prefixed = ["q_td_a", "q_tr_a", "q_vti", "q_al", "s_td_a", "s_tr_a", "s_vti", "s_al"];
+            note(
+                &mut warnings,
+                rest.keys()
+                    .filter(|k| {
+                        !shared.contains(&k.as_str())
+                            && !known_prefixed.contains(&k.as_str())
+                            && !["q_drive", "cpd_out", "cpd_clk", "ci", "tnom"].contains(&k.as_str())
+                    })
+                    .cloned()
+                    .collect(),
+            );
+            let cpd_out = get("cpd_out", 0.0);
+            let qm = class("q_", get("q_drive", 1.0), cpd_out);
+            let sm = class("s_", 1.0, cpd_out);
+            // The clock tree switches no load: a stage with a millionth of
+            // the drive on an internal node, so it draws only `cpd_clk`.
+            let mut cm = class("q_", 1e-6, get("cpd_clk", 0.0));
+            cm.cpd = get("cpd_clk", 0.0);
+            let ci = get("ci", 0.0);
+            let clamp: BTreeMap<String, f64> = clamp
+                .into_iter()
+                .map(|(k, v)| (k.trim_start_matches("clamp_").to_owned(), v))
+                .collect();
+            let (dm, unknown) = DiodeModel::from_params(&with_tnom(clamp));
+            note(
+                &mut warnings,
+                unknown.into_iter().map(|k| format!("clamp_{k}")).collect(),
+            );
+            let n = |pin: usize| nodes[pin - 1];
+            let (vcc, gnd) = (n(16), n(8));
+            for (tag, pin) in HC595_OUTPUTS {
+                let m = if tag == "qhp" { sm.clone() } else { qm.clone() };
+                c.add(CmosOutput::new(&format!("{name}.{tag}"), [n(pin), vcc, gnd], m))?;
+            }
+            for (tag, pin) in HC595_OUTPUTS.into_iter().chain(HC595_INPUTS) {
+                c.add(Diode::new(&format!("{name}.{tag}h"), n(pin), vcc, dm.clone(), 1.0, false).with_temp(temp_k))?;
+                c.add(Diode::new(&format!("{name}.{tag}l"), gnd, n(pin), dm.clone(), 1.0, false).with_temp(temp_k))?;
+            }
+            if ci > 0.0 {
+                for (tag, pin) in HC595_INPUTS {
+                    c.add(Capacitor::new(&format!("{name}.{tag}c"), n(pin), gnd, ci, None))?;
+                }
+            }
+            let tree = c.node(&format!("{name}.clk.y"));
+            c.add(CmosOutput::new(&format!("{name}.clk"), [tree, vcc, gnd], cm))?;
+            c.add(Resistor::new(&format!("{name}.clk.tie"), tree, gnd, 1e9))?;
             name
         }
         "half_h" => {
@@ -1122,6 +1241,10 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
             "hc_gates" => writeln!(
                 cards,
                 "* {name}: 74HC gates (of-analog CmosGate, behavioural) on {nets}: no SPICE equivalent, not exported"
+            ),
+            "hc595" => writeln!(
+                cards,
+                "* {name}: 74HC595 (of-analog CmosOutput plus a kernel engine) on {nets}: no SPICE equivalent, not exported"
             ),
             "half_h" => writeln!(
                 cards,
