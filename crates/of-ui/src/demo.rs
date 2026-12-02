@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use egui::{
-    Align2, Color32, ComboBox, Event, FontId, Pos2, Rect, RichText, Sense, Shape, Slider, Stroke, Ui, pos2, vec2,
+    Align2, Color32, ComboBox, Event, FontId, Frame, Margin, Pos2, Rect, RichText, Sense, Shape, Slider, Stroke, Ui,
+    pos2, vec2,
 };
 use of_core::SimTime;
 use of_instruments::{Candidate, Delivery, Multimeter, PartPins, SerialMonitor, candidates};
@@ -27,9 +28,11 @@ use crate::console::Console;
 use crate::console::log::{EntryId, Level, Source};
 use crate::console::snapshots::{self, Pin, SnapshotRing};
 use crate::console::traces::TraceArchive;
+use crate::kit::{SegDial, Status};
+use crate::prefs::{Layout, ThemeKind};
 use crate::status::{Message, StatusLog};
 use crate::supply::{self, SupplySettings};
-use crate::theme::{LED_RED, TEAL, panel};
+use crate::theme::LED_RED;
 use crate::time_travel::ViewFrame;
 use crate::trace::{self, DEFAULT_TIME_DIV, TIME_DIVS};
 use of_circuit::library::RailPart;
@@ -70,8 +73,6 @@ pub struct OhmforgeDemo {
     scope_hold: bool,
     held_scope: Option<HeldScope>,
     show_startup_animation: bool,
-    /// Moving-current wires on the schematic (COD-13; off by default).
-    show_current_flow: bool,
     /// Real-world profiles of the meters, scope and PSU readout (ideal by default).
     bench: BenchProfiles,
     /// The parts on the bench supply's + rail that state a supply range.
@@ -109,6 +110,19 @@ pub struct OhmforgeDemo {
     lag_changed_at: Option<f64>,
     /// The cached schematic fit is from another demo (reset next frame).
     fits_stale: bool,
+    /// Moving-current wires on the schematic (COD-13; off by default).
+    show_current_flow: bool,
+    /// The look (saved; Classic by default) and the theme last applied to
+    /// the egui context.
+    theme: ThemeKind,
+    layout: Layout,
+    applied_theme: Option<ThemeKind>,
+    /// Dashboard: the BOM of the current demo and the parts library.
+    bom: Option<BomView>,
+    parts: Option<PartsLibrary>,
+    /// Dashboard panel rectangles of the last frame (layout tests).
+    #[cfg_attr(not(test), allow(dead_code))]
+    dash_rects: Option<DashRects>,
 }
 
 struct HeldScope {
@@ -130,6 +144,12 @@ impl OhmforgeDemo {
         let mut monitor = SerialMonitor::new();
         monitor.set_delivery(Delivery::Attached);
         let prefs = crate::prefs::load();
+        // Tests always start Classic, whatever this machine has saved.
+        let appearance = if cfg!(test) {
+            crate::prefs::AppearancePrefs::default()
+        } else {
+            prefs.appearance.clone()
+        };
         let mut demo = Self {
             kind: DemoKind::Blink,
             session: LiveSession::start(DemoKind::Blink),
@@ -175,6 +195,12 @@ impl OhmforgeDemo {
             fits_stale: true,
             show_startup_animation: prefs.show_startup_animation,
             show_current_flow: prefs.show_current_flow,
+            theme: appearance.theme(),
+            layout: appearance.layout(),
+            applied_theme: None,
+            bom: None,
+            parts: None,
+            dash_rects: None,
         };
         demo.log_loaded();
         demo
@@ -528,19 +554,6 @@ impl OhmforgeDemo {
     }
 
     /// Save the console's settings without touching the other preferences.
-    fn save_console_prefs(&mut self) {
-        let mut prefs = crate::prefs::load();
-        prefs.console = crate::prefs::ConsolePrefs::from_settings(self.console.log.settings(), self.console.width());
-        if let Err(err) = crate::prefs::save(&prefs) {
-            self.log(
-                Level::Error,
-                Source::Ui,
-                format!("Could not save preferences: {err}"),
-                None,
-            );
-        }
-    }
-
     /// The header's "Current flow" box: saved, and logged on a change.
     fn current_flow_toggle(&mut self, ui: &mut Ui, sim: f64) {
         let mut on = self.show_current_flow;
@@ -557,8 +570,19 @@ impl OhmforgeDemo {
             "Current flow view off"
         };
         self.log(Level::Info, Source::Ui, text, Some(sim));
+        self.save_prefs(|p| p.show_current_flow = on);
+    }
+
+    /// The wires draw the same snapshot as the rest of the view.
+    fn wire_overlay(&self, view_snap: &Snapshot) -> Option<crate::wire_flow::Overlay> {
+        self.show_current_flow
+            .then(|| crate::wire_flow::Overlay::new(self.kind, view_snap, self.pin.is_some()))
+            .flatten()
+    }
+
+    fn save_console_prefs(&mut self) {
         let mut prefs = crate::prefs::load();
-        prefs.show_current_flow = on;
+        prefs.console = crate::prefs::ConsolePrefs::from_settings(self.console.log.settings(), self.console.width());
         if let Err(err) = crate::prefs::save(&prefs) {
             self.log(
                 Level::Error,
@@ -852,385 +876,15 @@ impl OhmforgeDemo {
             }
         }
 
-        // One page scroll per demo, so a switch starts at the top.
-        egui::ScrollArea::vertical()
-            .id_salt(("demo-page", self.kind.label()))
-            .show(ui, |ui| {
-                ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    ui.heading(RichText::new(self.kind.title()).size(30.0).strong());
-                    ui.add_space(12.0);
-                    let mut kind = self.kind;
-                    ComboBox::from_id_salt("demo_kind")
-                        .selected_text(kind.label())
-                        .show_ui(ui, |ui| {
-                            for k in crate::kind::PICKER {
-                                ui.selectable_value(&mut kind, k, k.label());
-                            }
-                        });
-                    if kind != self.kind {
-                        self.select(kind);
-                    }
-                    // A new demo measures its schematic afresh (nothing cached
-                    // from the one before), this frame.
-                    if std::mem::take(&mut self.fits_stale) {
-                        crate::schematic::reset_fits(ui.ctx());
-                    }
-                    ui.add_space(12.0);
-                    let mut show = self.show_startup_animation;
-                    if ui.checkbox(&mut show, "Show startup animation").changed() {
-                        self.apply_show_startup(show, Some(snap.time));
-                        let mut prefs = crate::prefs::load();
-                        prefs.show_startup_animation = self.show_startup_animation;
-                        if let Err(err) = crate::prefs::save(&prefs) {
-                            eprintln!("Ohmforge preferences: {err}");
-                            self.log(
-                                Level::Error,
-                                Source::Ui,
-                                format!("Could not save preferences: {err}"),
-                                None,
-                            );
-                        }
-                    }
-                    ui.add_space(12.0);
-                    self.current_flow_toggle(ui, snap.time);
-                });
-                ui.add_space(4.0);
-                ui.weak(self.kind.hint());
-                ui.add_space(12.0);
-
-                ui.horizontal(|ui| {
-                    let action = if snap.booting {
-                        "Booting"
-                    } else if snap.playing {
-                        "Pause"
-                    } else {
-                        "Play"
-                    };
-                    let play = egui::Button::new(RichText::new(action).strong().color(Color32::from_rgb(12, 35, 31)))
-                        .fill(TEAL)
-                        .min_size(vec2(86.0, 32.0));
-                    let can_play = snap.error.is_none() && !snap.booting;
-                    if ui.add_enabled(can_play, play).clicked() {
-                        self.toggle_play(&snap);
-                    }
-                    if ui.add(egui::Button::new("Reset").min_size(vec2(64.0, 32.0))).clicked() {
-                        self.restart();
-                        self.log(Level::Info, Source::Ui, "Reset", Some(snap.time));
-                    }
-                    ui.monospace(format!("{:.3} ms", view_snap.time * 1e3));
-                    ui.weak(format!("{} requested", trace::format_multiplier(snap.speed)));
-                    let rt = format!("{} realtime", trace::format_multiplier(snap.rt_factor));
-                    if snap.lagging {
-                        ui.colored_label(LED_RED, format!("{rt} (catching up)"));
-                    } else {
-                        ui.weak(rt);
-                    }
-                });
-
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    let mut speed = self.speed;
-                    let slider = Slider::new(&mut speed, live::MIN_SPEED..=live::MAX_SPEED)
-                        .logarithmic(true)
-                        .text("Speed")
-                        .custom_formatter(|n, _| trace::format_multiplier(n));
-                    let resp = ui.add(slider);
-                    if resp.changed() {
-                        self.apply_speed(speed, false, Some(snap.time));
-                    }
-                    if control_committed(&resp) {
-                        self.apply_speed(self.speed, true, Some(snap.time));
-                    }
-                });
-
-                if self.kind.has_pot() {
-                    ui.add_space(8.0);
-                    let viewing = pinned.is_some();
-                    let mut pot = if viewing { view_snap.pot } else { self.pot };
-                    let slider = Slider::new(&mut pot, 0.0..=1.0)
-                        .text("Potentiometer")
-                        .custom_formatter(|n, _| format!("{:.0}%", n * 100.0))
-                        .custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0));
-                    let resp = ui.add_enabled(!viewing, slider);
-                    if !viewing {
-                        if resp.changed() {
-                            self.apply_pot(pot, false, Some(snap.time));
-                        }
-                        if control_committed(&resp) {
-                            self.apply_pot(self.pot, true, Some(snap.time));
-                        }
-                    }
-                }
-
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    let viewing = pinned.is_some();
-                    let shown_supply = if viewing { view_snap.supply } else { self.supply };
-                    let mut on = shown_supply.on;
-                    if ui
-                        .add_enabled(!viewing, egui::Checkbox::new(&mut on, "Supply on"))
-                        .changed()
-                    {
-                        self.apply_supply_on(on, Some(snap.time));
-                    }
-                    let mut v = shown_supply.volts;
-                    let resp = ui.add_enabled(
-                        !viewing,
-                        Slider::new(&mut v, 0.0..=5.0).text("Vset").suffix(" V").min_decimals(2),
-                    );
-                    if !viewing {
-                        if resp.changed() {
-                            self.apply_supply_volts(v, false, Some(snap.time));
-                        }
-                        if control_committed(&resp) {
-                            self.apply_supply_volts(self.supply.volts, true, Some(snap.time));
-                        }
-                    }
-                    #[cfg(test)]
-                    if let Some(s) = self.test_supply.take() {
-                        self.supply = s;
-                        self.session.send(Command::SetSupply(s));
-                        self.apply_supply_volts(s.volts, true, Some(snap.time));
-                    }
-                    let mut rs = shown_supply.series_r;
-                    let resp = ui.add_enabled(
-                        !viewing,
-                        Slider::new(&mut rs, 0.01..=10.0)
-                            .logarithmic(true)
-                            .text("Rs")
-                            .suffix(" Ω"),
-                    );
-                    if !viewing {
-                        if resp.changed() {
-                            self.apply_supply_rs(rs, false, Some(snap.time));
-                        }
-                        if control_committed(&resp) {
-                            self.apply_supply_rs(self.supply.series_r, true, Some(snap.time));
-                        }
-                    }
-                    let mut lim = shown_supply.current_limit * 1e3;
-                    let resp = ui.add_enabled(
-                        !viewing,
-                        Slider::new(&mut lim, 0.1..=1000.0)
-                            .logarithmic(true)
-                            .text("Ilim")
-                            .suffix(" mA"),
-                    );
-                    if !viewing {
-                        if resp.changed() {
-                            self.apply_supply_ilimit(lim / 1e3, false, Some(snap.time));
-                        }
-                        if control_committed(&resp) {
-                            self.apply_supply_ilimit(self.supply.current_limit, true, Some(snap.time));
-                        }
-                    }
-                });
-
-                let shown_psu = view_snap.supply_status;
-                ui.horizontal(|ui| {
-                    let band = view_band
-                        .map(|b| format!("  (\u{b1} {:.3} V, \u{b1} {:.1} mA)", b.volts_band, b.amps_band * 1e3))
-                        .unwrap_or_default();
-                    ui.monospace(format!(
-                        "PSU  {:.2} V  {:.2} mA  {}{band}",
-                        shown_psu.volts,
-                        shown_psu.display_amps() * 1e3,
-                        supply::mode_label(shown_psu.mode)
-                    ));
-                });
-                // Warnings and errors from the loaded circuit, in a strip of fixed
-                // height (latched, so nothing pops in and out per frame).
-                let mut current = Vec::new();
-                if let Some(warn) = supply::rating_warning(&snap.supply_status, &self.supply, &self.rail) {
-                    current.push(Message::warning(Source::Psu, warn));
-                }
-                // `booting` is the worker's placeholder while it builds the first sim, not an error.
-                if let Some(error) = snap.error.as_ref().filter(|e| !snap.booting && e.as_str() != "booting") {
-                    current.push(Message::error(
-                        Source::Engine,
-                        format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
-                    ));
-                }
-                // Only the selected demo's own snapshots speak: the first ones
-                // after a switch still carry the previous demo's supply.
-                if snap.kind == self.kind && !snap.booting {
-                    let changes = self.status.update(self.now, &current);
-                    for m in changes.appeared {
-                        let level = match m.level {
-                            crate::status::Level::Error => Level::Error,
-                            crate::status::Level::Warning => Level::Warn,
-                        };
-                        self.log(level, m.source, m.text, Some(snap.time));
-                    }
-                    for m in changes.cleared {
-                        self.log(Level::Debug, m.source, format!("Cleared: {}", m.text), Some(snap.time));
-                    }
-                }
-                ui.add_space(4.0);
-                // The strip follows the pinned snapshot, so a later live warning
-                // does not contradict the frozen PSU and schematic.
-                if pinned.is_some() {
-                    let mut shown = Vec::new();
-                    if let Some(warn) = supply::rating_warning(&view_snap.supply_status, &view_snap.supply, &self.rail)
-                    {
-                        shown.push(Message::warning(Source::Psu, warn));
-                    }
-                    if let Some(error) = view_snap
-                        .error
-                        .as_ref()
-                        .filter(|e| !view_snap.booting && e.as_str() != "booting")
-                    {
-                        shown.push(Message::error(
-                            Source::Engine,
-                            format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
-                        ));
-                    }
-                    let mut strip = StatusLog::default();
-                    strip.update(0.0, &shown);
-                    if crate::status::strip(ui, &strip) {
-                        self.console.open();
-                    }
-                } else if crate::status::strip(ui, &self.status) {
-                    self.console.open();
-                }
-
-                if self.kind.has_button() {
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        let viewing = pinned.is_some();
-                        let shown = if viewing { view_snap.bounce } else { self.bounce };
-                        let mut on = shown.enabled;
-                        let sw = self.switch_ref();
-                        if ui
-                            .add_enabled(!viewing, egui::Checkbox::new(&mut on, format!("{sw} bounce")))
-                            .changed()
-                        {
-                            self.bounce.enabled = on;
-                            self.session.send(Command::SetBounce(self.bounce));
-                            let text = if on {
-                                format!("{sw} bounce on")
-                            } else {
-                                format!("{sw} bounce off")
-                            };
-                            self.log(Level::Info, Source::Ui, text, Some(snap.time));
-                        }
-                        let mut seed = shown.seed;
-                        let resp = ui.add_enabled(!viewing, egui::DragValue::new(&mut seed).prefix("seed ").speed(1.0));
-                        if !viewing {
-                            if resp.changed() {
-                                self.bounce.seed = seed;
-                                self.session.send(Command::SetBounce(self.bounce));
-                            }
-                            if control_committed(&resp) {
-                                self.log(
-                                    Level::Info,
-                                    Source::Ui,
-                                    format!("{sw} bounce seed set to {}", self.bounce.seed),
-                                    Some(snap.time),
-                                );
-                            }
-                        }
-                        if self.kind.has_mcu() {
-                            ui.weak("seed 0 is the firmware bounce test train");
-                        }
-                    });
-                }
-
-                ui.add_space(8.0);
-                self.profile_bar(ui, Some(snap.time));
-                self.meter_bar(ui, view_snap, Some(snap.time));
-
-                ui.add_space(8.0);
-                readouts(ui, view_snap);
-
-                ui.add_space(14.0);
-                if view_snap.booting {
-                    ui.label("Booting the ESP32-C3 from the fetched ROM and bootloader…");
-                }
-                // The panels draw whether or not the simulation runs: an error
-                // pauses it and shows in the status strip; the instruments keep
-                // the last good readings.
-                {
-                    let prev_div = self.time_div;
-                    let prev_hold = self.scope_hold;
-                    let hit = {
-                        // The wires draw the same snapshot as the rest of the view.
-                        let wires = self
-                            .show_current_flow
-                            .then(|| crate::wire_flow::Overlay::new(self.kind, view_snap, pinned.is_some()))
-                            .flatten();
-                        let view = MeterView {
-                            arm: self.arm,
-                            pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
-                            meters: &self.meters,
-                            readings: &view_snap.meter_readings,
-                            bench: self.bench,
-                            wires: wires.as_ref(),
-                        };
-                        // While pinned, don't feed or update the live Hold
-                        // buffer: the plot must stay on the snapshot.
-                        let mut frozen_hold = None;
-                        let held = if pinned.is_some() {
-                            &mut frozen_hold
-                        } else {
-                            &mut self.held_scope
-                        };
-                        instruments(
-                            ui,
-                            view_snap,
-                            self.kind,
-                            &view,
-                            &mut self.time_div,
-                            &mut self.scope_hold,
-                            held,
-                            &self.session,
-                        )
-                    };
-                    if (self.time_div - prev_div).abs() > 1e-15 {
-                        self.log(
-                            Level::Info,
-                            Source::Meters,
-                            format!(
-                                "Scope time/div set from {} to {}",
-                                trace::format_time_div(prev_div),
-                                trace::format_time_div(self.time_div)
-                            ),
-                            Some(snap.time),
-                        );
-                    }
-                    if self.scope_hold != prev_hold {
-                        let text = if self.scope_hold {
-                            "Scope hold on"
-                        } else {
-                            "Scope hold off"
-                        };
-                        self.log(Level::Info, Source::Meters, text, Some(snap.time));
-                    }
-                    if pinned.is_none() && self.kind.has_button() && hit.button != self.button {
-                        self.apply_button(hit.button, Some(snap.time));
-                    }
-                    if let Some(probe) = hit.probe {
-                        self.on_probe(probe, &view_snap.layout);
-                    }
-                    ui.add_space(12.0);
-                    if pinned.is_some() {
-                        let mut frozen = SerialMonitor::new();
-                        frozen.set_delivery(Delivery::Attached);
-                        frozen.set_baud(view_snap.uart_baud);
-                        for b in &view_snap.uart {
-                            frozen.push_rx(b.at, &[b.byte]);
-                        }
-                        self.serial_panel
-                            .show(ui, &mut frozen, "UART0", SimTime::from_secs_f64(view_snap.time));
-                        crate::digital_ui::show(ui, &view_snap.consoles, &view_snap.logic, view_snap.time);
-                    } else {
-                        let now = SimTime::from_secs_f64(snap.time);
-                        self.serial_panel.show(ui, &mut self.monitor, "UART0", now);
-                        crate::digital_ui::show(ui, &snap.consoles, &snap.logic, snap.time);
-                    }
-                }
-            });
+        // Keep the look in step with the setting (once per change).
+        if self.applied_theme != Some(self.theme) {
+            crate::theme::apply(ui.ctx(), self.theme);
+            self.applied_theme = Some(self.theme);
+        }
+        match self.layout {
+            Layout::Classic => self.classic_page(ui, &snap, view_snap, view_band),
+            Layout::Dashboard => self.dashboard(ui, &snap, view_snap, view_band),
+        }
 
         // The console draws over the page (nothing underneath moves).
         let sim = crate::console::SimState {
@@ -1265,6 +919,868 @@ impl OhmforgeDemo {
             ui.ctx().request_repaint_after(Duration::from_millis(16));
         }
     }
+
+    /// The page margin the app frame should leave (the dashboard runs
+    /// closer to the window edge).
+    pub fn page_margin(&self) -> i8 {
+        match self.layout {
+            Layout::Classic => 20,
+            Layout::Dashboard => 8,
+        }
+    }
+
+    /// The Classic layout: one scrolling page per demo.
+    fn classic_page(
+        &mut self,
+        ui: &mut Ui,
+        snap: &Snapshot,
+        view_snap: &Snapshot,
+        view_band: Option<profile::Readback>,
+    ) {
+        // One page scroll per demo, so a switch starts at the top.
+        egui::ScrollArea::vertical()
+            .id_salt(("demo-page", self.kind.label()))
+            .show(ui, |ui| {
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.heading(RichText::new(self.kind.title()).size(30.0).strong());
+                    ui.add_space(12.0);
+                    self.demo_picker(ui);
+                    ui.add_space(12.0);
+                    self.startup_checkbox(ui, Some(snap.time));
+                    ui.add_space(12.0);
+                    self.appearance_controls(ui);
+                    ui.add_space(12.0);
+                    self.current_flow_toggle(ui, snap.time);
+                });
+                ui.add_space(4.0);
+                ui.weak(self.kind.hint());
+                ui.add_space(12.0);
+
+                self.transport(ui, snap, view_snap);
+                self.pot_control(ui, snap, view_snap);
+
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let viewing = self.pin.is_some();
+                    let mut on = if viewing { view_snap.supply.on } else { self.supply.on };
+                    if ui
+                        .add_enabled(!viewing, egui::Checkbox::new(&mut on, "Supply on"))
+                        .changed()
+                    {
+                        self.set_supply_on(on, snap);
+                    }
+                    self.supply_sliders(ui, snap, view_snap);
+                });
+                psu_readout(ui, view_snap, view_band);
+                self.update_status(snap);
+                ui.add_space(4.0);
+                self.status_strip(ui, view_snap);
+
+                self.bounce_controls(ui, snap, view_snap);
+
+                ui.add_space(8.0);
+                self.profile_bar(ui, Some(snap.time));
+                self.meter_bar(ui, view_snap, Some(snap.time));
+
+                ui.add_space(8.0);
+                readouts(ui, view_snap);
+
+                ui.add_space(14.0);
+                if view_snap.booting {
+                    ui.label("Booting the ESP32-C3 from the fetched ROM and bootloader…");
+                }
+                // The panels draw whether or not the simulation runs: an error
+                // pauses it and shows in the status strip; the instruments keep
+                // the last good readings.
+                let prev = (self.time_div, self.scope_hold);
+                let hit = {
+                    let wires = self.wire_overlay(view_snap);
+                    let view = MeterView {
+                        arm: self.arm,
+                        pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
+                        meters: &self.meters,
+                        readings: &view_snap.meter_readings,
+                        bench: self.bench,
+                        wires: wires.as_ref(),
+                    };
+                    // While pinned, don't feed or update the live Hold
+                    // buffer: the plot must stay on the snapshot.
+                    let mut frozen_hold = None;
+                    let held = if self.pin.is_some() {
+                        &mut frozen_hold
+                    } else {
+                        &mut self.held_scope
+                    };
+                    instruments(
+                        ui,
+                        view_snap,
+                        self.kind,
+                        &view,
+                        &mut self.time_div,
+                        &mut self.scope_hold,
+                        held,
+                        &self.session,
+                    )
+                };
+                self.log_scope_changes(prev, snap);
+                self.apply_hit(hit, snap, view_snap);
+                ui.add_space(12.0);
+                self.serial_and_logic(ui, snap, view_snap);
+            });
+    }
+
+    /// The Dashboard layout: fixed, non-overlapping panels. Every panel has
+    /// a fixed size, so nothing moves when a warning appears or clears.
+    fn dashboard(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot, view_band: Option<profile::Readback>) {
+        let pal = crate::theme::current(ui.ctx());
+        self.update_status(snap);
+        let gap = DASH_GAP as i8;
+        let bar = Frame::new()
+            .fill(pal.panel_fill)
+            .stroke(pal.rule)
+            .corner_radius(pal.radius.min(4))
+            .inner_margin(Margin::symmetric(10, 4));
+        let top = egui::Panel::top(("dash-top", 0))
+            .resizable(false)
+            .exact_size(DASH_TOP_H)
+            .frame(bar)
+            .show(ui, |ui| self.top_bar(ui, snap, view_snap))
+            .response
+            .rect;
+        let bottom = egui::Panel::bottom(("dash-status", 0))
+            .resizable(false)
+            .exact_size(crate::status::STRIP_HEIGHT + DASH_GAP + DASH_FOOTER_H)
+            .frame(Frame::NONE.inner_margin(Margin {
+                top: gap,
+                ..Margin::ZERO
+            }))
+            .show(ui, |ui| {
+                self.status_strip(ui, view_snap);
+                // Facts only: version, demo, run state and speed.
+                let state = if snap.booting {
+                    "booting"
+                } else if snap.playing {
+                    "running"
+                } else {
+                    "paused"
+                };
+                let footer = [
+                    concat!("Ohmforge v", env!("CARGO_PKG_VERSION")).to_owned(),
+                    self.kind.label().to_owned(),
+                    format!("sim {state}"),
+                    format!("{} realtime", trace::format_multiplier(snap.rt_factor)),
+                ];
+                ui.allocate_ui(vec2(ui.available_width(), DASH_FOOTER_H), |ui| {
+                    crate::kit::status_bar(ui, &footer);
+                });
+            })
+            .response
+            .rect;
+        let right_w = (ui.available_width() * 0.3).clamp(DASH_RIGHT_MIN, DASH_RIGHT_MAX);
+        let side = |left: bool| {
+            Frame::NONE.inner_margin(Margin {
+                left: if left { 0 } else { gap },
+                right: if left { gap } else { 0 },
+                top: gap,
+                bottom: 0,
+            })
+        };
+        let left = egui::Panel::left(("dash-parts", 0))
+            .resizable(false)
+            .exact_size(DASH_LEFT_W)
+            .frame(side(true))
+            .show(ui, |ui| {
+                crate::kit::framed(ui, |ui| {
+                    ui.set_min_size(ui.available_size());
+                    self.parts_library(ui);
+                });
+            })
+            .response
+            .rect;
+        let right = egui::Panel::right(("dash-right", 0))
+            .resizable(false)
+            .exact_size(right_w)
+            .frame(side(false))
+            .show(ui, |ui| {
+                // The BOM keeps a fixed slot at the foot of the column, so it
+                // is always in view, and the PSU one above it; the scope scrolls on top.
+                egui::Panel::bottom(("dash-bom", 0))
+                    .resizable(false)
+                    .exact_size(DASH_BOM_H)
+                    .frame(Frame::NONE.inner_margin(Margin {
+                        top: gap,
+                        ..Margin::ZERO
+                    }))
+                    .show(ui, |ui| self.bom_panel(ui));
+                egui::Panel::bottom(("dash-psu", 0))
+                    .resizable(false)
+                    .exact_size(DASH_PSU_H)
+                    .frame(Frame::NONE.inner_margin(Margin {
+                        top: gap,
+                        ..Margin::ZERO
+                    }))
+                    .show(ui, |ui| self.psu_panel(ui, snap, view_snap, view_band));
+                egui::ScrollArea::vertical()
+                    .id_salt(("dash-right", self.kind.label()))
+                    .show(ui, |ui| {
+                        let live = if view_snap.playing {
+                            pal.ok
+                        } else {
+                            ui.visuals().weak_text_color()
+                        };
+                        crate::kit::Panel::new("Waveform viewer").dot(live).show(ui, |ui| {
+                            let prev = (self.time_div, self.scope_hold);
+                            // While pinned, don't feed or update the live Hold
+                            // buffer: the plot must stay on the snapshot.
+                            let mut frozen_hold = None;
+                            let held = if self.pin.is_some() {
+                                &mut frozen_hold
+                            } else {
+                                &mut self.held_scope
+                            };
+                            scope_contents(
+                                ui,
+                                view_snap,
+                                self.kind,
+                                &mut self.time_div,
+                                &mut self.scope_hold,
+                                held,
+                                &self.session,
+                                DASH_SCOPE_H,
+                            );
+                            self.log_scope_changes(prev, snap);
+                        });
+                    });
+            })
+            .response
+            .rect;
+        let centre = egui::CentralPanel::default()
+            .frame(Frame::NONE.inner_margin(Margin {
+                top: gap,
+                ..Margin::ZERO
+            }))
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt(("dash-centre", self.kind.label()))
+                    .show(ui, |ui| {
+                        ui.weak(self.kind.hint());
+                        ui.add_space(8.0);
+                        self.transport(ui, snap, view_snap);
+                        self.pot_control(ui, snap, view_snap);
+                        self.bounce_controls(ui, snap, view_snap);
+                        ui.add_space(8.0);
+                        self.profile_bar(ui, Some(snap.time));
+                        self.meter_bar(ui, view_snap, Some(snap.time));
+                        ui.add_space(8.0);
+                        readouts(ui, view_snap);
+                        ui.add_space(10.0);
+                        if view_snap.booting {
+                            ui.label("Booting the ESP32-C3 from the fetched ROM and bootloader…");
+                        }
+                        let current = view_snap.led_ma;
+                        let pos = self.kind.has_pot().then_some(view_snap.pot);
+                        let hit = {
+                            let wires = self.wire_overlay(view_snap);
+                            let view = MeterView {
+                                arm: self.arm,
+                                pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
+                                meters: &self.meters,
+                                readings: &view_snap.meter_readings,
+                                bench: self.bench,
+                                wires: wires.as_ref(),
+                            };
+                            schematic(ui, self.kind, current, brightness(current), pos, view_snap, &view)
+                        };
+                        self.apply_hit(hit, snap, view_snap);
+                        ui.add_space(12.0);
+                        self.serial_and_logic(ui, snap, view_snap);
+                    });
+            })
+            .response
+            .rect;
+        self.dash_rects = Some(DashRects {
+            top,
+            bottom,
+            left,
+            right,
+            centre,
+        });
+    }
+
+    /// The dashboard's top bar: logo and version, the project (demo), the
+    /// simulated clock, and the look settings. No user name is shown.
+    fn top_bar(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        let pal = crate::theme::current(ui.ctx());
+        ui.horizontal_centered(|ui| {
+            // The Cyber-brutalist header carries the horizontal lockup; Classic keeps its text label.
+            match pal.kind {
+                ThemeKind::Classic => {
+                    ui.label(RichText::new("OHMFORGE").strong().size(18.0).color(pal.data));
+                }
+                ThemeKind::CyberBrutalist => {
+                    crate::brand::header_lockup(ui, pal.data_alt);
+                }
+            }
+            ui.weak(concat!("v", env!("CARGO_PKG_VERSION")));
+            ui.separator();
+            ui.label(RichText::new(pal.caps("Project")).weak());
+            self.demo_picker(ui);
+            ui.separator();
+            // The simulated clock (units keep their case: ms is not MS).
+            ui.label(
+                RichText::new(format!("t = {:.3} s", view_snap.time))
+                    .monospace()
+                    .color(pal.data),
+            );
+            ui.separator();
+            let (state, label) = if snap.error.is_some() && !snap.booting {
+                (Status::Fail, "Halted")
+            } else if snap.booting {
+                (Status::Warn, "Boot")
+            } else if snap.playing {
+                (Status::Ok, "Run")
+            } else {
+                (Status::Idle, "Pause")
+            };
+            crate::kit::status_pill(ui, state, label);
+            let (warnings, errors) = self.status.counts();
+            let (state, label) = match (errors, warnings) {
+                (0, 0) => (Status::Ok, "Sys ok".to_owned()),
+                (0, w) => (Status::Warn, format!("{w} warn")),
+                (e, _) => (Status::Fail, format!("{e} fail")),
+            };
+            crate::kit::status_pill(ui, state, &label);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.appearance_controls(ui);
+                ui.add_space(8.0);
+                self.startup_checkbox(ui, Some(snap.time));
+                ui.add_space(8.0);
+                self.current_flow_toggle(ui, snap.time);
+            });
+        });
+    }
+
+    /// The demo picker. A new demo measures its schematic afresh (nothing
+    /// cached from the one before), this frame.
+    fn demo_picker(&mut self, ui: &mut Ui) {
+        let mut kind = self.kind;
+        ComboBox::from_id_salt("demo_kind")
+            .selected_text(kind.label())
+            .show_ui(ui, |ui| {
+                for k in crate::kind::PICKER {
+                    ui.selectable_value(&mut kind, k, k.label());
+                }
+            });
+        if kind != self.kind {
+            self.select(kind);
+        }
+        if std::mem::take(&mut self.fits_stale) {
+            crate::schematic::reset_fits(ui.ctx());
+        }
+    }
+
+    /// Save the preferences after `edit`, logging a failure.
+    fn save_prefs(&mut self, edit: impl FnOnce(&mut crate::prefs::AppPrefs)) {
+        let mut prefs = crate::prefs::load();
+        edit(&mut prefs);
+        if let Err(err) = crate::prefs::save(&prefs) {
+            eprintln!("Ohmforge preferences: {err}");
+            self.log(
+                Level::Error,
+                Source::Ui,
+                format!("Could not save preferences: {err}"),
+                None,
+            );
+        }
+    }
+
+    fn startup_checkbox(&mut self, ui: &mut Ui, sim: Option<f64>) {
+        let mut show = self.show_startup_animation;
+        if ui.checkbox(&mut show, "Show startup animation").changed() {
+            self.apply_show_startup(show, sim);
+            let shown = self.show_startup_animation;
+            self.save_prefs(|p| p.show_startup_animation = shown);
+        }
+    }
+
+    /// Theme and Layout pickers (saved; Classic is the default for both).
+    fn appearance_controls(&mut self, ui: &mut Ui) {
+        let (mut theme, mut layout) = (self.theme, self.layout);
+        ComboBox::from_id_salt("of-theme")
+            .selected_text(format!("Theme: {}", theme.label()))
+            .show_ui(ui, |ui| {
+                for t in ThemeKind::ALL {
+                    ui.selectable_value(&mut theme, t, t.label());
+                }
+            });
+        ComboBox::from_id_salt("of-layout")
+            .selected_text(format!("Layout: {}", layout.label()))
+            .show_ui(ui, |ui| {
+                for l in Layout::ALL {
+                    ui.selectable_value(&mut layout, l, l.label());
+                }
+            });
+        if (theme, layout) != (self.theme, self.layout) {
+            if theme != self.theme {
+                self.log(Level::Info, Source::Ui, format!("Theme set to {}", theme.label()), None);
+            }
+            if layout != self.layout {
+                self.log(
+                    Level::Info,
+                    Source::Ui,
+                    format!("Layout set to {}", layout.label()),
+                    None,
+                );
+            }
+            self.theme = theme;
+            self.layout = layout;
+            self.save_prefs(|p| p.appearance = crate::prefs::AppearancePrefs::new(theme, layout));
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Play/Pause, Reset, the clock and the speed slider. The clock follows
+    /// the pinned view; Play, Reset and Speed stay live.
+    fn transport(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        let accent = crate::theme::current(ui.ctx()).data;
+        ui.horizontal(|ui| {
+            let action = if snap.booting {
+                "Booting"
+            } else if snap.playing {
+                "Pause"
+            } else {
+                "Play"
+            };
+            let play = egui::Button::new(RichText::new(action).strong().color(Color32::from_rgb(12, 35, 31)))
+                .fill(accent)
+                .min_size(vec2(86.0, 32.0));
+            let can_play = snap.error.is_none() && !snap.booting;
+            if ui.add_enabled(can_play, play).clicked() {
+                self.toggle_play(snap);
+            }
+            if ui.add(egui::Button::new("Reset").min_size(vec2(64.0, 32.0))).clicked() {
+                self.restart();
+                self.log(Level::Info, Source::Ui, "Reset", Some(snap.time));
+            }
+            ui.monospace(format!("{:.3} ms", view_snap.time * 1e3));
+            ui.weak(format!("{} requested", trace::format_multiplier(snap.speed)));
+            let rt = format!("{} realtime", trace::format_multiplier(snap.rt_factor));
+            if snap.lagging {
+                ui.colored_label(LED_RED, format!("{rt} (catching up)"));
+            } else {
+                ui.weak(rt);
+            }
+        });
+
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let mut speed = self.speed;
+            let slider = Slider::new(&mut speed, live::MIN_SPEED..=live::MAX_SPEED)
+                .logarithmic(true)
+                .text("Speed")
+                .custom_formatter(|n, _| trace::format_multiplier(n));
+            let resp = ui.add(slider);
+            if resp.changed() {
+                self.apply_speed(speed, false, Some(snap.time));
+            }
+            if control_committed(&resp) {
+                self.apply_speed(self.speed, true, Some(snap.time));
+            }
+        });
+    }
+
+    /// The pot slider; while a log entry is pinned it shows the pinned value
+    /// and is disabled.
+    fn pot_control(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        if !self.kind.has_pot() {
+            return;
+        }
+        ui.add_space(8.0);
+        let viewing = self.pin.is_some();
+        let mut pot = if viewing { view_snap.pot } else { self.pot };
+        let slider = Slider::new(&mut pot, 0.0..=1.0)
+            .text("Potentiometer")
+            .custom_formatter(|n, _| format!("{:.0}%", n * 100.0))
+            .custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0));
+        let resp = ui.add_enabled(!viewing, slider);
+        if !viewing {
+            if resp.changed() {
+                self.apply_pot(pot, false, Some(snap.time));
+            }
+            if control_committed(&resp) {
+                self.apply_pot(self.pot, true, Some(snap.time));
+            }
+        }
+    }
+
+    fn set_supply_on(&mut self, on: bool, snap: &Snapshot) {
+        self.apply_supply_on(on, Some(snap.time));
+    }
+
+    /// Vset, Rs and Ilim, laid out by the caller's `ui`. While a log entry
+    /// is pinned they show the pinned values and are disabled.
+    fn supply_sliders(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        let viewing = self.pin.is_some();
+        let shown_supply = if viewing { view_snap.supply } else { self.supply };
+        let mut v = shown_supply.volts;
+        let resp = ui.add_enabled(
+            !viewing,
+            Slider::new(&mut v, 0.0..=5.0).text("Vset").suffix(" V").min_decimals(2),
+        );
+        if !viewing {
+            if resp.changed() {
+                self.apply_supply_volts(v, false, Some(snap.time));
+            }
+            if control_committed(&resp) {
+                self.apply_supply_volts(self.supply.volts, true, Some(snap.time));
+            }
+        }
+        #[cfg(test)]
+        if let Some(s) = self.test_supply.take() {
+            self.supply = s;
+            self.session.send(Command::SetSupply(s));
+            self.apply_supply_volts(s.volts, true, Some(snap.time));
+        }
+        let mut rs = shown_supply.series_r;
+        let resp = ui.add_enabled(
+            !viewing,
+            Slider::new(&mut rs, 0.01..=10.0)
+                .logarithmic(true)
+                .text("Rs")
+                .suffix(" Ω"),
+        );
+        if !viewing {
+            if resp.changed() {
+                self.apply_supply_rs(rs, false, Some(snap.time));
+            }
+            if control_committed(&resp) {
+                self.apply_supply_rs(self.supply.series_r, true, Some(snap.time));
+            }
+        }
+        let mut lim = shown_supply.current_limit * 1e3;
+        let resp = ui.add_enabled(
+            !viewing,
+            Slider::new(&mut lim, ILIM_MIN_A * 1e3..=ILIM_MAX_A * 1e3)
+                .logarithmic(true)
+                .text("Ilim")
+                .suffix(" mA"),
+        );
+        if !viewing {
+            if resp.changed() {
+                self.apply_supply_ilimit(lim / 1e3, false, Some(snap.time));
+            }
+            if control_committed(&resp) {
+                self.apply_supply_ilimit(self.supply.current_limit, true, Some(snap.time));
+            }
+        }
+    }
+
+    /// Warnings and errors from the loaded circuit, latched for the status
+    /// strip (so nothing pops in and out per frame), and logged as they
+    /// appear and clear.
+    fn update_status(&mut self, snap: &Snapshot) {
+        let status = snap.supply_status;
+        let mut current = Vec::new();
+        if let Some(warn) = supply::rating_warning(&status, &self.supply, &self.rail) {
+            current.push(Message::warning(Source::Psu, warn));
+        }
+        // `booting` is the worker's placeholder while it builds the first sim, not an error.
+        if let Some(error) = snap.error.as_ref().filter(|e| !snap.booting && e.as_str() != "booting") {
+            current.push(Message::error(
+                Source::Engine,
+                format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
+            ));
+        }
+        // Only the selected demo's own snapshots speak: the first ones
+        // after a switch still carry the previous demo's supply.
+        if snap.kind == self.kind && !snap.booting {
+            let changes = self.status.update(self.now, &current);
+            for m in changes.appeared {
+                let level = match m.level {
+                    crate::status::Level::Error => Level::Error,
+                    crate::status::Level::Warning => Level::Warn,
+                };
+                self.log(level, m.source, m.text, Some(snap.time));
+            }
+            for m in changes.cleared {
+                self.log(Level::Debug, m.source, format!("Cleared: {}", m.text), Some(snap.time));
+            }
+        }
+    }
+
+    fn bounce_controls(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        if !self.kind.has_button() {
+            return;
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let viewing = self.pin.is_some();
+            let shown = if viewing { view_snap.bounce } else { self.bounce };
+            let mut on = shown.enabled;
+            let sw = self.switch_ref();
+            if ui
+                .add_enabled(!viewing, egui::Checkbox::new(&mut on, format!("{sw} bounce")))
+                .changed()
+            {
+                self.bounce.enabled = on;
+                self.session.send(Command::SetBounce(self.bounce));
+                let text = if on {
+                    format!("{sw} bounce on")
+                } else {
+                    format!("{sw} bounce off")
+                };
+                self.log(Level::Info, Source::Ui, text, Some(snap.time));
+            }
+            let mut seed = shown.seed;
+            let resp = ui.add_enabled(!viewing, egui::DragValue::new(&mut seed).prefix("seed ").speed(1.0));
+            if !viewing {
+                if resp.changed() {
+                    self.bounce.seed = seed;
+                    self.session.send(Command::SetBounce(self.bounce));
+                }
+                if control_committed(&resp) {
+                    self.log(
+                        Level::Info,
+                        Source::Ui,
+                        format!("{sw} bounce seed set to {}", self.bounce.seed),
+                        Some(snap.time),
+                    );
+                }
+            }
+            if self.kind.has_mcu() {
+                ui.weak("seed 0 is the firmware bounce test train");
+            }
+        });
+    }
+
+    /// A press on the schematic's button (live only), or a probe click for a
+    /// meter (placed on the pinned layout while a log entry is selected).
+    fn apply_hit(&mut self, hit: SchematicHit, snap: &Snapshot, view_snap: &Snapshot) {
+        if self.pin.is_none() && self.kind.has_button() && hit.button != self.button {
+            self.apply_button(hit.button, Some(snap.time));
+        }
+        if let Some(probe) = hit.probe {
+            self.on_probe(probe, &view_snap.layout);
+        }
+    }
+
+    /// Log a scope time/div or Hold change made through the scope's own
+    /// controls this frame (`prev` is the pair before they drew).
+    fn log_scope_changes(&mut self, prev: (f64, bool), snap: &Snapshot) {
+        let (prev_div, prev_hold) = prev;
+        if (self.time_div - prev_div).abs() > 1e-15 {
+            self.log(
+                Level::Info,
+                Source::Meters,
+                format!(
+                    "Scope time/div set from {} to {}",
+                    trace::format_time_div(prev_div),
+                    trace::format_time_div(self.time_div)
+                ),
+                Some(snap.time),
+            );
+        }
+        if self.scope_hold != prev_hold {
+            let text = if self.scope_hold {
+                "Scope hold on"
+            } else {
+                "Scope hold off"
+            };
+            self.log(Level::Info, Source::Meters, text, Some(snap.time));
+        }
+    }
+
+    /// The status strip. While a log entry is pinned it follows the pinned
+    /// snapshot, so a later live warning does not contradict the frozen PSU
+    /// and schematic.
+    fn status_strip(&mut self, ui: &mut Ui, view_snap: &Snapshot) {
+        let clicked = if self.pin.is_some() {
+            let mut shown = Vec::new();
+            if let Some(warn) = supply::rating_warning(&view_snap.supply_status, &view_snap.supply, &self.rail) {
+                shown.push(Message::warning(Source::Psu, warn));
+            }
+            if let Some(error) = view_snap
+                .error
+                .as_ref()
+                .filter(|e| !view_snap.booting && e.as_str() != "booting")
+            {
+                shown.push(Message::error(
+                    Source::Engine,
+                    format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
+                ));
+            }
+            let mut strip = StatusLog::default();
+            strip.update(0.0, &shown);
+            crate::status::strip(ui, &strip)
+        } else {
+            crate::status::strip(ui, &self.status)
+        };
+        if clicked {
+            self.console.open();
+        }
+    }
+
+    /// UART and logic panels: live, or the pinned snapshot's bytes and
+    /// traces while a log entry is selected.
+    fn serial_and_logic(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot) {
+        if self.pin.is_some() {
+            let mut frozen = SerialMonitor::new();
+            frozen.set_delivery(Delivery::Attached);
+            frozen.set_baud(view_snap.uart_baud);
+            for b in &view_snap.uart {
+                frozen.push_rx(b.at, &[b.byte]);
+            }
+            self.serial_panel
+                .show(ui, &mut frozen, "UART0", SimTime::from_secs_f64(view_snap.time));
+            crate::digital_ui::show(ui, &view_snap.consoles, &view_snap.logic, view_snap.time);
+        } else {
+            let now = SimTime::from_secs_f64(snap.time);
+            self.serial_panel.show(ui, &mut self.monitor, "UART0", now);
+            crate::digital_ui::show(ui, &snap.consoles, &snap.logic, snap.time);
+        }
+    }
+
+    /// The dashboard's bench PSU: big live readouts (the same numbers as
+    /// the Classic PSU line), the current-limit dial, the output toggle and
+    /// the Vset, Rs and Ilim sliders.
+    fn psu_panel(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot, view_band: Option<profile::Readback>) {
+        crate::kit::panel(ui, "Bench PSU control", |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("dash-psu-scroll")
+                .auto_shrink([false, false])
+                .show(ui, |ui| self.psu_body(ui, snap, view_snap, view_band));
+        });
+    }
+
+    fn psu_body(&mut self, ui: &mut Ui, snap: &Snapshot, view_snap: &Snapshot, view_band: Option<profile::Readback>) {
+        {
+            let pal = crate::theme::current(ui.ctx());
+            let shown = view_snap.supply_status;
+            ui.horizontal(|ui| {
+                crate::kit::big_readout(ui, &format!("{:.2}", shown.volts), "V", pal.data);
+                ui.add_space(10.0);
+                crate::kit::big_readout(ui, &format!("{:.2}", shown.display_amps() * 1e3), "mA", pal.data);
+                ui.add_space(10.0);
+                let mode = match shown.mode {
+                    supply::SupplyMode::Off => Status::Idle,
+                    supply::SupplyMode::Cv => Status::Ok,
+                    // Current limiting: the load wants more than the limit.
+                    supply::SupplyMode::Cc => Status::Warn,
+                };
+                crate::kit::status_pill(ui, mode, supply::mode_label(shown.mode));
+            });
+            // Always one line, so the panel does not grow when a profile is picked.
+            let band = view_band
+                .map(|b| format!("\u{b1} {:.3} V, \u{b1} {:.1} mA", b.volts_band, b.amps_band * 1e3))
+                .unwrap_or_else(|| "ideal readout".to_owned());
+            ui.weak(band);
+            ui.add_space(6.0);
+            // While a log entry is pinned the panel shows its values, read-only.
+            let viewing = self.pin.is_some();
+            let shown_supply = if viewing { view_snap.supply } else { self.supply };
+            ui.horizontal(|ui| {
+                let mut frac = dial_fraction(shown_supply.current_limit);
+                let limit = format_limit(shown_supply.current_limit);
+                let spec = SegDial {
+                    size: 112.0,
+                    text: &limit,
+                    caption: "limit",
+                    segments: DIAL_SEGMENTS,
+                    ..SegDial::default()
+                };
+                let resp = ui
+                    .add_enabled_ui(!viewing, |ui| {
+                        crate::kit::seg_dial(ui, &mut frac, &spec)
+                            .on_hover_text("Current limit: drag up or down, or scroll")
+                    })
+                    .inner;
+                if !viewing {
+                    if resp.changed() {
+                        self.apply_supply_ilimit(dial_amps(frac), false, Some(snap.time));
+                    }
+                    if control_committed(&resp) {
+                        self.apply_supply_ilimit(self.supply.current_limit, true, Some(snap.time));
+                    }
+                }
+                // Load: the output current as a share of the limit (a reading).
+                let load = load_fraction(shown.display_amps(), shown_supply.current_limit);
+                let load_text = format!("{:.0}%", load * 100.0);
+                let gauge = SegDial {
+                    size: 112.0,
+                    text: &load_text,
+                    caption: "load",
+                    colour: Some(if load >= 0.999 { pal.warn } else { pal.data_alt }),
+                    ..SegDial::default()
+                };
+                crate::kit::seg_gauge(ui, load, &gauge).on_hover_text("Output current as a share of the limit");
+            });
+            ui.add_space(4.0);
+            crate::kit::channel_card(ui, pal.data, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(pal.caps("Output")).monospace().strong());
+                    let on = shown_supply.on;
+                    let pill = ui
+                        .add_enabled_ui(!viewing, |ui| {
+                            crate::kit::on_off_pill(ui, on).on_hover_text("Switch the supply output")
+                        })
+                        .inner;
+                    if !viewing && pill.clicked() {
+                        self.set_supply_on(!on, snap);
+                    }
+                });
+                // Settings and the delivered power (V x I of the readout).
+                let rows = [
+                    ("Set", format!("{:.2} V", shown_supply.volts)),
+                    ("Limit", format_limit(shown_supply.current_limit)),
+                    ("Rs", format!("{:.2} \u{3a9}", shown_supply.series_r)),
+                    ("Pwr", format!("{:.1} mW", shown.volts * shown.display_amps() * 1e3)),
+                ];
+                crate::kit::kv_column(ui, "dash-psu-kv", &rows);
+            });
+            ui.add_space(4.0);
+            self.supply_sliders(ui, snap, view_snap);
+        }
+    }
+
+    /// The dashboard's BOM, from the current demo's circuit file and the
+    /// bundled part library, with a tick box per line (this session only).
+    fn bom_panel(&mut self, ui: &mut Ui) {
+        if self.bom.as_ref().map(|b| b.kind) != Some(self.kind) {
+            self.bom = Some(BomView::build(self.kind));
+        }
+        let Some(bom) = self.bom.as_mut() else {
+            return;
+        };
+        let copy = crate::kit::Panel::new("BOM / checklist")
+            .action("Copy CSV")
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("dash-bom-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| bom.show(ui));
+            })
+            .action_clicked;
+        if copy && !bom.csv.is_empty() {
+            ui.ctx().copy_text(bom.csv.clone());
+            let text = format!("Copied the {} BOM as CSV", self.kind.label());
+            self.log(Level::Info, Source::Ui, text, None);
+        }
+    }
+
+    /// The dashboard's parts library: the bundled parts by category, in an
+    /// accordion that snaps open and shut. Read-only.
+    fn parts_library(&mut self, ui: &mut Ui) {
+        ui.label(crate::theme::title(ui, "Parts library"));
+        ui.add_space(4.0);
+        let used = used_parts(self.kind);
+        let lib = self.parts.get_or_insert_with(|| PartsLibrary::build(&used));
+        egui::ScrollArea::vertical()
+            .id_salt("dash-parts-scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| lib.show(ui, &used));
+    }
 }
 
 /// A slider or drag-value gesture has finished: the pointer was released,
@@ -1275,6 +1791,316 @@ fn control_committed(resp: &egui::Response) -> bool {
 
 fn brightness(ma: f64) -> f32 {
     (ma / LED_FULL_MA).clamp(0.0, 1.0) as f32
+}
+
+/// The PSU line under the supply controls (Classic layout).
+fn psu_readout(ui: &mut Ui, view_snap: &Snapshot, view_band: Option<profile::Readback>) {
+    let shown_psu = view_snap.supply_status;
+    ui.horizontal(|ui| {
+        let band = view_band
+            .map(|b| format!("  (\u{b1} {:.3} V, \u{b1} {:.1} mA)", b.volts_band, b.amps_band * 1e3))
+            .unwrap_or_default();
+        ui.monospace(format!(
+            "PSU  {:.2} V  {:.2} mA  {}{band}",
+            shown_psu.volts,
+            shown_psu.display_amps() * 1e3,
+            supply::mode_label(shown_psu.mode)
+        ));
+    });
+}
+
+/// Dashboard sizes (points).
+const DASH_TOP_H: f32 = 36.0;
+const DASH_LEFT_W: f32 = 230.0;
+const DASH_RIGHT_MIN: f32 = 360.0;
+const DASH_RIGHT_MAX: f32 = 500.0;
+const DASH_GAP: f32 = 4.0;
+/// The thin status bar under the status strip.
+const DASH_FOOTER_H: f32 = 18.0;
+const DASH_BOM_H: f32 = 250.0;
+/// The bench PSU's fixed slot above the BOM.
+const DASH_PSU_H: f32 = 340.0;
+/// The scope plot height in the dashboard (the Classic page uses
+/// [`SCOPE_H`]).
+const DASH_SCOPE_H: f32 = 180.0;
+/// The scope plot height on the Classic page.
+const SCOPE_H: f32 = 242.0;
+
+/// Dashboard panel rectangles of one frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(not(test), allow(dead_code))]
+struct DashRects {
+    top: Rect,
+    bottom: Rect,
+    left: Rect,
+    right: Rect,
+    centre: Rect,
+}
+
+/// The bench PSU's current-limit range (A), shared by the Ilim slider and
+/// the dial.
+const ILIM_MIN_A: f64 = 1e-4;
+const ILIM_MAX_A: f64 = 1.0;
+/// Segments on the current-limit dial.
+const DIAL_SEGMENTS: usize = 24;
+
+/// Where `amps` sits on the dial, 0..=1 (logarithmic, like the slider).
+fn dial_fraction(amps: f64) -> f64 {
+    ((amps / ILIM_MIN_A).ln() / (ILIM_MAX_A / ILIM_MIN_A).ln()).clamp(0.0, 1.0)
+}
+
+/// The limit at dial position `frac` (A).
+fn dial_amps(frac: f64) -> f64 {
+    ILIM_MIN_A * (ILIM_MAX_A / ILIM_MIN_A).powf(frac.clamp(0.0, 1.0))
+}
+
+/// Segments lit on the dial for a limit of `amps`.
+#[cfg(test)]
+fn dial_lit(amps: f64) -> usize {
+    crate::kit::lit_segments(dial_fraction(amps), DIAL_SEGMENTS)
+}
+
+/// Output current as a share of the limit, 0..=1 (0 with no limit).
+fn load_fraction(amps: f64, limit: f64) -> f64 {
+    if limit > 0.0 {
+        (amps.abs() / limit).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// The limit as the dial prints it.
+fn format_limit(amps: f64) -> String {
+    let ma = amps * 1e3;
+    if amps >= 1.0 {
+        format!("{amps:.2} A")
+    } else if ma >= 10.0 {
+        format!("{ma:.0} mA")
+    } else if ma >= 1.0 {
+        format!("{ma:.1} mA")
+    } else {
+        format!("{ma:.2} mA")
+    }
+}
+
+/// The library part ids the demo's circuit file places.
+fn used_parts(kind: DemoKind) -> std::collections::BTreeSet<String> {
+    crate::session_sim::parsed(kind)
+        .map(|f| f.components.iter().map(|c| c.part_id().to_owned()).collect())
+        .unwrap_or_default()
+}
+
+/// One BOM row as shown.
+struct BomRow {
+    references: String,
+    mpn: String,
+    quantity: u32,
+    price: String,
+}
+
+/// The current demo's BOM for the dashboard.
+struct BomView {
+    kind: DemoKind,
+    rows: Vec<BomRow>,
+    ticked: Vec<bool>,
+    /// Parts left off, each naming its component (for example
+    /// `U2: no purchasable variant`).
+    notes: Vec<String>,
+    total: String,
+    /// The BOM as CSV (of-bom's export), for the copy action.
+    csv: String,
+}
+
+impl BomView {
+    /// Build from the demo's circuit file and the bundled part library.
+    /// Bench instruments (the PSU) are not bought for the board.
+    fn build(kind: DemoKind) -> Self {
+        let mut view = Self {
+            kind,
+            rows: Vec::new(),
+            ticked: Vec::new(),
+            notes: Vec::new(),
+            total: String::new(),
+            csv: String::new(),
+        };
+        let file = match crate::session_sim::parsed(kind) {
+            Ok(f) => f,
+            Err(e) => {
+                view.notes.push(format!("{}: {e}", kind.label()));
+                return view;
+            }
+        };
+        let parts = match of_circuit::demos::part_files() {
+            Ok(p) => p,
+            Err(e) => {
+                view.notes.push(format!("Part library: {e}"));
+                return view;
+            }
+        };
+        let map: std::collections::BTreeMap<String, of_parts::PartFile> =
+            parts.into_iter().map(|p| (p.part.id.clone(), p)).collect();
+        let mut placements = Vec::new();
+        for c in &file.components {
+            let (reference, id) = (c.reference(), c.part_id());
+            match map.get(id) {
+                None => view.notes.push(format!("{reference}: unknown part {id}")),
+                Some(p) if p.part.category.starts_with("instrument/") => {}
+                Some(p) if p.variants.is_empty() => {
+                    view.notes
+                        .push(format!("{reference}: {} has no purchasable variant", p.part.name));
+                }
+                Some(_) => placements.push(of_bom::BomPlacement::new(reference, id)),
+            }
+        }
+        match of_bom::Bom::from_placements(&map, &placements) {
+            Ok(bom) => {
+                view.csv = bom.to_csv();
+                let priced = bom.lines.iter().filter(|l| l.unit_price_zar_cents.is_some()).count();
+                view.total = format!(
+                    "{} ({priced} of {} lines priced)",
+                    of_bom::Bom::format_zar(bom.total_zar_cents()),
+                    bom.lines.len()
+                );
+                view.rows = bom
+                    .lines
+                    .into_iter()
+                    .map(|l| BomRow {
+                        references: l.references.join(", "),
+                        price: l
+                            .unit_price_zar_cents
+                            .map(|p| of_bom::Bom::format_zar(p * u64::from(l.quantity)))
+                            .unwrap_or_else(|| "\u{2014}".to_owned()),
+                        mpn: l.mpn,
+                        quantity: l.quantity,
+                    })
+                    .collect();
+                view.ticked = vec![false; view.rows.len()];
+            }
+            Err(e) => view.notes.push(format!("BOM: {e}")),
+        }
+        view
+    }
+
+    fn show(&mut self, ui: &mut Ui) {
+        let pal = crate::theme::current(ui.ctx());
+        let headers = ["", "Qty", "Ref / MPN", "Price"];
+        crate::kit::mono_table(ui, ("dash-bom", self.kind.label()), &headers, |ui| {
+            for (row, ticked) in self.rows.iter().zip(self.ticked.iter_mut()) {
+                let mark = if *ticked { "[X]" } else { "[ ]" };
+                let mark = RichText::new(mark).monospace();
+                // Ticked is status (ok), not decoration.
+                let mark = if *ticked { mark.color(pal.ok) } else { mark };
+                if ui
+                    .add(egui::Label::new(mark).sense(Sense::click()))
+                    .on_hover_text("Tick when you have this part")
+                    .clicked()
+                {
+                    *ticked = !*ticked;
+                }
+                ui.monospace(format!("{}\u{d7}", row.quantity));
+                ui.vertical(|ui| {
+                    ui.monospace(&row.references);
+                    ui.label(RichText::new(&row.mpn).monospace().small().weak());
+                });
+                ui.label(RichText::new(&row.price).monospace().color(pal.data));
+                ui.end_row();
+            }
+        });
+        if !self.total.is_empty() {
+            ui.add_space(4.0);
+            ui.monospace(format!("Total {}", self.total));
+            ui.weak("Prices are a dated ZAR snapshot, not live.");
+        }
+        for note in &self.notes {
+            ui.colored_label(pal.fail, note);
+        }
+    }
+}
+
+/// One part in the library list.
+struct LibraryPart {
+    id: String,
+    name: String,
+    category: String,
+    verification: String,
+}
+
+/// The bundled parts, grouped by the first segment of their category.
+struct PartsLibrary {
+    groups: Vec<(String, Vec<LibraryPart>)>,
+    open: std::collections::BTreeSet<String>,
+    error: Option<String>,
+}
+
+impl PartsLibrary {
+    /// Group the bundled parts; groups the current demo uses start open.
+    fn build(used: &std::collections::BTreeSet<String>) -> Self {
+        let mut groups: std::collections::BTreeMap<String, Vec<LibraryPart>> = std::collections::BTreeMap::new();
+        let mut error = None;
+        match of_circuit::demos::part_files() {
+            Ok(parts) => {
+                for p in parts {
+                    let group = p.part.category.split('/').next().unwrap_or("other").to_owned();
+                    groups.entry(group).or_default().push(LibraryPart {
+                        id: p.part.id,
+                        name: p.part.name,
+                        category: p.part.category,
+                        verification: p.part.verification,
+                    });
+                }
+            }
+            Err(e) => error = Some(format!("Part library: {e}")),
+        }
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        for (_, parts) in &mut groups {
+            parts.sort_by(|a, b| a.name.cmp(&b.name));
+        }
+        let open = groups
+            .iter()
+            .filter(|(_, parts)| parts.iter().any(|p| used.contains(&p.id)))
+            .map(|(g, _)| g.clone())
+            .collect();
+        Self { groups, open, error }
+    }
+
+    fn show(&mut self, ui: &mut Ui, used: &std::collections::BTreeSet<String>) {
+        let pal = crate::theme::current(ui.ctx());
+        if let Some(e) = &self.error {
+            ui.colored_label(LED_RED, e);
+        }
+        for (group, parts) in &self.groups {
+            let open = self.open.contains(group);
+            let name = if pal.caps_titles {
+                group.to_uppercase()
+            } else {
+                group.clone()
+            };
+            let text = format!("{} {name} ({})", crate::kit::fold_marker(open), parts.len());
+            if crate::kit::accordion_row(ui, &text, true).clicked() {
+                if open {
+                    self.open.remove(group);
+                } else {
+                    self.open.insert(group.clone());
+                }
+            }
+            if open {
+                for p in parts {
+                    let mark = if used.contains(&p.id) { "\u{25cf}" } else { " " };
+                    crate::kit::accordion_row(ui, &format!("  {mark} {}", p.name), false).on_hover_text(format!(
+                        "{}\n{}\nverification: {}{}",
+                        p.id,
+                        p.category,
+                        p.verification,
+                        if used.contains(&p.id) {
+                            "\nused in this circuit"
+                        } else {
+                            ""
+                        }
+                    ));
+                }
+            }
+        }
+    }
 }
 
 fn readouts(ui: &mut Ui, snap: &Snapshot) {
@@ -1508,11 +2334,29 @@ fn scope_panel(
     held_scope: &mut Option<HeldScope>,
     session: &LiveSession,
 ) {
+    crate::kit::framed(ui, |ui| {
+        scope_contents(ui, snap, kind, time_div, scope_hold, held_scope, session, SCOPE_H);
+    });
+}
+
+/// The scope (or the circuit file's own instruments), without the panel;
+/// each plot is `plot_h` points tall.
+#[allow(clippy::too_many_arguments)]
+fn scope_contents(
+    ui: &mut Ui,
+    snap: &Snapshot,
+    kind: DemoKind,
+    time_div: &mut f64,
+    scope_hold: &mut bool,
+    held_scope: &mut Option<HeldScope>,
+    session: &LiveSession,
+    plot_h: f32,
+) {
     if kind.file_bench() {
-        file_instruments_panel(ui, snap, time_div, session);
+        file_instruments(ui, snap, time_div, session, plot_h);
         return;
     }
-    panel().show(ui, |ui| {
+    {
         let title = if matches!(kind, DemoKind::Dimmer | DemoKind::Fade) {
             "LED current (averaged)"
         } else {
@@ -1552,20 +2396,21 @@ fn scope_panel(
                 y_step,
                 y_unit: "mA",
                 x_caption: "Simulation time",
+                height: plot_h,
             },
             trace_src.iter().copied(),
         );
         if zoom != 0 {
             apply_time_div(session, time_div, trace::step_time_div(*time_div, zoom));
         }
-    });
+    }
 }
 
 /// The circuit file's own scopes and multimeters (`[[instrument]]`), for
 /// the demos without an ESP32-C3: one plot per scope probe, scaled to its
 /// samples, and each meter's reading.
-fn file_instruments_panel(ui: &mut Ui, snap: &Snapshot, time_div: &mut f64, session: &LiveSession) {
-    panel().show(ui, |ui| {
+fn file_instruments(ui: &mut Ui, snap: &Snapshot, time_div: &mut f64, session: &LiveSession, plot_h: f32) {
+    {
         let (start, end) = scope_window(snap.time, *time_div);
         for (reference, chans) in &snap.file_scopes {
             for (name, pts) in chans {
@@ -1586,6 +2431,7 @@ fn file_instruments_panel(ui: &mut Ui, snap: &Snapshot, time_div: &mut f64, sess
                         y_step: if max_y > 4.0 { 1.0 } else { 0.5 },
                         y_unit: "V",
                         x_caption: "Simulation time",
+                        height: plot_h,
                     },
                     pts.iter().copied(),
                 );
@@ -1597,7 +2443,7 @@ fn file_instruments_panel(ui: &mut Ui, snap: &Snapshot, time_div: &mut f64, sess
         for (reference, probe, text) in &snap.file_meters {
             ui.monospace(format!("{reference} \u{00b7} {probe}: {text}"));
         }
-    });
+    }
 }
 
 struct ScopePlot {
@@ -1609,6 +2455,8 @@ struct ScopePlot {
     y_step: f64,
     y_unit: &'static str,
     x_caption: &'static str,
+    /// Plot height (points).
+    height: f32,
 }
 
 fn scope(ui: &mut Ui, cfg: ScopePlot, trace: impl Iterator<Item = (f64, f64)>) -> i32 {
@@ -1621,8 +2469,9 @@ fn scope(ui: &mut Ui, cfg: ScopePlot, trace: impl Iterator<Item = (f64, f64)>) -
         y_step,
         y_unit,
         x_caption,
+        height,
     } = cfg;
-    let (response, painter) = ui.allocate_painter(vec2(ui.available_width(), 242.0), Sense::hover());
+    let (response, painter) = ui.allocate_painter(vec2(ui.available_width(), height), Sense::hover());
     let plot = Rect::from_min_max(
         response.rect.min + vec2(45.0, 12.0),
         response.rect.max - vec2(12.0, 42.0),
@@ -1630,7 +2479,11 @@ fn scope(ui: &mut Ui, cfg: ScopePlot, trace: impl Iterator<Item = (f64, f64)>) -
     let span = (end - start).max(1e-12);
     let x = |seconds: f64| plot.left() + plot.width() * ((seconds - start) / span) as f32;
     let y = |val: f64| plot.bottom() - plot.height() * ((val - min_y) / (max_y - min_y)) as f32;
-    let grid = Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color);
+    let pal = crate::theme::current(ui.ctx());
+    let grid = Stroke::new(
+        1.0,
+        pal.grid.unwrap_or(ui.visuals().widgets.noninteractive.bg_stroke.color),
+    );
     let muted = ui.visuals().weak_text_color();
     let font = FontId::monospace(12.0);
 
@@ -1678,13 +2531,21 @@ fn scope(ui: &mut Ui, cfg: ScopePlot, trace: impl Iterator<Item = (f64, f64)>) -
     if let Some(&last) = points.last() {
         let scope = painter.with_clip_rect(plot.expand(2.0));
         if time >= start && time <= end {
-            scope.vline(x(time), plot.y_range(), Stroke::new(1.0, muted));
+            // The sweep line at "now" (data-coloured in the Cyber-brutalist theme).
+            let sweep = if pal.scanlines {
+                pal.data.gamma_multiply(0.6)
+            } else {
+                muted
+            };
+            scope.vline(x(time), plot.y_range(), Stroke::new(1.0, sweep));
         }
         if points.len() > 1 {
-            scope.add(Shape::line(points, Stroke::new(2.0, TEAL)));
+            scope.add(Shape::line(points, Stroke::new(2.0, pal.data)));
         }
-        scope.circle_filled(last, 3.0, TEAL);
+        scope.circle_filled(last, 3.0, pal.data);
     }
+    // Static CRT hint (Cyber-brutalist only; never animated).
+    crate::kit::scanlines(&painter, plot, &pal);
 
     let mut zoom = 0;
     if response.hovered() {
@@ -1762,6 +2623,231 @@ mod render_tests {
         let mut out = Vec::new();
         shapes.iter().for_each(|c| walk(&c.shape, &mut out));
         out
+    }
+
+    /// One frame at `size`, returning the painted text.
+    fn dash_frame(ctx: &Context, app: &mut OhmforgeDemo, t: &mut f64, size: egui::Vec2) -> Vec<String> {
+        *t += 0.05;
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            time: Some(*t),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(raw, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+        });
+        out.textures_delta.clear();
+        painted_text(&out.shapes)
+    }
+
+    /// Classic is the default look, and the Classic layout draws the
+    /// Classic page (the PSU line, no dashboard panels).
+    #[test]
+    fn a_new_demo_is_classic_and_draws_the_classic_page() {
+        let mut app = OhmforgeDemo::new();
+        assert_eq!((app.theme, app.layout), (ThemeKind::Classic, Layout::Classic));
+        let ctx = Context::default();
+        let mut t = 0.0;
+        let mut text = Vec::new();
+        for _ in 0..3 {
+            text = dash_frame(&ctx, &mut app, &mut t, vec2(1600.0, 900.0));
+        }
+        assert_eq!(crate::theme::current(&ctx), crate::theme::Theme::classic());
+        assert!(app.dash_rects.is_none());
+        assert!(text.iter().any(|s| s.starts_with("PSU  ")), "no Classic PSU line");
+        assert!(text.iter().any(|s| s == "Theme: Classic"), "no theme picker");
+        assert!(!text.iter().any(|s| s == "PARTS LIBRARY" || s == "Parts library"));
+    }
+
+    /// The header lockup is the Cyber-brutalist theme's alone: its header has
+    /// the art (no text label), Classic's dashboard header keeps the text.
+    #[test]
+    fn the_header_lockup_is_cyber_only() {
+        let size = vec2(1600.0, 900.0);
+        for (theme, lockup) in [(ThemeKind::CyberBrutalist, true), (ThemeKind::Classic, false)] {
+            let mut app = OhmforgeDemo::new();
+            app.theme = theme;
+            app.layout = Layout::Dashboard;
+            let ctx = Context::default();
+            let mut t = 0.0;
+            let mut text = Vec::new();
+            for _ in 0..3 {
+                text = dash_frame(&ctx, &mut app, &mut t, size);
+            }
+            assert_eq!(crate::brand::header_loaded(&ctx), lockup, "{theme:?}");
+            assert_eq!(text.iter().any(|s| s == "OHMFORGE"), !lockup, "{theme:?} text label");
+        }
+        // The Classic page (no dashboard header) never loads it either.
+        let mut app = OhmforgeDemo::new();
+        let ctx = Context::default();
+        let mut t = 0.0;
+        for _ in 0..3 {
+            dash_frame(&ctx, &mut app, &mut t, size);
+        }
+        assert!(!crate::brand::header_loaded(&ctx));
+    }
+
+    /// The dashboard's panels tile the window without overlapping, the
+    /// schematic gets the most room, and nothing moves when a warning
+    /// appears in the status strip or the log console opens over the page.
+    #[test]
+    fn the_dashboard_panels_tile_the_window_and_hold_still_when_a_warning_appears() {
+        let mut app = OhmforgeDemo::new();
+        app.theme = ThemeKind::CyberBrutalist;
+        app.layout = Layout::Dashboard;
+        let ctx = Context::default();
+        let size = vec2(1920.0, 1080.0);
+        let mut t = 0.0;
+        let started = std::time::Instant::now();
+        app.select(DemoKind::Ne555Astable);
+        loop {
+            dash_frame(&ctx, &mut app, &mut t, size);
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Ne555Astable && !s.booting && s.supply_status.volts > 4.5 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 30, "555 astable did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut text = Vec::new();
+        for _ in 0..3 {
+            text = dash_frame(&ctx, &mut app, &mut t, size);
+        }
+        assert_eq!(crate::theme::current(&ctx).kind, ThemeKind::CyberBrutalist);
+        let before = app.dash_rects.expect("the dashboard was drawn");
+        let all = [
+            ("top", before.top),
+            ("bottom", before.bottom),
+            ("left", before.left),
+            ("right", before.right),
+            ("centre", before.centre),
+        ];
+        for (i, (na, a)) in all.iter().enumerate() {
+            assert!(a.width() > 10.0 && a.height() > 10.0, "{na} is empty: {a:?}");
+            assert!(
+                a.max.x <= size.x + 0.5 && a.max.y <= size.y + 0.5,
+                "{na} leaves the window: {a:?}"
+            );
+            for (nb, b) in &all[i + 1..] {
+                let o = a.intersect(*b);
+                assert!(o.width() <= 0.5 || o.height() <= 0.5, "{na} {a:?} overlaps {nb} {b:?}");
+            }
+        }
+        assert!(before.centre.width() > before.right.width() && before.centre.width() > before.left.width());
+        for title in [
+            "PARTS LIBRARY",
+            "SCHEMATIC",
+            "WAVEFORM VIEWER",
+            "BENCH PSU CONTROL",
+            "BOM / CHECKLIST",
+            "OUTPUT",
+            "ON",
+            "COPY CSV",
+            "Theme: Cyber-brutalist",
+            "Layout: Dashboard",
+        ] {
+            assert!(text.iter().any(|s| s == title), "no {title:?} in the dashboard");
+        }
+        assert!(!text.iter().any(|s| s.contains("Stefan")), "no user name");
+
+        let mut set = app.session.snapshot().supply;
+        set.volts = 2.90;
+        app.test_supply = Some(set);
+        while app.status.counts() == (0, 0) {
+            dash_frame(&ctx, &mut app, &mut t, size);
+            assert!(started.elapsed().as_secs() < 60, "no supply warning");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = dash_frame(&ctx, &mut app, &mut t, size);
+        assert!(
+            text.iter().any(|s| s.contains("2.90")),
+            "the warning shows in the strip"
+        );
+        assert_eq!(app.dash_rects, Some(before), "a warning moved a panel");
+        app.console.open();
+        dash_frame(&ctx, &mut app, &mut t, size);
+        dash_frame(&ctx, &mut app, &mut t, size);
+        assert_eq!(app.dash_rects, Some(before), "the console moved a panel");
+    }
+
+    /// The dashboard BOM has every board part once, from the circuit file,
+    /// and leaves off the bench supply (an instrument, not a board part).
+    #[test]
+    fn the_dashboard_bom_lists_the_board_parts_but_not_the_bench_supply() {
+        let parts = of_circuit::demos::part_files().unwrap();
+        let instrument = |id: &str| {
+            parts
+                .iter()
+                .find(|p| p.part.id == id)
+                .is_some_and(|p| p.part.category.starts_with("instrument/"))
+        };
+        for kind in crate::kind::PICKER {
+            let bom = BomView::build(kind);
+            let file = crate::session_sim::parsed(kind).unwrap();
+            let refs: Vec<&str> = bom.rows.iter().flat_map(|r| r.references.split(", ")).collect();
+            assert_eq!(
+                bom.rows.iter().map(|r| r.quantity as usize).sum::<usize>(),
+                refs.len(),
+                "{kind:?}"
+            );
+            for c in &file.components {
+                let r = c.reference();
+                let listed = refs.iter().filter(|x| **x == r).count();
+                let noted = bom.notes.iter().any(|n| n.starts_with(&format!("{r}:")));
+                if instrument(c.part_id()) {
+                    assert_eq!((listed, noted), (0, false), "{kind:?}: {r} is bench gear");
+                } else {
+                    assert!(
+                        listed + usize::from(noted) == 1,
+                        "{kind:?}: {r} listed {listed}, noted {noted}"
+                    );
+                }
+            }
+            assert!(!bom.rows.is_empty(), "{kind:?} has an empty BOM: {:?}", bom.notes);
+        }
+    }
+
+    /// The parts library lists every bundled part once, grouped by
+    /// category; the groups the demo uses start open.
+    #[test]
+    fn the_parts_library_lists_every_bundled_part_by_category() {
+        let all = of_circuit::demos::part_files().unwrap();
+        let used = used_parts(DemoKind::Blink);
+        let lib = PartsLibrary::build(&used);
+        assert!(lib.error.is_none());
+        let listed: usize = lib.groups.iter().map(|(_, p)| p.len()).sum();
+        assert_eq!(listed, all.len());
+        let names: Vec<&str> = lib.groups.iter().map(|(g, _)| g.as_str()).collect();
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        assert_eq!(names, sorted);
+        for (g, parts) in &lib.groups {
+            for p in parts {
+                assert!(p.category.starts_with(g.as_str()), "{} in {g}", p.id);
+            }
+            assert_eq!(lib.open.contains(g), parts.iter().any(|p| used.contains(&p.id)), "{g}");
+        }
+        assert!(!lib.open.is_empty());
+    }
+
+    /// The current-limit dial uses the Ilim slider's range on the same
+    /// logarithmic scale, so both show one setting.
+    #[test]
+    fn the_limit_dial_maps_the_slider_range_logarithmically() {
+        assert_eq!(dial_fraction(ILIM_MIN_A), 0.0);
+        assert_eq!(dial_fraction(ILIM_MAX_A), 1.0);
+        assert!((dial_fraction(0.01) - 0.5).abs() < 1e-12, "10 mA is mid-scale");
+        for a in [2e-4, 1.5e-3, 0.06, 0.5] {
+            assert!((dial_amps(dial_fraction(a)) - a).abs() < a * 1e-12, "{a}");
+        }
+        assert_eq!(dial_lit(ILIM_MIN_A), 0);
+        assert_eq!(dial_lit(ILIM_MAX_A), DIAL_SEGMENTS);
+        assert_eq!(dial_lit(1.5), DIAL_SEGMENTS, "above the range is full scale");
+        assert_eq!(dial_lit(1.1e-4), 1, "just above the minimum lights one");
+        assert_eq!(format_limit(1.0), "1.00 A");
+        assert_eq!(format_limit(0.06), "60 mA");
+        assert_eq!(format_limit(0.0015), "1.5 mA");
+        assert_eq!(format_limit(0.0002), "0.20 mA");
     }
 
     /// Time travel: frames take snapshots every interval and on warnings;
@@ -2174,7 +3260,19 @@ mod render_tests {
     /// LED figures. Later live changes must not appear in the view.
     #[test]
     fn pinned_view_freezes_the_whole_circuit_display() {
+        pinned_view_freezes_in(Layout::Classic);
+    }
+
+    /// The same freeze in the Dashboard layout (PSU panel, scope panel,
+    /// transport and status strip all follow the pinned snapshot).
+    #[test]
+    fn dashboard_pinned_view_freezes_the_whole_circuit_display() {
+        pinned_view_freezes_in(Layout::Dashboard);
+    }
+
+    fn pinned_view_freezes_in(layout: Layout) {
         let mut app = OhmforgeDemo::new();
+        app.layout = layout;
         let ctx = Context::default();
         let mut t = 0.0;
         let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
@@ -2266,7 +3364,18 @@ mod render_tests {
     /// while pinned, even if Hold is latched with a later live buffer.
     #[test]
     fn pinned_view_freezes_scope_axis_to_the_snapshot() {
+        pinned_scope_axis_freezes_in(Layout::Classic);
+    }
+
+    /// The same in the Dashboard layout's waveform viewer.
+    #[test]
+    fn dashboard_pinned_view_freezes_scope_axis_to_the_snapshot() {
+        pinned_scope_axis_freezes_in(Layout::Dashboard);
+    }
+
+    fn pinned_scope_axis_freezes_in(layout: Layout) {
         let mut app = OhmforgeDemo::new();
+        app.layout = layout;
         let ctx = Context::default();
         let mut t = 0.0;
         let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| {
@@ -2661,7 +3770,7 @@ mod header_layout_tests {
         };
         let mut output = ctx.run_ui(raw, |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
-                crate::theme::panel().show(ui, |ui| {
+                crate::kit::framed(ui, |ui| {
                     rects = scope_header(ui, title, wiper, &mut time_div, &mut hold);
                 });
             });

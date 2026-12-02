@@ -4,7 +4,6 @@ use super::{GPIO, LED_REF, R_SERIES, RESISTOR_REF};
 use crate::meters_ui::{MeterView, ProbePoint, SchematicHit, meter_layer};
 use crate::schematic::{draw_led, draw_psu, fit_canvas, hover_tooltip};
 use crate::supply::{self, SupplyStatus};
-use crate::theme::{TEAL, panel};
 use crate::wiring::{self, Point};
 
 /// Draw the blink board; `board` is the routed schematic from the
@@ -18,7 +17,7 @@ pub(crate) fn show(
     meters: &MeterView<'_>,
 ) -> SchematicHit {
     let mut hit = SchematicHit::default();
-    panel().show(ui, |ui| {
+    crate::kit::framed(ui, |ui| {
         crate::wire_flow::title(ui, meters.wires);
         hit = draw(ui, board, brightness, supply, meters);
         ui.horizontal(|ui| {
@@ -58,9 +57,10 @@ fn draw(
     let point = |x, y| fit.raw(x, y);
     let text = ui.visuals().text_color();
     let muted = ui.visuals().weak_text_color();
-    let wire = Stroke::new(1.7, muted);
+    let pal = crate::theme::current(ui.ctx());
+    let wire = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     let on = brightness > 0.02;
-    let signal = if on { Stroke::new(2.0, TEAL) } else { wire };
+    let signal = if on { Stroke::new(2.0, pal.data) } else { wire };
     let line = |points: &[(f32, f32)], stroke| {
         painter.add(Shape::line(points.iter().map(|&(x, y)| point(x, y)).collect(), stroke));
     };
@@ -154,7 +154,7 @@ fn draw(
             }
         }
         for p in &route.junctions {
-            painter.circle_filled(point(p.x, p.y), 3.0, muted);
+            painter.circle_filled(point(p.x, p.y), 3.0, pal.wire.unwrap_or(muted));
         }
     }
     for (y, half_width) in [(174.0, 11.0), (179.0, 7.0), (184.0, 3.0)] {
@@ -178,7 +178,7 @@ fn draw(
     if let Some(route) = board.net("vdd").and_then(|n| n.route.as_ref()) {
         for poly in &route.polylines {
             for piece in wiring::poly_with_hops(poly, &route.hops) {
-                paint_poly(&piece, Stroke::new(1.7, TEAL));
+                paint_poly(&piece, Stroke::new(1.7, pal.data));
             }
         }
     }

@@ -4,8 +4,6 @@
 use egui::{RichText, ScrollArea, Sense, Shape, Ui, pos2, vec2};
 use of_instruments::LogicAnalyser;
 
-use crate::serial::panel;
-
 /// Time window the analyser view shows, ending now (s).
 pub(crate) const LOGIC_WINDOW: f64 = 2e-3;
 
@@ -21,7 +19,7 @@ pub(crate) struct ConsoleView {
 pub(crate) fn show(ui: &mut Ui, consoles: &[ConsoleView], logic: &[(String, LogicAnalyser)], now: f64) {
     for c in consoles {
         ui.add_space(12.0);
-        panel().show(ui, |ui| {
+        crate::kit::framed(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&c.title).strong());
@@ -45,7 +43,7 @@ pub(crate) fn show(ui: &mut Ui, consoles: &[ConsoleView], logic: &[(String, Logi
     }
     for (title, la) in logic {
         ui.add_space(12.0);
-        panel().show(ui, |ui| {
+        crate::kit::framed(ui, |ui| {
             ui.set_min_width(ui.available_width());
             let clock = la.period.map_or_else(
                 || "ideal, exact edges".to_owned(),

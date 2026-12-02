@@ -12,6 +12,8 @@ mod blink;
 #[cfg(feature = "gui")]
 mod boards;
 #[cfg(feature = "gui")]
+pub mod brand;
+#[cfg(feature = "gui")]
 mod button;
 #[cfg_attr(not(feature = "gui"), allow(dead_code, unused_imports))]
 mod console;
@@ -21,6 +23,8 @@ mod demo;
 mod digital_ui;
 #[cfg(feature = "gui")]
 mod kind;
+#[cfg(feature = "gui")]
+mod kit;
 #[cfg(feature = "gui")]
 mod live;
 #[cfg(feature = "gui")]
@@ -51,7 +55,7 @@ mod status;
 #[cfg(feature = "gui")]
 mod supply;
 #[cfg(feature = "gui")]
-mod theme;
+pub mod theme;
 #[cfg(feature = "gui")]
 mod time_travel;
 #[cfg(feature = "gui")]

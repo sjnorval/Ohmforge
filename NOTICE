@@ -20,3 +20,13 @@ CC-BY-SA-4.0 unless stated.
 No GPL-2.0-only or LGPL code is linked into this workspace. The planned
 optional QEMU sidecar will live in a separate repository and process (see
 docs/DESIGN_AND_PLAN.md section 13.1).
+
+The font under assets/fonts/ (JetBrains Mono, no-ligature build, v2.304,
+used by the optional Cyber-brutalist theme) is Copyright 2020 The
+JetBrains Mono Project Authors and is licensed under the SIL Open Font
+License 1.1 (OFL-1.1); see assets/fonts/JetBrainsMono-OFL.txt. The font
+stays under the OFL and is not covered by the AGPL.
+
+The logo, icon and splash artwork under assets/brand/ (SVG and PNG files,
+ohmforge.ico, and the script that generates them) is original vector
+artwork licensed under CC-BY-SA-4.0; see assets/brand/LICENSE.md.

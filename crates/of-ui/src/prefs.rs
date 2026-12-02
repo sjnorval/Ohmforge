@@ -23,6 +23,121 @@ pub struct AppPrefs {
     /// The `~` log console.
     #[serde(default)]
     pub console: ConsolePrefs,
+    /// Theme and layout (Classic unless the user picks another).
+    #[serde(default)]
+    pub appearance: AppearancePrefs,
+}
+
+/// The look of the app. Presentation only: no theme changes a reading.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ThemeKind {
+    /// The original look (default).
+    #[default]
+    Classic,
+    /// Optional: near-black page, neutral hard rules and corner brackets,
+    /// colour only for data, JetBrains Mono, square corners, no shadows.
+    CyberBrutalist,
+}
+
+/// How the panels are arranged.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Layout {
+    /// The original single scrolling page (default).
+    #[default]
+    Classic,
+    /// A fixed dashboard: top bar, parts library on the left, schematic in
+    /// the centre, waveform viewer, bench PSU and BOM on the right, and the
+    /// status strip along the bottom.
+    Dashboard,
+}
+
+impl ThemeKind {
+    /// Every theme, in menu order.
+    pub const ALL: [Self; 2] = [Self::Classic, Self::CyberBrutalist];
+
+    /// The name stored in `config.toml`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::CyberBrutalist => "cyber-brutalist",
+        }
+    }
+
+    /// The menu label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Classic => "Classic",
+            Self::CyberBrutalist => "Cyber-brutalist",
+        }
+    }
+
+    /// The theme stored under `name`, if any.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.name() == name)
+    }
+}
+
+impl Layout {
+    /// Every layout, in menu order.
+    pub const ALL: [Self; 2] = [Self::Classic, Self::Dashboard];
+
+    /// The name stored in `config.toml`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::Dashboard => "dashboard",
+        }
+    }
+
+    /// The menu label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Classic => "Classic",
+            Self::Dashboard => "Dashboard",
+        }
+    }
+
+    /// The layout stored under `name`, if any.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.name() == name)
+    }
+}
+
+/// Theme and layout as stored. Kept as names, so a file with a name this
+/// build does not know falls back to Classic without losing other settings.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppearancePrefs {
+    /// `classic` or `cyber-brutalist`.
+    pub theme: String,
+    /// `classic` or `dashboard`.
+    pub layout: String,
+}
+
+impl Default for AppearancePrefs {
+    fn default() -> Self {
+        Self::new(ThemeKind::default(), Layout::default())
+    }
+}
+
+impl AppearancePrefs {
+    /// Store `theme` and `layout`.
+    pub fn new(theme: ThemeKind, layout: Layout) -> Self {
+        Self {
+            theme: theme.name().to_owned(),
+            layout: layout.name().to_owned(),
+        }
+    }
+
+    /// The theme; an unknown name is Classic.
+    pub fn theme(&self) -> ThemeKind {
+        ThemeKind::from_name(&self.theme).unwrap_or_default()
+    }
+
+    /// The layout; an unknown name is Classic.
+    pub fn layout(&self) -> Layout {
+        Layout::from_name(&self.layout).unwrap_or_default()
+    }
 }
 
 /// Log console settings (see [`crate::console::log::Settings`]).
@@ -86,6 +201,7 @@ impl Default for AppPrefs {
             show_startup_animation: true,
             show_current_flow: false,
             console: ConsolePrefs::default(),
+            appearance: AppearancePrefs::default(),
         }
     }
 }
@@ -248,6 +364,58 @@ mod tests {
             (c.max_entries, c.capture_level),
             (500, Settings::default().capture_level)
         );
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn the_default_look_is_classic_and_old_files_keep_it() {
+        let d = AppPrefs::default();
+        assert_eq!(
+            (d.appearance.theme(), d.appearance.layout()),
+            (ThemeKind::Classic, Layout::Classic)
+        );
+        let path = temp_prefs_path("appearance-old");
+        fs::write(&path, "show_startup_animation = false\n").unwrap();
+        let back = load_from(&path);
+        assert_eq!(back.appearance, AppearancePrefs::default());
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn theme_and_layout_round_trip() {
+        let path = temp_prefs_path("appearance");
+        let prefs = AppPrefs {
+            appearance: AppearancePrefs::new(ThemeKind::CyberBrutalist, Layout::Dashboard),
+            ..AppPrefs::default()
+        };
+        save_to(&path, &prefs).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("theme = \"cyber-brutalist\""), "{text}");
+        assert!(text.contains("layout = \"dashboard\""), "{text}");
+        let back = load_from(&path);
+        assert_eq!(back, prefs);
+        assert_eq!(
+            (back.appearance.theme(), back.appearance.layout()),
+            (ThemeKind::CyberBrutalist, Layout::Dashboard)
+        );
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn an_unknown_theme_is_classic_and_keeps_the_other_settings() {
+        let path = temp_prefs_path("appearance-unknown");
+        fs::write(
+            &path,
+            "show_startup_animation = false\n[appearance]\ntheme = \"vaporwave\"\nlayout = \"dashboard\"\n",
+        )
+        .unwrap();
+        let back = load_from(&path);
+        assert!(!back.show_startup_animation);
+        assert_eq!(back.appearance.theme(), ThemeKind::Classic);
+        assert_eq!(back.appearance.layout(), Layout::Dashboard);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_dir(path.parent().unwrap());
     }

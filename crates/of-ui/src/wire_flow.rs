@@ -354,7 +354,9 @@ fn hover_text(w: &HoverWire, o: &Overlay) -> String {
 /// on. The legend is painted into the title's line, so turning the overlay
 /// on or off moves nothing.
 pub(crate) fn title(ui: &mut Ui, overlay: Option<&Overlay>) {
-    let r = ui.label(RichText::new("Schematic").strong());
+    let title = crate::theme::title(ui, "Schematic");
+    let title_plain = title.text().to_string();
+    let r = ui.label(title);
     let Some(o) = overlay else { return };
     let painter = ui.painter();
     let font = FontId::monospace(11.0);
@@ -372,7 +374,7 @@ pub(crate) fn title(ui: &mut Ui, overlay: Option<&Overlay>) {
     // the whole row). Too narrow for the legend beside it: leave it out
     // (the hover text on the wires still explains them).
     let title_w = painter
-        .layout_no_wrap("Schematic".to_owned(), egui::TextStyle::Body.resolve(ui.style()), weak)
+        .layout_no_wrap(title_plain, egui::TextStyle::Body.resolve(ui.style()), weak)
         .size()
         .x;
     if left < r.rect.left() + title_w + 12.0 {

@@ -12,13 +12,14 @@ fn main() -> eframe::Result<()> {
     let cli_no_splash = std::env::args().any(|arg| arg == "--no-splash");
     let prefs = of_ui::prefs::load();
     let no_splash = !of_ui::prefs::should_play_splash(cli_no_splash, prefs.show_startup_animation);
+    let theme = prefs.appearance.theme();
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([980.0, 720.0])
         .with_min_inner_size([560.0, 620.0])
         // Open maximised; restoring the window falls back to the inner size above.
         .with_maximized(true);
-    // Window and taskbar icon (assets/icon-192.png); skipped if it fails to decode.
-    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon-192.png")) {
+    // Window and taskbar icon (assets/brand/png/ohmforge-icon-256.png); skipped if it fails to decode.
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(of_ui::brand::APP_ICON_PNG) {
         viewport = viewport.with_icon(icon);
     }
     let options = eframe::NativeOptions {
@@ -29,16 +30,9 @@ fn main() -> eframe::Result<()> {
         "Ohmforge",
         options,
         Box::new(move |cc| {
-            use eframe::egui::{Color32, Theme, ThemePreference, Visuals};
-
-            cc.egui_ctx.set_theme(ThemePreference::Dark);
-            cc.egui_ctx.set_visuals_of(
-                Theme::Dark,
-                Visuals {
-                    weak_text_color: Some(Color32::from_rgb(163, 173, 186)),
-                    ..Visuals::dark()
-                },
-            );
+            cc.egui_ctx.set_theme(eframe::egui::ThemePreference::Dark);
+            // Classic unless the user picked the Cyber-brutalist theme.
+            of_ui::theme::apply(&cc.egui_ctx, theme);
             Ok(Box::new(App::new(no_splash)))
         }),
     )
@@ -89,7 +83,8 @@ impl eframe::App for App {
             if self.demo.is_none() {
                 self.demo = Some(of_ui::OhmforgeDemo::new());
             }
-            let frame = eframe::egui::Frame::central_panel(ui.style()).inner_margin(eframe::egui::Margin::same(20));
+            let margin = self.demo.as_ref().map_or(20, of_ui::OhmforgeDemo::page_margin);
+            let frame = eframe::egui::Frame::central_panel(ui.style()).inner_margin(eframe::egui::Margin::same(margin));
             eframe::egui::CentralPanel::default().frame(frame).show(ui, |ui| {
                 if let Some(demo) = &mut self.demo {
                     demo.ui(ui);
