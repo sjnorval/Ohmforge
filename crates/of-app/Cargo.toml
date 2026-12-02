@@ -16,6 +16,11 @@ workspace = true
 of-ui = { workspace = true, optional = true }
 eframe = { workspace = true, optional = true }
 
+[build-dependencies]
+# MIT. Embeds assets/brand/ohmforge.ico in the Windows exe; the build script
+# is a no-op on other targets.
+winresource = "0.1.34"
+
 [features]
 default = []
 # Enables the real desktop window. Off by default to keep builds light.
