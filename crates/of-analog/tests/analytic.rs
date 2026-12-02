@@ -520,3 +520,59 @@ fn junction_capacitor_follows_its_depletion_law() {
         assert!((i - want).abs() < 2e-3 * want, "at {t}: {i} vs {want}");
     }
 }
+
+/// A bias-collected photocurrent: `dc · (1 + a((1 + v⁺/vj)^m − 1))` from
+/// `p` to `n`, with `v = V(p) − V(n)` and a smooth `v⁺ = max(v, 0)` (10 mV
+/// knee). It is flat in forward bias, set like a source's `dc`, and its
+/// small-signal conductance is the law's slope.
+#[test]
+fn biased_current_source_follows_its_collection_law() {
+    use of_analog::Circuit;
+    use of_analog::devices::BiasedCurrentSource;
+    let (i0, a, vj, m) = (47e-6, 0.017, 0.306, 0.43);
+    let law = |v: f64| i0 * (1.0 + a * ((1.0 + v.max(0.0) / vj).powf(m) - 1.0));
+    let with = |src: &str| {
+        let mut c = Circuit::new();
+        let p = c.node("p");
+        c.add(BiasedCurrentSource::new(
+            "ib",
+            p,
+            of_analog::circuit::GROUND,
+            i0,
+            a,
+            vj,
+            m,
+        ))
+        .unwrap();
+        let deck = parse_str(&format!("t\n{src}\n.end\n")).unwrap();
+        netlist::add_deck(&mut c, &deck, &netlist::BuildEnv::default(), &mut Vec::new()).unwrap();
+        c
+    };
+    let opts = of_analog::Options::default();
+    for v in [-0.5f64, 0.0, 0.5, 5.0, 50.0] {
+        let mut c = with(&format!("V1 p 0 DC {v}"));
+        let op = analysis::operating_point(&mut c, &opts).unwrap();
+        // The source pulls `law(v)` out of `p`, so V1 delivers it.
+        let i = -op.get("i(v1)").unwrap();
+        // The knee rounds the law within ~10 mV of zero.
+        let tol = if v.abs() < 0.1 { 2e-3 } else { 1e-5 };
+        assert!((i - law(v)).abs() < tol * law(v), "{v} V: {i} vs {}", law(v));
+    }
+    // Into a resistor it drives `p` negative (forward, so flat), and with a
+    // 10 V bias behind the resistor it settles where the law and Ohm's law
+    // cross.
+    let mut c = with("R1 p 0 1meg");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    let v = op.get("v(p)").unwrap();
+    assert!((-v / 1e6 - law(v)).abs() < 1e-5 * i0, "{v}");
+    let mut c = with("V1 b 0 DC 10\nR1 b p 100k");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    let v = op.get("v(p)").unwrap();
+    assert!(((10.0 - v) / 1e5 - law(v)).abs() < 1e-6 * i0, "{v}");
+    // Small-signal: the law's slope at 5 V.
+    let mut c = with("V1 p 0 DC 5 AC 1");
+    let ac = analysis::ac_analysis(&mut c, &opts, &[1e3]).unwrap();
+    let g = ac.mag("i(v1)").unwrap()[0];
+    let slope = i0 * a * m / vj * (1.0 + 5.0 / vj).powf(m - 1.0);
+    assert!((g - slope).abs() < 1e-3 * slope, "{g} vs {slope}");
+}

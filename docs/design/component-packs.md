@@ -78,13 +78,16 @@ Figure 9 readings used (Ciss / Coss / Crss in pF): 1.1 V 36.3 / 37.6 / 19.4; 3 V
 | Ik at 0 °C / 100 °C, Figure 2 | 0.975 / 1.07 | 0.975 / 1.075 | ±0.01 / ±0.015 |
 | Voc | 350 mV | 350.0 mV | ±5 mV |
 | TKVo | −2.6 mV/K | −2.31 mV/K | ±0.3 mV/K |
-| Ira, 5 V | 40 min, 50 typ µA | 47 µA | ±7 % |
+| Ira, 5 V | 40 min, 50 typ µA; Figure 5 reads 48.7 | 48.9 µA | ±3 % of typ, ±1 % of Figure 5 |
+| Ira vs VR, Figure 5 (0.1 to 50 V, relative to 0 V) | +1.6 % at 1 V, +4.0 % at 5 V, +5.9 % at 10 V, +8.7 % at 20 V, +13.1 % at 43 V | 96 traced points within 0.7 %; +4.1 % at 5 V, +13.6 % at 50 V | ±0.007 |
 | CD at 0 V / 3 V | 70 / 25 pF | 70.6 / 25.4 pF | ±3 % |
 | CD vs VR, Figure 6 (0.2 to 50 V) | read points | within 7 % | ±10 % |
 | Spectral response, Figure 7 | read points | within 0.01 | ±0.03 |
 | Angle of half sensitivity | ±65° | 0.509 at ±65° | ±0.02 |
 
-Gaps: the photocurrent does not rise with reverse bias (Figure 5: +6 % at 5 V, +14 % at 50 V), the spectral ends at 350 and 1150 nm and the angular end at 90° are assumed zeros, and there is no noise or speed beyond the junction capacitance.
+**Bias rise (Figure 5).** Reverse bias widens the depletion region, which collects more of the light. Its width grows as (1 + VR/vj)^m, the law the capacitance fit already gives (Cj ∝ 1/width), so the photocurrent is Iph · (1 + `bias_a` · ((1 + VR/vj)^m − 1)), with vj 0.306 and m 0.430 from Figure 6 and a single new parameter. The 1 mW/cm² curve, traced from the PDF at 600 dpi (96 points, 0.1 to 52 V), gives `bias_a` = 0.01703 by least squares, within 0.7 % everywhere (a free `k ln(1 + VR/v0)` fits no better: 0.6 %). The curve extrapolates to 46.85 µA at 0 V, the table's Ik of 47 µA. It reads +4 % at 5 V, so the table's typical Ira of 50 µA sits 2 % above Figure 5; the model follows the figure. The device is `of_analog::devices::BiasedCurrentSource`, flat in forward bias with a 10 mV smooth knee. Exported SPICE keeps the zero-bias current, because Ohmforge's SPICE reader has no B source, and gives the ngspice B-source form in a comment.
+
+Gaps: the spectral ends at 350 and 1150 nm and the angular end at 90° are assumed zeros, and there is no noise or speed beyond the junction capacitance.
 
 ## Terminal currents and the integration method
 

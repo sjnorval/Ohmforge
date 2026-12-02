@@ -26,8 +26,10 @@
 //!   `<name>.ph` from the cathode to the anode of `sensitivity` times the
 //!   placement parameter `irradiance` (W/m², default 0, dark), scaled by
 //!   the pack's `spectral` curve at `wavelength` (nm), its `angular` curve
-//!   at `angle` (degrees) and `1 + tk_iph · (T − Tnom)`; a [`Photo`] with
-//!   a [`Light`] gives the run-time change;
+//!   at `angle` (degrees) and `1 + tk_iph · (T − Tnom)`, and collected
+//!   more with reverse bias as `1 + bias_a · ((1 + VR/vj)^m − 1)` (the
+//!   depletion width, from the diode's `vj` and `m`); a [`Photo`] with a
+//!   [`Light`] gives the run-time change;
 //! * `subckt` parts parse their SPICE library and are flattened as instance
 //!   `x<refdes>` (`U1` -> `xu1`, internal nodes `xu1.*`).
 //!
@@ -47,8 +49,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    Bjt, BjtModel, Capacitor, CurrentSource, Diode, DiodeModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
-    Resistor, SourceValue,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, CurrentSource, Diode, DiodeModel, Inductor, JunctionCapacitor,
+    MosModel, Mosfet, Resistor, SourceValue,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
@@ -639,17 +641,23 @@ pub fn add_placement(
                 "sensitivity",
                 "sensitivity_nm",
                 "tk_iph",
+                "bias_a",
                 "irradiance",
                 "wavelength",
                 "angle",
             ])));
             note(&mut warnings, unknown);
             let area = r.get("area").unwrap_or(1.0);
+            let (vj, m) = (dm.vj, dm.m);
             c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
             let ph = photo_of(&name, model, &r, *env, positive("sensitivity")?);
             let i = ph.current(Light::from_params(&pl.params));
-            // Inside the part the photocurrent runs from the cathode to the anode.
-            c.add(CurrentSource::new(&ph.source, nodes[1], nodes[0], SourceValue::dc(i)))?;
+            // Inside the part the photocurrent runs from the cathode to the
+            // anode, collected more as reverse bias widens the junction.
+            let bias_a = r.get("bias_a").unwrap_or(0.0);
+            c.add(BiasedCurrentSource::new(
+                &ph.source, nodes[1], nodes[0], i, bias_a, vj, m,
+            ))?;
             photo = Some(ph);
             name
         }
@@ -895,6 +903,7 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
                         "sensitivity",
                         "sensitivity_nm",
                         "tk_iph",
+                        "bias_a",
                         "irradiance",
                         "wavelength",
                         "angle"
@@ -907,6 +916,17 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
                     pins.next().unwrap_or("0").to_owned(),
                     pins.next().unwrap_or("0").to_owned(),
                 );
+                let bias_a = r.get("bias_a").unwrap_or(0.0);
+                if bias_a != 0.0 {
+                    // No B source in Ohmforge's SPICE reader: the zero-bias
+                    // photocurrent, with the bias law for ngspice in a comment.
+                    let (vj, m) = (r.get("vj").unwrap_or(1.0), r.get("m").unwrap_or(0.5));
+                    let _ = writeln!(
+                        cards,
+                        "* {name}.ph rises with reverse bias in Ohmforge; fixed here. ngspice:\n\
+                         * B{name}_ph {k} {a} I={iph:e}*(1+{bias_a:e}*(pwr(1+max(V({k},{a}),0)/{vj:e},{m:e})-1))"
+                    );
+                }
                 writeln!(cards, "D{name} {nets} m{name}\nI{name}_ph {k} {a} {iph:e}")
             }
             "subckt" => {

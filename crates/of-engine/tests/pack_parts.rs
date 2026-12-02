@@ -76,6 +76,9 @@ fn sensor_with(cfg: SessionConfig) -> Session {
 
 #[test]
 fn light_on_the_photodiode_turns_the_mosfet_on() {
+    // Figure 5: the photocurrent rises with the reverse bias D1 is left
+    // with, 5 V less the gate voltage (the pack's `bias_a`, `vj`, `m`).
+    let rise = |sense: f64| 1.0 + 0.01703 * ((1.0 + (5.0 - sense) / 0.306f64).powf(0.43) - 1.0);
     let mut s = sensor();
     s.run_until(SimTime::from_ms(1)).unwrap();
     // Dark: about 2 nA x 47 kΩ on the gate, Q1 off, the drain at the rail.
@@ -83,11 +86,12 @@ fn light_on_the_photodiode_turns_the_mosfet_on() {
     assert!(s.value("v(drain)").unwrap() > 4.9);
     assert!(s.reports_terminal_currents("Q1") && s.reports_terminal_currents("D1"));
 
-    // 1 mW/cm²: 47 µA x 47 kΩ = 2.2 V on the gate, just past VGS(th).
+    // 1 mW/cm²: 47 µA x 47 kΩ = 2.2 V on the gate, just past VGS(th), plus
+    // the Figure 5 rise at the 2.7 V reverse bias left across D1 (+2.9 %).
     s.set_param("D1", "irradiance", 10.0).unwrap();
     s.run_until(SimTime::from_ms(2)).unwrap();
     let sense = s.value("v(sense)").unwrap();
-    assert!((sense - 47e-6 * 47e3).abs() < 0.05, "{sense}");
+    assert!((sense - 47.09e-6 * rise(sense) * 47e3).abs() < 0.01, "{sense}");
     // 2 mW/cm²: 4.4 V on the gate, Q1 well on, the drain pulled low.
     s.set_param("D1", "irradiance", 20.0).unwrap();
     s.run_until(SimTime::from_ms(3)).unwrap();
@@ -107,11 +111,13 @@ fn light_on_the_photodiode_turns_the_mosfet_on() {
     let r1 = s.terminal_currents("R1").unwrap();
     let kcl = d1[0] + r1[0] + q1[1];
     assert!(kcl.abs() < 1e-9, "D1 {d1:?} R1 {r1:?} Q1 {q1:?}");
-    // 2 mW/cm² x 4.7 µA per W/m² into the cathode, all of it through R1.
-    let iph = s.value("v(sense)").unwrap() / 47e3;
+    // 2 mW/cm² x 4.7 µA per W/m² into the cathode, +0.9 % for the 0.5 V
+    // of reverse bias left, all of it through R1.
+    let sense = s.value("v(sense)").unwrap();
+    let iph = sense / 47e3;
     assert!(
-        (d1[1] - iph).abs() < 1e-3 * iph && (iph - 94e-6).abs() < 0.5e-6,
-        "{d1:?}"
+        (d1[1] - iph).abs() < 1e-3 * iph && (iph - 94.19e-6 * rise(sense)).abs() < 0.2e-6,
+        "{d1:?} {sense}"
     );
     // Q1 sinks R2's current at the drain and returns it at the source.
     let id = (5.0 - drain) / 1e3;
@@ -119,20 +125,21 @@ fn light_on_the_photodiode_turns_the_mosfet_on() {
     assert!(q1[1].abs() < 1e-8, "gate current {q1:?}");
 
     // Green light (550 nm, 0.373 of the 920 nm peak against 0.981 at the
-    // 950 nm reference): 35.7 µA, 1.68 V on the gate, Q1 off again.
+    // 950 nm reference): 35.7 µA, +3.4 % at 3.3 V reverse, 1.74 V on the
+    // gate, Q1 off again.
     s.set_param("D1", "wavelength", 550.0).unwrap();
     s.run_until(SimTime::from_ms(4)).unwrap();
     let sense = s.value("v(sense)").unwrap();
-    let want = 20.0 * 4.7e-6 * 0.373 / 0.981 * 47e3;
-    assert!((sense - want).abs() < 0.05, "{sense} vs {want}");
+    let want = 20.0 * 4.7e-6 * 0.373 / 0.981 * 47e3 * rise(sense);
+    assert!((sense - want).abs() < 0.02, "{sense} vs {want}");
     assert!(s.value("v(drain)").unwrap() > 4.5);
     // Back to 950 nm at 65° off axis, the half-sensitivity angle.
     s.set_param("D1", "wavelength", 950.0).unwrap();
     s.set_param("D1", "angle", 65.0).unwrap();
     s.run_until(SimTime::from_ms(5)).unwrap();
     let sense = s.value("v(sense)").unwrap();
-    let want = 20.0 * 4.7e-6 * 0.509 * 47e3;
-    assert!((sense - want).abs() < 0.05, "{sense} vs {want}");
+    let want = 20.0 * 4.7e-6 * 0.509 * 47e3 * rise(sense);
+    assert!((sense - want).abs() < 0.02, "{sense} vs {want}");
 }
 
 /// Under either integration method the per-part currents settle after the
