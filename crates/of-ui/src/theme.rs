@@ -25,6 +25,27 @@ pub(crate) const AMBER: Color32 = Color32::from_rgb(232, 168, 56);
 /// The weak text colour the Classic theme sets (the app always used it).
 const CLASSIC_WEAK: Color32 = Color32::from_rgb(163, 173, 186);
 
+/// How the moving-current wires draw (COD-13): the wire tint from 0 V
+/// (`cold`) to the highest net voltage (`hot`), its width, and the current
+/// dots, in schematic units (they scale with the drawing).
+pub(crate) struct WireFlowStyle {
+    pub cold: Color32,
+    pub hot: Color32,
+    pub width: f32,
+    pub dot: Color32,
+    pub dot_radius: f32,
+    pub dot_spacing: f32,
+}
+
+pub(crate) const WIRE_FLOW: WireFlowStyle = WireFlowStyle {
+    cold: Color32::from_rgb(58, 66, 78),
+    hot: TEAL,
+    width: 2.0,
+    dot: Color32::from_rgb(255, 204, 92),
+    dot_radius: 2.2,
+    dot_spacing: 16.0,
+};
+
 /// Cyber-brutalist data colours: colour means data, never decoration.
 pub(crate) const CYAN: Color32 = Color32::from_rgb(0x19, 0xf0, 0xff);
 pub(crate) const MAGENTA: Color32 = Color32::from_rgb(0xff, 0x2b, 0xd6);
@@ -76,8 +97,8 @@ pub struct Theme {
     pub data: Color32,
     /// Secondary data series: meters, a second channel, markers.
     pub data_alt: Color32,
-    /// Moving current along wires (COD-13). Reserved: nothing animates
-    /// current yet; the slot is here so COD-13 picks up the theme.
+    /// Moving current along wires (COD-13). The Classic overlay uses
+    /// [`WIRE_FLOW`]; this token is the theme's current-flow colour.
     pub current: Color32,
     /// Status as data: ok.
     pub ok: Color32,

@@ -26,6 +26,8 @@ pub struct MeterView<'a> {
     pub readings: &'a [(u64, Reading)],
     /// Real-world profiles (ideal by default).
     pub bench: BenchProfiles,
+    /// The moving-current wires, when they are on (COD-13).
+    pub wires: Option<&'a crate::wire_flow::Overlay>,
 }
 
 impl MeterView<'_> {

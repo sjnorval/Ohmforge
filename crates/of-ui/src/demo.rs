@@ -110,6 +110,8 @@ pub struct OhmforgeDemo {
     lag_changed_at: Option<f64>,
     /// The cached schematic fit is from another demo (reset next frame).
     fits_stale: bool,
+    /// Moving-current wires on the schematic (COD-13; off by default).
+    show_current_flow: bool,
     /// The look (saved; Classic by default) and the theme last applied to
     /// the egui context.
     theme: ThemeKind,
@@ -192,6 +194,7 @@ impl OhmforgeDemo {
             lag_changed_at: None,
             fits_stale: true,
             show_startup_animation: prefs.show_startup_animation,
+            show_current_flow: prefs.show_current_flow,
             theme: appearance.theme(),
             layout: appearance.layout(),
             applied_theme: None,
@@ -551,6 +554,32 @@ impl OhmforgeDemo {
     }
 
     /// Save the console's settings without touching the other preferences.
+    /// The header's "Current flow" box: saved, and logged on a change.
+    fn current_flow_toggle(&mut self, ui: &mut Ui, sim: f64) {
+        let mut on = self.show_current_flow;
+        let r = ui.checkbox(&mut on, "Current flow").on_hover_text(
+            "Tint each wire by its voltage and move dots along it with the conventional current; hover a wire for V and I",
+        );
+        if !r.changed() {
+            return;
+        }
+        self.show_current_flow = on;
+        let text = if on {
+            "Current flow view on"
+        } else {
+            "Current flow view off"
+        };
+        self.log(Level::Info, Source::Ui, text, Some(sim));
+        self.save_prefs(|p| p.show_current_flow = on);
+    }
+
+    /// The wires draw the same snapshot as the rest of the view.
+    fn wire_overlay(&self, view_snap: &Snapshot) -> Option<crate::wire_flow::Overlay> {
+        self.show_current_flow
+            .then(|| crate::wire_flow::Overlay::new(self.kind, view_snap, self.pin.is_some()))
+            .flatten()
+    }
+
     fn save_console_prefs(&mut self) {
         let mut prefs = crate::prefs::load();
         prefs.console = crate::prefs::ConsolePrefs::from_settings(self.console.log.settings(), self.console.width());
@@ -921,6 +950,8 @@ impl OhmforgeDemo {
                     self.startup_checkbox(ui, Some(snap.time));
                     ui.add_space(12.0);
                     self.appearance_controls(ui);
+                    ui.add_space(12.0);
+                    self.current_flow_toggle(ui, snap.time);
                 });
                 ui.add_space(4.0);
                 ui.weak(self.kind.hint());
@@ -964,12 +995,14 @@ impl OhmforgeDemo {
                 // the last good readings.
                 let prev = (self.time_div, self.scope_hold);
                 let hit = {
+                    let wires = self.wire_overlay(view_snap);
                     let view = MeterView {
                         arm: self.arm,
                         pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
                         meters: &self.meters,
                         readings: &view_snap.meter_readings,
                         bench: self.bench,
+                        wires: wires.as_ref(),
                     };
                     // While pinned, don't feed or update the live Hold
                     // buffer: the plot must stay on the snapshot.
@@ -1148,12 +1181,14 @@ impl OhmforgeDemo {
                         let current = view_snap.led_ma;
                         let pos = self.kind.has_pot().then_some(view_snap.pot);
                         let hit = {
+                            let wires = self.wire_overlay(view_snap);
                             let view = MeterView {
                                 arm: self.arm,
                                 pending_a: self.pending_a.as_ref().map(|p| p.id.as_str()),
                                 meters: &self.meters,
                                 readings: &view_snap.meter_readings,
                                 bench: self.bench,
+                                wires: wires.as_ref(),
                             };
                             schematic(ui, self.kind, current, brightness(current), pos, view_snap, &view)
                         };
@@ -1220,6 +1255,8 @@ impl OhmforgeDemo {
                 self.appearance_controls(ui);
                 ui.add_space(8.0);
                 self.startup_checkbox(ui, Some(snap.time));
+                ui.add_space(8.0);
+                self.current_flow_toggle(ui, snap.time);
             });
         });
     }
@@ -2088,7 +2125,7 @@ fn readouts(ui: &mut Ui, snap: &Snapshot) {
     });
 }
 
-fn schematic(
+pub(crate) fn schematic(
     ui: &mut Ui,
     kind: DemoKind,
     current: f64,
@@ -2871,9 +2908,19 @@ mod render_tests {
             assert!(started.elapsed().as_secs() < 60, "simulation did not run on");
             std::thread::sleep(Duration::from_millis(5));
         }
-        let text = frame(&mut app, Vec::new());
         let banner = format!("Viewing t = {at:.6} s (entry #{})", id.0);
-        assert!(text.iter().any(|s| s == &banner), "no banner {banner:?}");
+        // Pump frames until the overlay tessellates: at 1x the sim runs ahead
+        // in one slice, so the old wait loop no longer supplies extra frames.
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
+        assert!(seen, "no banner {banner:?} in {text:?}");
         let led = format!("LED {:.2} mA", stored.snap.led_ma);
         assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
         let psu = format!(
@@ -2896,9 +2943,17 @@ mod render_tests {
             app.snapshots.get(snap_id).is_none(),
             "the ring should have evicted the pinned snapshot"
         );
-        let text = frame(&mut app, Vec::new());
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
         assert!(app.pin.is_some(), "eviction must not clear a held pin");
-        assert!(text.iter().any(|s| s == &banner), "banner vanished after eviction");
+        assert!(seen, "banner vanished after eviction; text={text:?}");
         assert!(text.iter().any(|s| s == &led), "readings changed after eviction");
 
         // Esc goes back to live.
@@ -3163,6 +3218,7 @@ mod render_tests {
                 meters: &[],
                 readings: &[],
                 bench: BenchProfiles::default(),
+                wires: None,
             };
             for width in [980.0, 470.0, 320.0] {
                 let ctx = Context::default();

@@ -986,9 +986,16 @@ impl SessionSim {
             .into_iter()
             .filter_map(|n| self.s.value(&format!("v({n})")).map(|v| (n.to_owned(), v)))
             .collect();
+        // Parts without a current model (capacitors, the NE555) would report
+        // zeros; leave them out so the moving-current wires infer them by KCL.
         let pin_currents = layout
             .iter()
-            .filter_map(|p| self.s.terminal_currents(&p.refdes).map(|c| (p.refdes.clone(), c)))
+            .filter_map(|p| {
+                if !self.s.reports_terminal_currents(&p.refdes) {
+                    return None;
+                }
+                self.s.terminal_currents(&p.refdes).map(|c| (p.refdes.clone(), c))
+            })
             .collect();
         crate::live::CircuitState { nodes, pin_currents }
     }
@@ -1289,16 +1296,17 @@ mod tests {
         }
     }
 
-    /// The ESP32-C3's 23 mA (blink) moves only the PSU current (by just under
-    /// 23 mA, as the rail sits under 3.3 V) and the rail (23 mA × 0.1 Ω).
+    /// The ESP32-C3's 16 mA (blink, idle in wfi) moves only the PSU current
+    /// (by just under 16 mA, as the rail sits under 3.3 V) and the rail
+    /// (16 mA × 0.1 Ω).
     #[test]
     fn the_shipped_idle_draw_moves_only_the_psu() {
         let on = run_file(DemoKind::Blink, true).expect("blink needs no ROM");
         let off = run_file(DemoKind::Blink, false).expect("blink needs no ROM");
         let extra = on.supply.amps - off.supply.amps;
-        assert!((22.8e-3..23.0e-3).contains(&extra), "idle draw {extra} A");
+        assert!((15.8e-3..16.0e-3).contains(&extra), "idle draw {extra} A");
         let drop = off.supply.volts - on.supply.volts;
-        assert!((2.2e-3..2.4e-3).contains(&drop), "rail drop {drop} V");
+        assert!((1.5e-3..1.7e-3).contains(&drop), "rail drop {drop} V");
         assert_eq!(on.uart, off.uart);
         assert!(
             close_opt(on.instant, off.instant, 0.02),
@@ -1467,27 +1475,27 @@ mod tests {
     /// closed at 8 ms.
     #[rustfmt::skip]
     const RECORDED: &[(DemoKind, &str, &str, &str, &str, f64)] = &[
-        // Blink re-recorded on the grid-safe loop (p3-demos-555): the old
-        // loop skipped the grid after its first missed instant and never
-        // sampled the LED lit at 0.95 ms.
-        (DemoKind::Blink, "gpio8", "led_a", "", "0.650 V", 6.504888994643397e-1),
-        (DemoKind::Blink, "led_a", "gpio8", "", "-0.650 V", -6.504888994643397e-1),
-        (DemoKind::Blink, "gpio8", "vdd", "", "-1.708 V", -1.7079861554517184e0),
-        (DemoKind::Blink, "vdd", "gpio8", "", "1.708 V", 1.7079861554517184e0),
-        (DemoKind::Blink, "gpio8", "0", "", "1.590 V", 1.5895184659028772e0),
-        (DemoKind::Blink, "0", "gpio8", "", "-1.590 V", -1.5895184659028772e0),
-        (DemoKind::Blink, "led_a", "vdd", "", "-2.358 V", -2.3584750549160582e0),
-        (DemoKind::Blink, "vdd", "led_a", "", "2.358 V", 2.3584750549160582e0),
-        (DemoKind::Blink, "led_a", "0", "", "0.939 V", 9.390295664385366e-1),
-        (DemoKind::Blink, "0", "led_a", "", "-0.939 V", -9.390295664385366e-1),
-        (DemoKind::Blink, "vdd", "0", "", "3.298 V", 3.297504621354595e0),
-        (DemoKind::Blink, "0", "vdd", "", "-3.298 V", -3.297504621354595e0),
-        (DemoKind::Blink, "gpio8", "led_a", "R1", "1.97 mA", 1.971178483225272e-3),
-        (DemoKind::Blink, "led_a", "gpio8", "R1", "-1.97 mA", -1.971178483225272e-3),
-        (DemoKind::Blink, "led_a", "0", "D1", "1.97 mA", 1.9711784832252585e-3),
-        (DemoKind::Blink, "0", "led_a", "D1", "-1.97 mA", -1.9711784832252585e-3),
-        (DemoKind::Blink, "vdd", "0", "PSU", "-24.95 mA", -2.495378645391588e-2),
-        (DemoKind::Blink, "0", "vdd", "PSU", "24.95 mA", 2.495378645391588e-2),
+        // Blink re-recorded for the 1 Hz demo firmware: at 16 ms the LED is
+        // still in its first 500 ms on period, so the meters read the fully-on
+        // drop and 3.96 mA, and the PSU is 16 mA (wfi) plus that LED current.
+        (DemoKind::Blink, "gpio8", "led_a", "", "1.306 V", 1.3057324627804305e0),
+        (DemoKind::Blink, "led_a", "gpio8", "", "-1.306 V", -1.3057324627804305e0),
+        (DemoKind::Blink, "gpio8", "vdd", "", "-0.119 V", -1.1870295125723533e-1),
+        (DemoKind::Blink, "vdd", "gpio8", "", "0.119 V", 1.1870295125723533e-1),
+        (DemoKind::Blink, "gpio8", "0", "", "3.179 V", 3.1793023393703774e0),
+        (DemoKind::Blink, "0", "gpio8", "", "-3.179 V", -3.1793023393703774e0),
+        (DemoKind::Blink, "led_a", "vdd", "", "-1.424 V", -1.4244354140376652e0),
+        (DemoKind::Blink, "vdd", "led_a", "", "1.424 V", 1.4244354140376652e0),
+        (DemoKind::Blink, "led_a", "0", "", "1.874 V", 1.8735698765899473e0),
+        (DemoKind::Blink, "0", "led_a", "", "-1.874 V", -1.8735698765899473e0),
+        (DemoKind::Blink, "vdd", "0", "", "3.298 V", 3.298005290627612e0),
+        (DemoKind::Blink, "0", "vdd", "", "-3.298 V", -3.298005290627612e0),
+        (DemoKind::Blink, "gpio8", "led_a", "R1", "3.96 mA", 3.956765038728576e-3),
+        (DemoKind::Blink, "led_a", "gpio8", "R1", "-3.96 mA", -3.956765038728576e-3),
+        (DemoKind::Blink, "led_a", "0", "D1", "3.96 mA", 3.956765038728532e-3),
+        (DemoKind::Blink, "0", "led_a", "D1", "-3.96 mA", -3.956765038728532e-3),
+        (DemoKind::Blink, "vdd", "0", "PSU", "-19.95 mA", -1.9947093723740393e-2),
+        (DemoKind::Blink, "0", "vdd", "PSU", "19.95 mA", 1.9947093723740393e-2),
         (DemoKind::Dimmer, "gpio8", "led_a", "", "0.848 V", 8.481949985341278e-1),
         (DemoKind::Dimmer, "led_a", "gpio8", "", "-0.848 V", -8.481949985341278e-1),
         (DemoKind::Dimmer, "gpio8", "vdd", "", "-1.231 V", -1.2312926630970307e0),
@@ -1654,8 +1662,8 @@ mod tests {
         // Re-pinned on the grid-safe loop (p3-demos-555): the old loop had
         // not sampled the LED lit at 0.95 ms by 12 ms (average 22.98 mA,
         // LED 3.29e-12 mA).
-        (DemoKind::Blink, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.4953786285306433e-2, SupplyMode::Cv, false, 1.9711784422092875e0),
-        (DemoKind::Blink, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.4953786453914883e-2, SupplyMode::Cv, false, 1.9711783577801563e0),
+        (DemoKind::Blink, None, 1.2e-2, 3.298005278580154e0, 1.994721419845913e-2, 1.9947269883696092e-2, SupplyMode::Cv, false, 3.9569412839642055e0),
+        (DemoKind::Blink, None, 1.6e-2, 3.2980052938713795e0, 1.994706128620294e-2, 1.9947093723870588e-2, SupplyMode::Cv, false, 3.9567650387285758e0),
         (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.5701402772434303e0),
         (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570287874345841e0),
         (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.894612498139179e-1),
@@ -1664,8 +1672,8 @@ mod tests {
         (DemoKind::ButtonPoll, None, 1.6e-2, 3.297299090568152e0, 2.7009094318479754e-2, 2.700909431847977e-2, SupplyMode::Cv, false, 3.954645685288709e0),
         (DemoKind::ButtonIrq, None, 1.2e-2, 3.297998473867777e0, 2.0015261322230415e-2, 2.0014715136282488e-2, SupplyMode::Cv, false, 3.951130544092355e0),
         (DemoKind::ButtonIrq, None, 1.6e-2, 3.2979982788436564e0, 2.00172115634345e-2, 2.0016754894261343e-2, SupplyMode::Cv, false, 3.953171295577258e0),
-        (DemoKind::Blink, Some(0.002), 1.2e-2, 2.8695652165678637e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 2.812003567523824e-4),
-        (DemoKind::Blink, Some(0.002), 1.6e-2, 2.8695652165678637e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 2.8161368386905313e-4),
+        (DemoKind::Blink, Some(0.002), 1.2e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 7.978789479281001e-7),
+        (DemoKind::Blink, Some(0.002), 1.6e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 7.978789479281004e-7),
         (DemoKind::Dimmer, Some(0.005), 1.2e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 2.4933372214307668e-5),
         (DemoKind::Dimmer, Some(0.005), 1.6e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 1.8216836455929914e-5),
     ];
@@ -1797,22 +1805,42 @@ mod tests {
 
     #[test]
     fn blink_advances_firmware_and_records_led_current() {
-        let end = 2.6e-3;
+        let end = 1.100;
         let mut s = start(DemoKind::Blink, StartOptions::default()).expect("blink needs no ROM");
         assert_eq!(s.time(), 0.0);
         assert!(s.uart_bytes().is_empty());
         s.advance(125e-6).unwrap();
         assert!((3.0..4.5).contains(&s.current_ma().unwrap()));
-        assert_eq!(text(s.uart_bytes()), "ohmforge blinky\n");
-        s.advance(375e-6).unwrap();
-        assert!(s.current_ma().unwrap().abs() < 1e-3);
-        s.advance(625e-6).unwrap();
-        assert!((3.0..4.5).contains(&s.current_ma().unwrap()));
+        assert_eq!(text(s.uart_bytes()), "ohmforge blink 1 Hz\n");
+        // Still on at 200 ms; off after the first 500 ms half-period; on again after 1 s.
+        s.advance(0.200).unwrap();
+        assert!(
+            (3.0..4.5).contains(&s.current_ma().unwrap()),
+            "LED should stay on for 500 ms, was {} mA",
+            s.current_ma().unwrap()
+        );
+        s.advance(0.600).unwrap();
+        assert!(
+            s.current_ma().unwrap().abs() < 1e-3,
+            "LED should be off from 500 ms, was {} mA",
+            s.current_ma().unwrap()
+        );
         s.advance(end).unwrap();
+        assert!(
+            (3.0..4.5).contains(&s.current_ma().unwrap()),
+            "LED should be on again after 1 s, was {} mA",
+            s.current_ma().unwrap()
+        );
         let trace = s.trace();
+        assert!((s.time() - end).abs() < 1e-9, "sim time {}, want {end}", s.time());
         assert!(trace.iter().any(|&(_, ma)| ma > LED_ON_MA), "LED never on: {trace:?}");
         assert!(trace.iter().any(|&(_, ma)| ma.abs() < 1e-3), "LED never off: {trace:?}");
-        assert!((trace.last().unwrap().0 - end).abs() < 1e-9);
+        let last = trace.last().unwrap().0;
+        assert!(
+            (s.time() - last) < 51e-6,
+            "scope last sample {last} is behind time {}",
+            s.time()
+        );
     }
 
     #[cfg(feature = "gui")]
@@ -1824,7 +1852,7 @@ mod tests {
         for b in s.uart_bytes() {
             monitor.push_rx(b.at, &[b.byte]);
         }
-        assert_eq!(monitor.text_device_to_host(), "ohmforge blinky\n");
+        assert_eq!(monitor.text_device_to_host(), "ohmforge blink 1 Hz\n");
     }
 
     #[test]
@@ -2029,6 +2057,69 @@ mod tests {
         assert!((amps_through(&mut s, "led_a", "gpio8", "R1") + analytic).abs() < 1e-9);
     }
 
+    /// COD-13: the solved blink circuit balances at every part and every
+    /// net. U1's GPIO8 pad sources the LED current from its 3V3 pin (on top
+    /// of the 23 mA quiescent draw), as a real pad does.
+    #[test]
+    fn blink_circuit_state_balances_every_part_and_net() {
+        let mut s = start(DemoKind::Blink, StartOptions::default()).expect("blink needs no ROM");
+        s.advance(125e-6).unwrap();
+        let layout = s.layout();
+        let state = s.circuit_state(&layout);
+        let led = amps_through(&mut s, "gpio8", "led_a", "R1");
+        assert!(led > 1e-3, "LED lit at 125 us: {led} A");
+        let pins = |r: &str| {
+            state
+                .pin_currents
+                .iter()
+                .find(|(x, _)| x == r)
+                .map(|(_, c)| c.clone())
+                .unwrap_or_else(|| panic!("{r} pin currents"))
+        };
+        let part = |r: &str| layout.iter().find(|p| p.refdes == r).expect("part");
+        let u1 = pins("U1");
+        let at = |r: &str, pin: &str| {
+            let k = part(r).pins.iter().position(|(p, _)| p == pin).expect("pin");
+            pins(r)[k]
+        };
+        // The quiescent draw leaves through GND (current into GND is negative).
+        let iq = -at("U1", "GND");
+        assert!(iq >= 0.0, "U1 GND: {u1:?}");
+        assert!((at("U1", "GPIO8") + led).abs() < 1e-9, "GPIO8 sources the LED: {u1:?}");
+        assert!(
+            (at("U1", "3V3") - (iq + led)).abs() < 1e-9,
+            "3V3 draws iq + LED: {u1:?}"
+        );
+        assert!(u1.iter().sum::<f64>().abs() < 1e-9, "U1 KCL: {u1:?}");
+        // Each net's pin currents sum to zero.
+        let mut nets: std::collections::BTreeMap<&str, f64> = std::collections::BTreeMap::new();
+        for p in &layout {
+            let c = pins(&p.refdes);
+            for ((_, net), i) in p.pins.iter().zip(&c) {
+                *nets.entry(net.as_str()).or_default() += i;
+            }
+        }
+        for (net, sum) in nets {
+            assert!(sum.abs() < 1e-9, "net {net}: pin currents sum to {sum} A");
+        }
+    }
+
+    /// Parts without a current model are left out of the circuit state
+    /// rather than reported as 0 A.
+    #[test]
+    fn unmodelled_parts_report_no_pin_currents() {
+        let Some(mut s) = start(DemoKind::Ne555Astable, StartOptions::default()) else {
+            return;
+        };
+        s.advance(1e-3).unwrap();
+        let layout = s.layout();
+        let state = s.circuit_state(&layout);
+        let has = |r: &str| state.pin_currents.iter().any(|(x, _)| x == r);
+        assert!(has("R1") && has("PSU"), "{:?}", state.pin_currents);
+        assert!(!has("C1"), "C1 has no current model");
+        assert!(!has("U1"), "the NE555 has no current model");
+    }
+
     #[test]
     fn dimmer_pot_divider_voltage_matches_the_wiper() {
         let Some(mut s) = dimmer(0.5) else { return };
@@ -2165,6 +2256,25 @@ mod analog_tests {
             s.s.analog().watch(signal, level, edge, id.0, code).unwrap();
         }
         log
+    }
+
+    /// The LED blink demo blinks as a desk blinky does: GPIO8 high for
+    /// 500 ms, then low for 500 ms (1 Hz), timed where the solver finds
+    /// each crossing of half the 3.3 V rail.
+    #[test]
+    fn blink_demo_toggles_the_led_every_500_ms() {
+        let mut s = SessionSim::start(DemoKind::Blink, StartOptions::default()).unwrap();
+        let edges = watch_edges(&mut s, "v(gpio8)", 1.65);
+        let t0 = s.time();
+        s.advance(t0 + 2.2).unwrap();
+        let e = edges.lock().unwrap().clone();
+        println!("blink gpio8 edges: {e:?}");
+        assert!(e.len() >= 4, "expected at least 4 edges in 2.2 s, got {e:?}");
+        for w in e.windows(2) {
+            assert_ne!(w[0].1, w[1].1, "edges must alternate: {e:?}");
+            let half = w[1].0 - w[0].0;
+            assert!((half - 0.5).abs() < 1e-5, "half period {half} s, want 0.5 s: {e:?}");
+        }
     }
 
     /// Duty (%), frequency (Hz) and count of the whole periods (rising edge

@@ -60,6 +60,8 @@ pub mod theme;
 mod time_travel;
 #[cfg(feature = "gui")]
 mod trace;
+#[cfg(feature = "gui")]
+mod wire_flow;
 
 #[cfg(feature = "gui")]
 pub use demo::OhmforgeDemo;

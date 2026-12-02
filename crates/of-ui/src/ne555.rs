@@ -84,7 +84,7 @@ pub(crate) fn show(
         .find(|c| symbol_of(file, c) == Symbol::Switch)
         .map(|c| c.reference.clone());
     crate::kit::framed(ui, |ui| {
-        ui.label(crate::theme::title(ui, "Schematic"));
+        crate::wire_flow::title(ui, meters.wires);
         let (probe, pressed) = draw(ui, file, board, brightness, closed, supply, meters);
         hit.probe = probe;
         hit.button = pressed;
@@ -425,6 +425,9 @@ fn draw(
         pressed |= r.is_pointer_button_down_on();
     }
     let _: Pos2 = xy(0.0, 0.0);
+    crate::wire_flow::paint(ui, &painter, file.circuit.name.as_str(), board, meters.wires, |p| {
+        fit.screen(p.x, p.y + 4.0)
+    });
     (meter_layer(ui, xy, &painter, &points, meters, muted), pressed)
 }
 
@@ -460,6 +463,7 @@ mod tests {
             meters: &[],
             readings: &[],
             bench: Default::default(),
+            wires: None,
         };
         let led = super::LedState {
             duty: None,

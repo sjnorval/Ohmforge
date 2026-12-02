@@ -25,7 +25,7 @@ fn blink_prints_its_uart_banner() {
     let o = run(&["circuits/demos/blink.circuit.toml", "--until", "3ms", "--uart"]);
     assert!(o.status.success(), "{}", stderr(&o));
     let out = String::from_utf8_lossy(&o.stdout);
-    assert!(out.contains("ohmforge blinky"), "{out}");
+    assert!(out.contains("ohmforge blink 1 Hz"), "{out}");
 }
 
 #[test]
@@ -385,15 +385,17 @@ fn the_uart_console_on_u0txd_matches_the_chips_serial_output() {
         eprintln!("skipped: the target directory is outside the workspace");
         return;
     };
-    let elf = format!("{}firmware/esp32c3-blinky/blinky.elf", "../".repeat(rel));
+    let elf = format!("{}firmware/esp32c3-blink-1hz/blink_1hz.elf", "../".repeat(rel));
     let demo = std::fs::read_to_string(root.join("circuits/demos/blink.circuit.toml")).unwrap();
-    let text = demo
-        .replace("\"../../firmware/esp32c3-blinky/blinky.elf\"", &format!("\"{elf}\""))
+    let text =
+        demo.replace(
+            "\"../../firmware/esp32c3-blink-1hz/blink_1hz.elf\"",
+            &format!("\"{elf}\""),
+        )
         .replace(
             "pins = [\"U1.GND\", \"D1.K\", \"PSU.-\", \"GND.1\"]",
             "pins = [\"U1.GND\", \"D1.K\", \"PSU.-\", \"GND.1\", \"RTX.2\"]",
-        )
-        + r#"
+        ) + r#"
 [[component]]
 ref = "RTX"
 part = "generic.resistor"
@@ -421,7 +423,7 @@ params = { baud = 28818 }
         .map(|(_, r)| r)
         .unwrap_or_else(|| panic!("{out}"));
     // The console's text, then the chip's own UART0 log: the same bytes.
-    assert!(rest.contains("ohmforge blinky"), "{rest:?}");
+    assert!(rest.contains("ohmforge blink 1 Hz"), "{rest:?}");
     let (decoded, chip) = rest.split_at(rest.len() / 2);
     assert_eq!(decoded, chip, "{rest:?}");
     assert!(!stderr(&o).contains("framing"), "{}", stderr(&o));
