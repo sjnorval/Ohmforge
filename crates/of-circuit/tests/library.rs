@@ -159,3 +159,25 @@ fn update_hashes_rewrites_stale_and_placeholder_hashes() {
     let mut again = again;
     assert_eq!(update_hashes(&text, &mut again, &fw).unwrap(), 0);
 }
+
+/// A part whose pack needs a capability this build lacks (WASM behaviour,
+/// say) is named with its ref and part id at the part line; the rest of the
+/// file still checks.
+#[test]
+fn a_part_this_build_cannot_run_is_named_at_its_part_id() {
+    let src = include_str!("../../../parts/leds/red-0603/part.toml")
+        .replace("generic.led-red-0603", "acme.wasm-led")
+        .replace(
+            r#"capabilities = ["analog.primitive", "symbol.schematic"]"#,
+            r#"capabilities = ["analog.primitive", "symbol.schematic", "wasm.behaviour"]"#,
+        );
+    let lib = PartsIndex::new([of_parts::parse_part(&src).unwrap()]);
+    let s = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"D7\"\npart = \"acme.wasm-led\"\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = [\"D7.K\"]\n";
+    let f = parse(s).unwrap();
+    let errs = check_parts(s, &f, &lib);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!((errs[0].line, errs[0].column), (6, 8));
+    let m = &errs[0].message;
+    assert!(m.contains("D7 (acme.wasm-led)") && m.contains("wasm.behaviour"), "{m}");
+}

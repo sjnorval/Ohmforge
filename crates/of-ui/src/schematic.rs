@@ -7,8 +7,6 @@ use egui::{
     vec2,
 };
 
-use crate::theme::LED_RED;
-
 /// Invisible hover target with a tooltip, no extra drawing.
 pub fn hover_tooltip(ui: &Ui, rect: Rect, id: &'static str, text: &str) {
     let r = ui.interact(rect, ui.scope_id().with(id), Sense::hover());
@@ -211,36 +209,25 @@ impl Fit {
 /// Brightness below which an LED draws unlit.
 pub const LED_ON: f32 = 0.02;
 
-/// The LED symbol and its light, the same on every demo: a triangle from
+/// The LED symbol and its light, the same on every demo: the red LED
+/// pack's `[symbol]` (`parts/leds/red-0603/part.toml`), a triangle from
 /// anode to cathode along `dir` with the cathode bar and two emission
 /// arrows, 24 points long and centred on `centre`, and a two-ring glow
 /// whose strength follows `brightness` (0..=1, from the simulated LED
 /// current). Unlit, it draws in the `wire` stroke.
 pub fn draw_led(painter: &Painter, centre: Pos2, dir: Vec2, brightness: f32, wire: Stroke) {
-    let brightness = brightness.clamp(0.0, 1.0);
-    let on = brightness > LED_ON;
-    let stroke = if on {
-        Stroke::new(2.4, LED_RED.gamma_multiply(0.45 + 0.55 * brightness))
-    } else {
-        wire
+    let style = crate::pack_symbol::Style {
+        wire,
+        lit: wire,
+        muted: wire.color,
+        text: wire.color,
     };
-    if on {
-        painter.circle_filled(centre, 29.0, LED_RED.gamma_multiply(0.08 + 0.22 * brightness));
-        painter.circle_filled(centre, 22.0, LED_RED.gamma_multiply(0.10 + 0.28 * brightness));
-    }
-    let dir = dir.normalized();
-    let up = vec2(dir.y, -dir.x);
-    let p = |u: f32, v: f32| centre + dir * u + up * v;
-    let line = |pts: Vec<Pos2>| {
-        painter.add(Shape::line(pts, stroke));
+    let state = crate::pack_symbol::State {
+        brightness,
+        closed: false,
     };
-    line(vec![p(-12.0, 12.0), p(12.0, 0.0), p(-12.0, -12.0), p(-12.0, 12.0)]);
-    line(vec![p(12.0, 13.0), p(12.0, -13.0)]);
-    // The arrowheads point away from the diode.
-    for (u, v) in [(1.0, 15.0), (12.0, 12.0)] {
-        line(vec![p(u, v), p(u + 11.0, v + 11.0), p(u + 5.0, v + 10.0)]);
-        line(vec![p(u + 10.0, v + 5.0), p(u + 11.0, v + 11.0)]);
-    }
+    let frame = crate::pack_symbol::Frame::at(centre, dir);
+    crate::pack_symbol::paint(painter, crate::pack_symbol::led(), &frame, state, &style);
 }
 
 /// Hold-to-press hit target. Returns whether the pointer is down on the rect.

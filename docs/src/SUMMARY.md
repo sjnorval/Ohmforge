@@ -17,6 +17,7 @@
 # Design
 
 - [Engine and components](design/engine-components.md)
+- [Component packs](design/component-packs.md)
 - [Wire routing](design/wire-routing.md)
 - [Breadboard view](design/breadboard.md)
 - [Official examples and file-based sharing](design/examples-and-sharing.md)

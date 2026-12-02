@@ -1,11 +1,15 @@
 # Generic multilayer ceramic capacitor; capacitance per placement.
 # ESR/ESL are typical small-case values; DC-bias derating is not modelled.
+format = 1
+
 [part]
 id = "generic.capacitor-mlcc"
 name = "Ceramic chip capacitor (X5R/X7R)"
 category = "passive/capacitor"
 model = "rust:capacitor"
 verification = "community"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -33,3 +37,47 @@ footprint = "Capacitor_SMD:C_0603_1608Metric"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "capacitor"
+frame = "body"
+body = [0.0, 0.0, 24.0, 24.0]
+[[symbol.anchor]]
+pin = "1"
+at = [12.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "2"
+at = [12.0, 24.0]
+dir = "S"
+# Two plates 8 apart; a vertical body also draws its leads.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [-4.0, 0.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, 0.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[-4.0, -10.0], [-4.0, 10.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, -10.0], [4.0, 10.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[-4.0, 10.0], [-4.0, -10.0]]
+stroke = { role = "wire" }
+when = "horizontal"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, 10.0], [4.0, -10.0]]
+stroke = { role = "wire" }
+when = "horizontal"

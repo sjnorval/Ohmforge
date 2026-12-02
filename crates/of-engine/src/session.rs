@@ -11,6 +11,7 @@
 
 use std::collections::BTreeMap;
 
+use of_analog::integrate::Method;
 use of_analog::{AnalogEngine, EngineConfig, Options};
 use of_component_api::{AttachCtx, ComponentEvent, DeviceRef, ElabError, EventCtx, Health, SolutionView};
 use of_core::{Engine, EngineId, Kernel, SimTime, Stop};
@@ -29,6 +30,10 @@ pub struct SessionConfig {
     pub uic: bool,
     /// Node voltages at t = 0 for `uic` (node name to volts).
     pub ic: BTreeMap<String, f64>,
+    /// Integration method. Trapezoidal (the default, as in SPICE) keeps
+    /// any step-to-step oscillation of a capacitor current undamped after
+    /// a jump; Gear-2 damps it at the cost of a little numerical loss.
+    pub method: Method,
 }
 
 impl Default for SessionConfig {
@@ -38,6 +43,7 @@ impl Default for SessionConfig {
             max_step: 5e-6,
             uic: false,
             ic: BTreeMap::new(),
+            method: Method::Trapezoidal,
         }
     }
 }
@@ -130,6 +136,10 @@ struct View<'a> {
     /// Node currents of the devices a component asked for (see
     /// [`Component::current_probe_root`]).
     devices: Vec<(String, Vec<(String, f64)>)>,
+    /// Terminal currents: values are those of [`AnalogEngine::value_averaged`],
+    /// so a part's pin currents agree with its devices' (the trapezoidal rule
+    /// leaves capacitor currents flipping sign every step).
+    averaged: bool,
 }
 
 impl<'a> View<'a> {
@@ -137,13 +147,18 @@ impl<'a> View<'a> {
         Self {
             eng,
             devices: Vec::new(),
+            averaged: false,
         }
     }
 }
 
 impl SolutionView for View<'_> {
     fn value(&self, name: &str) -> Option<f64> {
-        self.eng.value(name)
+        if self.averaged {
+            self.eng.value_averaged(name)
+        } else {
+            self.eng.value(name)
+        }
     }
 
     fn device_node_current(&self, device: &str, node: &str) -> Option<f64> {
@@ -160,7 +175,10 @@ impl BuiltEngine {
         let mut analog = AnalogEngine::new(
             "analog",
             circuit,
-            Options::default(),
+            Options {
+                method: cfg.method,
+                ..Options::default()
+            },
             EngineConfig {
                 max_step: cfg.max_step,
                 uic: cfg.uic,
@@ -382,6 +400,15 @@ impl Session {
         self.analog_mut().value(signal)
     }
 
+    /// [`Self::value`] as terminal currents and probes read it under the
+    /// trapezoidal rule: the ringing-free combination of the last three
+    /// accepted points, so a resistor's V/R agrees with its reported current.
+    /// Under Gear-2, and on the first steps after a restart, this is the
+    /// same as [`Self::value`].
+    pub fn value_averaged(&mut self, signal: &str) -> Option<f64> {
+        self.analog_mut().value_averaged(signal)
+    }
+
     /// Named readings of one component.
     pub fn readings(&mut self, refdes: &str) -> Vec<(String, f64)> {
         let Ok(i) = self.index(refdes) else {
@@ -411,7 +438,11 @@ impl Session {
             let inside = format!("{root}.");
             analog.device_currents(&|n| n == root || n.starts_with(&inside))
         });
-        let view = View { eng: analog, devices };
+        let view = View {
+            eng: analog,
+            devices,
+            averaged: true,
+        };
         c.terminal_currents(&view, &mut out);
         Some(out)
     }

@@ -1,12 +1,16 @@
 # Small-signal NPN for switching LEDs and relays from a GPIO. Gummel-Poon
 # parameters are Ohmforge's own rounded values (hFE 100, about 0.5 ns
 # transit time, a few pF of junction capacitance), not a vendor model.
+format = 1
+
 [part]
 id = "generic.npn-small-signal"
 name = "Small-signal NPN transistor (MMBT3904 class)"
 category = "discrete/bjt"
 model = "rust:bjt"
 verification = "community"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -39,3 +43,9 @@ footprint = "Package_TO_SOT_SMD:SOT-23"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "NPN"
+body = [0.0, 0.0, 40.0, 48.0]
+# A box takes its pins (and their labels) from the placement.

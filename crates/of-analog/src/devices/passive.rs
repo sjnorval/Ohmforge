@@ -1,5 +1,6 @@
-//! Resistor, capacitor (with optional ESR/ESL), inductor (with optional
-//! series resistance) and mutual inductance between two inductors.
+//! Resistor, capacitor (with optional ESR/ESL), depletion (junction)
+//! capacitor, inductor (with optional series resistance) and mutual
+//! inductance between two inductors.
 //!
 //! Temperature coefficients (`tc1`, `tc2`) are applied to the value by the
 //! netlist builder; tolerances are stored for later Monte Carlo runs.
@@ -211,6 +212,82 @@ impl Device for Capacitor {
                 let (geq, i) = cx.integrate(self.state, self.farads);
                 cx.conductance(&self.s, geq);
                 cx.current(self.cp, self.n, i - geq * v);
+            }
+        }
+    }
+}
+
+/// Voltage-dependent depletion capacitor with no DC path: `cj0` at or below
+/// 0 V and `cj0 / (1 + v/vj)^m` for `v = V(p) - V(n) > 0` (reverse bias).
+/// The charge `q(v)` is continuous with a continuous first derivative.
+/// It models the gate-drain capacitance (Crss) of a vertical power
+/// MOSFET: full overlap capacitance while the drain sits below the gate,
+/// falling as the drift region under the gate depletes.
+#[derive(Debug, Clone)]
+pub struct JunctionCapacitor {
+    name: String,
+    p: Var,
+    n: Var,
+    /// Capacitance at and below 0 V (F).
+    pub cj0: f64,
+    /// Built-in (junction) potential (V).
+    pub vj: f64,
+    /// Grading coefficient (0 < m < 1).
+    pub m: f64,
+    s: [Slot; 4],
+    state: usize,
+}
+
+impl JunctionCapacitor {
+    /// Depletion capacitor from `p` (the side that depletes when it rises)
+    /// to `n`.
+    pub fn new(name: &str, p: Var, n: Var, cj0: f64, vj: f64, m: f64) -> Self {
+        Self {
+            name: name.into(),
+            p,
+            n,
+            cj0,
+            vj,
+            m,
+            s: [Slot::NONE; 4],
+            state: 0,
+        }
+    }
+
+    /// Charge and capacitance at `v` (V(p) - V(n)).
+    pub fn charge(&self, v: f64) -> (f64, f64) {
+        if v <= 0.0 {
+            return (self.cj0 * v, self.cj0);
+        }
+        let arg = 1.0 + v / self.vj;
+        let c = self.cj0 * arg.powf(-self.m);
+        let q = self.cj0 * self.vj / (1.0 - self.m) * (arg.powf(1.0 - self.m) - 1.0);
+        (q, c)
+    }
+}
+
+impl Device for JunctionCapacitor {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn is_nonlinear(&self) -> bool {
+        true
+    }
+    fn setup(&mut self, s: &mut Setup<'_>) {
+        self.s = s.slots2(self.p, self.n);
+        self.state = s.states(2);
+    }
+    fn load(&mut self, cx: &mut LoadCtx<'_>) {
+        let v = cx.v(self.p) - cx.v(self.n);
+        let (q, c) = self.charge(v);
+        cx.states.now[self.state] = q;
+        match cx.mode {
+            Mode::Dc => {}
+            Mode::TranInit => cx.states.now[self.state + 1] = 0.0,
+            Mode::Tran => {
+                let (geq, i) = cx.integrate(self.state, c);
+                cx.conductance(&self.s, geq);
+                cx.current(self.p, self.n, i - geq * v);
             }
         }
     }

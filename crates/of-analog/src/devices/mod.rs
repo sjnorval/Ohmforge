@@ -15,7 +15,7 @@ pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
 pub use mosfet::MosGeometry;
 pub use mosfet::{MosModel, Mosfet};
-pub use passive::{Capacitor, Inductor, MutualInductance, Resistor};
+pub use passive::{Capacitor, Inductor, JunctionCapacitor, MutualInductance, Resistor};
 pub use sources::{
     Control, ControlledSource, CurrentSource, PinDriver, PolyKind, PolySource, SourceValue, VoltageSource,
 };

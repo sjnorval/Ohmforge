@@ -9,6 +9,8 @@
 # Timing test tolerances (1 % monostable, 2.25 % astable, typical initial
 # error of timing interval) are from the older SLFS022 (revised February
 # 1992), page 5, "operating characteristics, VCC = 5 V and 15 V".
+format = 1
+
 [part]
 id = "ti.ne555"
 name = "NE555 precision timer"
@@ -16,6 +18,8 @@ category = "ic/timer"
 datasheet = "https://www.ti.com/lit/ds/symlink/ne555.pdf"
 model = "spice:ne555.lib"
 verification = "datasheet"
+api = 1
+capabilities = ["analog.subckt", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -91,3 +95,9 @@ footprint = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "NE555"
+body = [0.0, 0.0, 104.0, 160.0]
+# A box takes its pins (and their labels) from the placement.

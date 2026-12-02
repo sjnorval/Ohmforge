@@ -1,5 +1,7 @@
 # AMS1117 1 A LDO. Analog model: ams1117.lib (Ohmforge macromodel, checked
 # against the datasheet's typical values and against ngspice).
+format = 1
+
 [part]
 id = "ams.ams1117-3.3"
 name = "AMS1117-3.3 1 A low-dropout regulator"
@@ -7,6 +9,8 @@ category = "power/regulator/linear"
 datasheet = "http://www.advanced-monolithic.com/pdf/ds1117.pdf"
 model = "spice:ams1117.lib"
 verification = "datasheet"
+api = 1
+capabilities = ["analog.subckt", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -50,3 +54,10 @@ offers = [{ supplier = "lcsc", sku = "C6186" }]
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+# No subtitle: a regulator body is short and its GND label sits there.
+title = ""
+body = [0.0, 0.0, 80.0, 40.0]
+# A box takes its pins (and their labels) from the placement.
