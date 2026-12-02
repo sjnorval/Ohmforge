@@ -179,6 +179,9 @@ pub(crate) struct Stepper {
     pub quiescent: bool,
     /// Steps in a row that only [`Self::rescue`] could take.
     rescues: u32,
+    /// Integration coefficients of the last accepted step (none before the
+    /// first), so a device's current at that point can be re-evaluated.
+    last_integ: Option<Integrator>,
 }
 
 impl std::fmt::Debug for Point {
@@ -250,9 +253,35 @@ impl Stepper {
             // conditions usually are not, so the first steps must run.
             quiescent: !req.uic,
             rescues: 0,
+            last_integ: None,
         };
         st.bp = st.next_bp(ckt);
         Ok(st)
+    }
+
+    /// What each device kept by `keep` draws from every node at the last
+    /// accepted point (see `Circuit::device_currents`). The history is put
+    /// back as it was while that step was solved, so capacitors and switches
+    /// see what the step saw. Before any transient step has been taken (the
+    /// engine holds the operating point) the DC equations at that point are
+    /// used: capacitors then draw nothing.
+    pub fn device_currents(&self, ckt: &mut Circuit, keep: &dyn Fn(&str) -> bool) -> Vec<(String, Vec<f64>)> {
+        let mut s = self.states.clone();
+        let (p, integ) = match self.last_integ {
+            Some(integ) => {
+                // `rotate` made `prev` the accepted point and left the point
+                // before it in `prev2`: undo that.
+                s.now.clone_from(&self.states.prev);
+                s.prev.clone_from(&self.states.prev2);
+                (load_params(Mode::Tran, self.t, self.tran), integ)
+            }
+            None => {
+                let mut p = load_params(Mode::Dc, self.t, self.tran);
+                p.tran_op = true;
+                (p, Integrator::default())
+            }
+        };
+        ckt.device_currents(&self.x, &p, &integ, &mut s, keep)
     }
 
     fn next_bp(&self, ckt: &Circuit) -> f64 {
@@ -553,6 +582,7 @@ impl Stepper {
                 max_dx / dt * self.max_step <= opts.vntol
             };
             self.t = t_new;
+            self.last_integ = Some(integ);
             self.states.rotate();
             self.x.copy_from_slice(&self.x_new);
             self.stats.accepted += 1;

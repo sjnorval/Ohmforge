@@ -376,6 +376,11 @@ pub struct PlacementAdded {
     pub pot: Option<Pot>,
     /// Ignored parameters and similar notes.
     pub warnings: Vec<String>,
+    /// For a subcircuit placement: `(pin index, solver device)` for every
+    /// element terminal that connects straight to a pin (a pin's current is
+    /// the sum of those elements' currents at the pin's net). Empty for
+    /// every other kind.
+    pub pin_taps: Vec<(usize, String)>,
 }
 
 /// Add one placement's devices to an existing (unfinalised) circuit.
@@ -415,6 +420,7 @@ pub fn add_placement(
         m
     };
     let mut warnings = Vec::new();
+    let mut pin_taps: Vec<(usize, String)> = Vec::new();
     let note = |w: &mut Vec<String>, unknown: Vec<String>| {
         if !unknown.is_empty() {
             w.push(format!(
@@ -532,6 +538,20 @@ pub fn add_placement(
                 BuildError::Circuit(ce) => BridgeError::Circuit(ce),
                 other => BridgeError::Spice(pl.refdes.clone(), other.to_string()),
             })?;
+            if let Some((_, ports)) = deck.instance_ports.iter().find(|(n, _)| *n == inst) {
+                let inside = format!("{inst}.");
+                for (element, port) in &deck.port_taps {
+                    if !element.starts_with(&inside) {
+                        continue;
+                    }
+                    // Once per element and pin, however many terminals it has there.
+                    if let Some(k) = ports.iter().position(|p| p == port)
+                        && !pin_taps.contains(&(k, element.clone()))
+                    {
+                        pin_taps.push((k, element.clone()));
+                    }
+                }
+            }
             inst
         }
         other => {
@@ -546,6 +566,7 @@ pub fn add_placement(
         switch,
         pot,
         warnings,
+        pin_taps,
     })
 }
 

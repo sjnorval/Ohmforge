@@ -500,4 +500,66 @@ impl Circuit {
         }
         limited
     }
+
+    /// The current each device kept by `keep` draws from every node of the
+    /// solution `x`: for each device its name and, per variable number, the
+    /// amps flowing from that node into the device (ground, variable 0,
+    /// included; branch unknowns are 0). Each device is loaded alone into the
+    /// scratch system and its stamped equations evaluated at `x`, so every
+    /// device kind (nonlinear, controlled, reactive) reports its own current
+    /// the way the solver itself counted it.
+    pub(crate) fn device_currents(
+        &mut self,
+        x: &[f64],
+        p: &LoadParams,
+        integ: &Integrator,
+        states: &mut States,
+        keep: &dyn Fn(&str) -> bool,
+    ) -> Vec<(String, Vec<f64>)> {
+        let n = self.vars.len();
+        let is_node: Vec<bool> = self.vars.iter().map(|v| v.kind == VarKind::Voltage).collect();
+        let Some(system) = self.system.as_mut() else {
+            return Vec::new();
+        };
+        let mut rhs = vec![0.0; n];
+        let mut y = vec![0.0; n];
+        let mut out = Vec::new();
+        for d in self.devices.iter_mut() {
+            if !keep(d.name()) {
+                continue;
+            }
+            system.clear();
+            rhs.iter_mut().for_each(|v| *v = 0.0);
+            {
+                let mut cx = LoadCtx {
+                    x,
+                    mat: system,
+                    rhs: &mut rhs,
+                    mode: p.mode,
+                    init_junctions: false,
+                    src_factor: p.src_factor,
+                    gmin: p.gmin,
+                    time: p.time,
+                    tran: p.tran,
+                    tran_op: p.tran_op,
+                    integ,
+                    states,
+                    limited: false,
+                    small_signal: false,
+                    freeze_switches: false,
+                };
+                d.load(&mut cx);
+            }
+            system.mul_vec(x, &mut y);
+            let mut cur = vec![0.0; n];
+            for v in 1..n {
+                if is_node[v] {
+                    cur[v] = y[v] - rhs[v];
+                }
+            }
+            cur[0] = -cur[1..].iter().sum::<f64>();
+            out.push((d.name().to_owned(), cur));
+        }
+        out
+    }
 }

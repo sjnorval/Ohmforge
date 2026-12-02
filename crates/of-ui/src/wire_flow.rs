@@ -27,8 +27,21 @@ use crate::live::Snapshot;
 use crate::theme::WIRE_FLOW;
 use crate::wiring::{self, PinAmps, PinRef, Point, Schematic};
 
-/// Time constant of the running average while the simulation runs (s).
+/// Time constant of the running average of a value that flips faster than
+/// the frames can follow (a PWM-driven wire), in seconds.
 const SMOOTH_S: f64 = 0.15;
+/// A value counts as having changed between two frames when it moved by
+/// more than this share of the larger of the two (and more than the
+/// quantity's own floor: [`DOT_MIN_AMPS`] for amps, [`VOLT_FLOOR`] for volts).
+const CHANGE_SHARE: f64 = 0.25;
+/// Volts below which a change between frames is not counted.
+const VOLT_FLOOR: f64 = 5e-3;
+/// Flips per decaying window above which a value is "too fast for the eye":
+/// it is then averaged. A 1 Hz blink flips once in 30 frames and never gets
+/// there; a kHz PWM flips on most frames and does at once.
+const FAST_ENTER: f32 = 2.0;
+/// Back below this the value is followed instantaneously again.
+const FAST_EXIT: f32 = 0.6;
 /// Pointer distance that counts as hovering a wire (screen points).
 const HOVER_PX: f32 = 6.0;
 
@@ -156,12 +169,65 @@ fn format_volts(v: f64) -> String {
     format!("{v:.3} V")
 }
 
-/// Averaged values and dot phases between frames, per schematic.
+/// What a drawn value did over the last frames. A value follows the
+/// snapshot instant exactly (a blinking LED's wire stops the frame the
+/// current does) until it flips on most frames, as a PWM wire does; then it
+/// is the running average the eye would see.
+#[derive(Clone, Copy, Default)]
+struct Track {
+    /// Last frame's instant.
+    last: f64,
+    /// The running average (kept up to date only while `fast`).
+    avg: f64,
+    /// Decaying count of frames on which the instant changed a lot.
+    flips: f32,
+    fast: bool,
+}
+
+impl Track {
+    /// Advance by one frame of `dt` seconds on the instant `now` (`floor`:
+    /// the smallest change that counts). Returns the track and the value
+    /// to draw.
+    fn step(prev: Option<Track>, now: f64, dt: f64, floor: f64) -> (Track, f64) {
+        let Some(p) = prev else {
+            let t = Track {
+                last: now,
+                avg: now,
+                ..Track::default()
+            };
+            return (t, now);
+        };
+        if dt <= 0.0 {
+            // Same instant again (a repaint without time passing).
+            let shown = if p.fast { p.avg } else { now };
+            return (Track { last: now, ..p }, shown);
+        }
+        let moved = (now - p.last).abs();
+        let changed = moved > floor && moved > CHANGE_SHARE * now.abs().max(p.last.abs());
+        let flips = p.flips * (-dt / SMOOTH_S).exp() as f32 + f32::from(u8::from(changed));
+        let fast = if p.fast { flips > FAST_EXIT } else { flips >= FAST_ENTER };
+        let alpha = 1.0 - (-dt / SMOOTH_S).exp();
+        // Not fast: the average is the instant, so it never lags or lingers.
+        let avg = if fast { p.avg + (now - p.avg) * alpha } else { now };
+        let shown = if fast { avg } else { now };
+        (
+            Track {
+                last: now,
+                avg,
+                flips,
+                fast,
+            },
+            shown,
+        )
+    }
+}
+
+/// Per-frame state between frames, per schematic.
 #[derive(Clone, Default)]
 struct Anim {
-    volts: HashMap<String, f64>,
-    /// `(net, segment)` to (averaged amps, dot phase along its polyline).
-    segs: HashMap<(String, usize), (f64, f32)>,
+    volts: HashMap<String, Track>,
+    /// `(net, segment)` to its amps track and its dot phase along its polyline.
+    segs: HashMap<(String, usize), (Option<Track>, f32)>,
 }
 
 /// A wire under the pointer candidate.
@@ -223,9 +289,6 @@ pub(crate) fn paint(
     } else {
         f64::from(ui.input(|i| i.stable_dt)).clamp(0.0, 0.1)
     };
-    // Pinned or paused: show the instant itself.
-    let alpha = if o.frozen { 1.0 } else { 1.0 - (-dt / SMOOTH_S).exp() };
-    let ease = |prev: Option<f64>, now: f64| prev.map_or(now, |p| p + (now - p) * alpha);
     let id = Id::NULL.with(("wire-flow", canvas));
     let anim: Anim = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_default();
     let mut next = Anim::default();
@@ -235,10 +298,15 @@ pub(crate) fn paint(
     for net in &board.nets {
         let Some(route) = &net.route else { continue };
         let volts = o.net_volts(&net.id);
-        let shown_v = volts.map(|v| ease(anim.volts.get(&net.id).copied(), v));
-        if let Some(v) = shown_v {
-            next.volts.insert(net.id.clone(), v);
-        }
+        // Pinned or paused: the snapshot's instant itself.
+        let shown_v = volts.map(|v| {
+            if o.frozen {
+                return v;
+            }
+            let (t, shown) = Track::step(anim.volts.get(&net.id).copied(), v, dt, VOLT_FLOOR);
+            next.volts.insert(net.id.clone(), t);
+            shown
+        });
         let color = shown_v.map(|v| wire_color(v, o.rail));
         let flow = wiring::net_segments(board, net, &|t| o.pin(t));
         let mut unknown: Vec<String> = flow.unknown.iter().chain(&flow.unplaced).map(|t| o.refdes(t)).collect();
@@ -261,12 +329,22 @@ pub(crate) fn paint(
                 ));
             }
             let key = (net.id.clone(), k);
-            let shown_i = seg.amps.map(|i| ease(anim.segs.get(&key).map(|s| s.0), i));
+            let old = anim.segs.get(&key).copied();
+            let mut track = None;
+            let shown_i = seg.amps.map(|i| {
+                if o.frozen {
+                    return i;
+                }
+                let (t, shown) = Track::step(old.and_then(|s| s.0), i, dt, wiring::DOT_MIN_AMPS);
+                track = Some(t);
+                shown
+            });
             if let Some(i) = shown_i {
-                let phase = anim.segs.get(&key).map_or(0.0, |s| s.1);
+                let phase = old.map_or(0.0, |s| s.1);
                 let speed = wiring::dot_speed(i) * if i < 0.0 { -1.0 } else { 1.0 };
                 let phase = (phase + speed * dt as f32).rem_euclid(spacing);
-                next.segs.insert(key, (i, phase));
+                // Frozen: no track to keep, so the next live frame starts afresh.
+                next.segs.insert(key, (track, phase));
                 let len = seg.len();
                 if speed != 0.0 && len > 0.0 {
                     let mut d = (phase - seg.start).rem_euclid(spacing);
@@ -477,22 +555,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_555_overlay_names_the_parts_without_a_current_model() {
-        let kind = DemoKind::Ne555Astable;
-        let Ok(mut sim) = SessionSim::start(kind, StartOptions::default()) else {
-            return;
-        };
-        sim.advance(1e-3).unwrap();
-        let mut snap = Snapshot::empty(kind, crate::session_sim::file_supply(kind));
-        snap.layout = sim.layout();
-        snap.circuit = sim.circuit_state(&snap.layout);
-        let o = Overlay::from_file(crate::session_sim::parsed(kind).unwrap(), &snap, true);
-        assert!(o.unmodelled.contains(&"C1".to_owned()), "{:?}", o.unmodelled);
-        // The LED branch is still solved: R3 and D1 model their currents.
-        assert!(matches!(o.pin(&PinRef::new("d1", "A")), PinAmps::Known(_)));
-    }
-
     /// The shapes one frame of `kind`'s schematic paints, at `time` (s).
     fn frame(ctx: &egui::Context, kind: DemoKind, snap: &Snapshot, wires: Option<&Overlay>, time: f64) -> String {
         use crate::meters_ui::MeterView;
@@ -601,6 +663,292 @@ mod tests {
         assert_eq!(off_y, on_y, "the legend moved the layout");
         assert!(!off.contains("current"), "legend drawn while off");
         assert!(on.contains("current") && on.contains("3.30 V"), "no legend while on");
+    }
+
+    /// A running blink snapshot at simulation time `t` (s): the 1 Hz
+    /// firmware has the LED on for the first half second, off for the next.
+    fn blink_snapshot_at(t: f64) -> Snapshot {
+        let mut sim = SessionSim::start(DemoKind::Blink, StartOptions::default()).expect("blink needs no ROM");
+        sim.advance(t).unwrap();
+        let mut snap = Snapshot::empty(DemoKind::Blink, crate::session_sim::file_supply(DemoKind::Blink));
+        snap.time = sim.time();
+        snap.playing = true;
+        snap.layout = sim.layout();
+        snap.circuit = sim.circuit_state(&snap.layout);
+        snap
+    }
+
+    /// Every segment of the blink nets `ids` as `(net, amps)`.
+    fn blink_segment_amps(o: &Overlay, ids: &[&str]) -> Vec<(String, f64)> {
+        let board = crate::boards::board(DemoKind::Blink, None);
+        let mut out = Vec::new();
+        for id in ids {
+            let flow = wiring::net_segments(&board, board.net(id).unwrap(), &|t| o.pin(t));
+            for s in &flow.segments {
+                out.push(((*id).to_owned(), s.amps.unwrap_or(f64::NAN)));
+            }
+        }
+        out
+    }
+
+    /// With the GPIO low the LED loop carries only leakage, so no dot may
+    /// move on it; with the GPIO high it carries the R1 current. The rest
+    /// of the board keeps flowing: the chip's own supply current is real.
+    #[test]
+    fn blink_led_loop_is_still_with_the_led_off_and_flows_with_it_on() {
+        let on = blink_snapshot_at(0.05);
+        let off = blink_snapshot_at(0.75);
+        let (o_on, o_off) = (overlay(&on, true), overlay(&off, true));
+        for (net, i) in blink_segment_amps(&o_on, &["gpio8", "led_a"]) {
+            assert!((3.0e-3..4.5e-3).contains(&i.abs()), "{net} on: {i} A");
+            assert!(wiring::dot_speed(i) > 0.0, "{net} on: no dots");
+        }
+        for (net, i) in blink_segment_amps(&o_off, &["gpio8", "led_a"]) {
+            assert!(i.abs() < wiring::DOT_MIN_AMPS, "{net} off: {i} A");
+            assert_eq!(wiring::dot_speed(i), 0.0, "{net} off: dots move at {i} A");
+        }
+        // The ESP32-C3 sleeps in `wfi` between toggles: 16 mA from 3V3 to
+        // GND whatever the LED does, so its supply and return wires flow.
+        for o in [&o_on, &o_off] {
+            for (net, i) in blink_segment_amps(o, &["vdd"]) {
+                assert!(i.abs() > 10e-3, "{net}: {i} A");
+            }
+        }
+    }
+
+    /// The design-point to screen mapping of the schematic drawn last.
+    fn to_screen(ctx: &egui::Context) -> impl Fn(f32, f32) -> Pos2 {
+        let fit = crate::schematic::last_fit(ctx).expect("a fitted schematic");
+        let k = fit.drawn.width() / fit.content.width();
+        move |x, y| fit.drawn.min + (pos2(x, y) - fit.content.min) * k
+    }
+
+    fn dot_centres(shapes: &[egui::epaint::ClippedShape]) -> Vec<Pos2> {
+        fn walk(s: &egui::Shape, out: &mut Vec<Pos2>) {
+            match s {
+                egui::Shape::Circle(c) if c.fill == WIRE_FLOW.dot => out.push(c.center),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    /// One live frame of the blink schematic on `snap`; the dots found on
+    /// the LED loop (the GPIO8 and LED anode wires, at y = 82 between x =
+    /// 120 and 267).
+    fn led_loop_dots(ctx: &egui::Context, snap: &Snapshot, frozen: bool, time: f64) -> usize {
+        use crate::meters_ui::MeterView;
+        let o = overlay(snap, frozen);
+        let view = MeterView {
+            arm: None,
+            pending_a: None,
+            meters: &[],
+            readings: &[],
+            bench: Default::default(),
+            wires: Some(&o),
+        };
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(980.0, 1200.0))),
+            time: Some(time),
+            predicted_dt: 1.0 / 60.0,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(raw, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                let _ = crate::demo::schematic(ui, DemoKind::Blink, 0.0, 1.0, None, snap, &view);
+            });
+        });
+        out.textures_delta.clear();
+        let screen = to_screen(ctx);
+        let (a, b) = (screen(120.0, 82.0), screen(267.0, 82.0));
+        dot_centres(&out.shapes)
+            .into_iter()
+            .filter(|p| (p.y - a.y).abs() < 2.0 && p.x >= a.x - 1.0 && p.x <= b.x + 1.0)
+            .count()
+    }
+
+    /// Watching live: the dots on the LED loop move while the LED is on and
+    /// are gone on the very frame the current stops, not a running average
+    /// later; and they are back on the frame it starts again.
+    #[test]
+    fn live_led_dots_follow_the_current_frame_by_frame() {
+        let on = blink_snapshot_at(0.05);
+        let off = blink_snapshot_at(0.75);
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        let mut next = |snap: &Snapshot| {
+            t += 1.0 / 60.0;
+            led_loop_dots(&ctx, snap, false, t)
+        };
+        // Two frames each for the first draw to fit itself.
+        for _ in 0..3 {
+            next(&on);
+        }
+        for _ in 0..30 {
+            assert!(next(&on) > 0, "no dots with the LED on");
+        }
+        assert_eq!(next(&off), 0, "dots linger the frame after the LED goes off");
+        for _ in 0..30 {
+            assert_eq!(next(&off), 0, "dots on a dark LED");
+        }
+        assert!(next(&on) > 0, "no dots the frame the LED comes on");
+    }
+
+    /// Pinned to the snapshot where the LED is off: still, however long it
+    /// stays pinned; pinned where it is on: dots, standing still.
+    #[test]
+    fn pinned_led_dots_come_from_the_snapshot_itself() {
+        let on = blink_snapshot_at(0.05);
+        let off = blink_snapshot_at(0.75);
+        let ctx = egui::Context::default();
+        for k in 0..3 {
+            led_loop_dots(&ctx, &on, true, f64::from(k) * 0.1);
+        }
+        assert!(led_loop_dots(&ctx, &on, true, 0.5) > 0);
+        assert_eq!(led_loop_dots(&ctx, &off, true, 0.6), 0, "pinned off still shows dots");
+        assert_eq!(led_loop_dots(&ctx, &off, true, 5.0), 0);
+    }
+
+    /// A value that flips on most frames (a kHz PWM wire) is averaged; a
+    /// slow one (1 Hz) is followed exactly and never lingers.
+    #[test]
+    fn a_fast_flip_is_averaged_and_a_slow_one_is_followed_at_once() {
+        let dt = 1.0 / 60.0;
+        let amps = 4e-3;
+        // 1 Hz blink: half a second on, half off.
+        let mut t = None;
+        for _ in 0..30 {
+            let (n, shown) = Track::step(t, amps, dt, crate::wiring::DOT_MIN_AMPS);
+            assert_eq!(shown, amps);
+            t = Some(n);
+        }
+        let (n, shown) = Track::step(t, 0.0, dt, crate::wiring::DOT_MIN_AMPS);
+        assert_eq!(shown, 0.0, "the frame after the current stops");
+        assert!(!n.fast);
+        // 2 kHz PWM seen at 60 Hz: the frames alias to a random on/off.
+        let mut t = Some(n);
+        let mut shown_last = 0.0;
+        for k in 0..120 {
+            let now = if (k * 7 + k / 3) % 2 == 0 { amps } else { 0.0 };
+            let (n, shown) = Track::step(t, now, dt, crate::wiring::DOT_MIN_AMPS);
+            t = Some(n);
+            shown_last = shown;
+        }
+        assert!(t.is_some_and(|t| t.fast), "fast flips were not detected");
+        assert!(
+            shown_last > 0.2 * amps && shown_last < 0.8 * amps,
+            "the average of a flicker is between: {shown_last}"
+        );
+        // Then steady off: back to following the instant within a second.
+        for _ in 0..60 {
+            let (n, shown) = Track::step(t, 0.0, dt, crate::wiring::DOT_MIN_AMPS);
+            t = Some(n);
+            shown_last = shown;
+        }
+        assert_eq!(shown_last, 0.0);
+        assert!(!t.unwrap().fast);
+    }
+
+    /// Every wire of every demo is solved (no part is left without a
+    /// current model, no net without a balance), wherever the solver says
+    /// current flows the dots move, and where it says none does (gate and
+    /// input pins, an off LED) they stay still.
+    #[test]
+    fn every_demo_wire_with_current_flows_and_the_rest_stays_still() {
+        // (demo, sim time s, nets that carry >= 1 uA there, nets that carry less)
+        type Case = (DemoKind, f64, &'static [&'static str], &'static [&'static str]);
+        const CASES: [Case; 9] = [
+            (DemoKind::Blink, 0.05, &["gpio8", "led_a", "vdd", "gnd"], &[]),
+            (DemoKind::Dimmer, 0.3, &["vdd", "gnd"], &["gpio2"]),
+            (DemoKind::Fade, 0.3, &["vdd", "gnd"], &[]),
+            (DemoKind::ButtonPoll, 0.3, &["vdd", "gnd"], &["gpio9"]),
+            (DemoKind::ButtonIrq, 0.3, &["vdd", "gnd"], &["gpio9"]),
+            (DemoKind::Ne555Astable, 0.3, &["vcc", "gnd", "dis", "cap"], &["cont"]),
+            (
+                DemoKind::Ne555Monostable,
+                0.3,
+                &["vcc", "gnd", "cap"],
+                &["trig", "cont"],
+            ),
+            (DemoKind::Ne555Pwm, 0.3, &["vcc", "gnd", "dis", "cap"], &["cont"]),
+            (
+                DemoKind::Clock555,
+                0.3,
+                &["vcc", "vdd", "gnd", "dis", "cap", "tx"],
+                &["cont", "clk"],
+            ),
+        ];
+        for (kind, t, flowing, still) in CASES {
+            let mut sim = match SessionSim::start(kind, StartOptions::default()) {
+                Ok(s) => s,
+                Err(e) if crate::parity::skip_without_rom(&e) => continue,
+                Err(e) => panic!("{kind:?}: {e}"),
+            };
+            sim.advance(t).unwrap();
+            let mut snap = Snapshot::empty(kind, crate::session_sim::file_supply(kind));
+            snap.time = sim.time();
+            snap.playing = true;
+            snap.layout = sim.layout();
+            snap.circuit = sim.circuit_state(&snap.layout);
+            let o = Overlay::from_file(crate::session_sim::parsed(kind).unwrap(), &snap, true);
+            assert!(o.unmodelled.is_empty(), "{kind:?}: no current for {:?}", o.unmodelled);
+            let board = crate::boards::board(kind, kind.has_pot().then_some(0.5));
+            let carries = |id: &str| -> Vec<f64> {
+                let net = board.net(id).unwrap_or_else(|| panic!("{kind:?}: no net {id}"));
+                let flow = wiring::net_segments(&board, net, &|p| o.pin(p));
+                assert!(
+                    flow.unknown.is_empty() && flow.unplaced.is_empty(),
+                    "{kind:?} {id}: {flow:?}"
+                );
+                flow.segments.iter().map(|s| s.amps.unwrap_or(f64::NAN)).collect()
+            };
+            for net in &board.nets {
+                let amps = carries(&net.id);
+                assert!(
+                    amps.iter().all(|i| i.is_finite()),
+                    "{kind:?} {}: a wire segment has no current ({amps:?})",
+                    net.id
+                );
+                // The solver's own KCL on the net: what the parts push into
+                // the wires adds up to nothing.
+                let pins: Vec<f64> = net
+                    .terminals
+                    .iter()
+                    .filter_map(|t| match o.pin(t) {
+                        PinAmps::Known(i) => Some(i),
+                        _ => None,
+                    })
+                    .collect();
+                let (sum, big) = (
+                    pins.iter().sum::<f64>(),
+                    pins.iter().fold(0.0f64, |m, i| m.max(i.abs())),
+                );
+                assert!(
+                    sum.abs() <= 1e-9 + 1e-4 * big,
+                    "{kind:?} {}: pin currents sum to {sum} A of {pins:?}",
+                    net.id
+                );
+            }
+            for id in flowing {
+                let amps = carries(id);
+                assert!(
+                    amps.iter()
+                        .any(|i| i.abs() >= wiring::DOT_MIN_AMPS && wiring::dot_speed(*i) > 0.0),
+                    "{kind:?} {id} at {t} s: no wire moves ({amps:?})"
+                );
+            }
+            for id in still {
+                let amps = carries(id);
+                assert!(
+                    amps.iter()
+                        .all(|i| i.abs() < wiring::DOT_MIN_AMPS && wiring::dot_speed(*i) == 0.0),
+                    "{kind:?} {id} at {t} s: dots on a wire with no current ({amps:?})"
+                );
+            }
+        }
     }
 
     #[test]

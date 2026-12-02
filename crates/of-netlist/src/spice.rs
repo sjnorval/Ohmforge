@@ -318,6 +318,13 @@ pub struct Deck {
     pub params: BTreeMap<String, f64>,
     /// Non-fatal notes about ignored cards.
     pub warnings: Vec<String>,
+    /// Which subcircuit port each element of a top-level `X` instance
+    /// connects to: `(element name, port name)`, one entry per terminal
+    /// (elements of nested subcircuits are not listed). Lets a caller
+    /// attribute an element's current to the port it enters through.
+    pub port_taps: Vec<(String, String)>,
+    /// Every `X` instance's name and its subcircuit's port names in order.
+    pub instance_ports: Vec<(String, Vec<String>)>,
 }
 
 #[derive(Debug, Clone)]
@@ -955,10 +962,17 @@ fn expand_element(
     } else {
         format!("{prefix}.{}", t[0])
     };
+    let tapped = std::cell::RefCell::new(Vec::<String>::new());
     let map_node = |n: &str| -> String {
         if n == "0" || n == "gnd" {
+            // A port may be called `gnd`: the element still connects to ground
+            // inside, and the port is where its current enters.
+            if port_map.contains_key(n) {
+                tapped.borrow_mut().push(n.to_string());
+            }
             "0".to_string()
         } else if let Some(m) = port_map.get(n) {
+            tapped.borrow_mut().push(n.to_string());
             m.clone()
         } else if prefix.is_empty() {
             n.to_string()
@@ -1133,6 +1147,7 @@ fn expand_element(
                     ),
                 );
             }
+            deck.instance_ports.push((e.name.clone(), sub.ports.clone()));
             let map: BTreeMap<String, String> = sub
                 .ports
                 .iter()
@@ -1188,6 +1203,11 @@ fn expand_element(
             return Ok(());
         }
         _ => return err(line, format!("unsupported element '{}'", t[0])),
+    }
+    if depth == 1 {
+        let name = e.name.clone();
+        deck.port_taps
+            .extend(tapped.take().into_iter().map(|port| (name.clone(), port)));
     }
     deck.elements.push(e);
     Ok(())

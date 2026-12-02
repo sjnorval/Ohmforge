@@ -179,6 +179,15 @@ pub enum ComponentEvent {
 pub trait SolutionView {
     /// Value of a named unknown or probe, for example `v(vdd)` or `i(r1)`.
     fn value(&self, name: &str) -> Option<f64>;
+
+    /// The current (A) the solver device `device` draws from node `node` (a
+    /// net name; `0` is ground) at the last accepted point, summed over its
+    /// terminals on that node; 0 for a node it does not touch. `None` when
+    /// this view cannot tell (a DC operating point), or for a device the
+    /// part did not name in [`Component::current_probe_root`].
+    fn device_node_current(&self, _device: &str, _node: &str) -> Option<f64> {
+        None
+    }
 }
 
 /// What a component may do while it is being built into the engine.
@@ -277,11 +286,21 @@ pub trait Component: Send {
     fn terminal_currents(&self, view: &dyn SolutionView, out: &mut [f64]);
 
     /// False when [`Self::terminal_currents`] has no model for this part and
-    /// reports zeros (a capacitor's displacement current, a timer chip's
-    /// pins): the moving-current wires then infer them by KCL or show them
-    /// as unknown rather than as 0 A.
+    /// reports zeros: the moving-current wires then infer them by KCL or
+    /// show them as unknown rather than as 0 A. Capacitors and subcircuit
+    /// parts (the NE555, the AMS1117) are modelled, from the solver's
+    /// device currents ([`Self::current_probe_root`]).
     fn reports_terminal_currents(&self) -> bool {
         true
+    }
+
+    /// Root name of the solver devices whose node currents
+    /// [`Self::terminal_currents`] reads through
+    /// [`SolutionView::device_node_current`]: the device called `root` and
+    /// every device `root.*` (a subcircuit's elements). `None` (the default)
+    /// for a part that does not read device currents.
+    fn current_probe_root(&self) -> Option<String> {
+        None
     }
 
     /// Named internal readings, for example `("mode", 1.0)`.
