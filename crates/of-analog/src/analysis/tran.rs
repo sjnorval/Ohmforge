@@ -179,6 +179,10 @@ pub(crate) struct Stepper {
     pub quiescent: bool,
     /// Steps in a row that only [`Self::rescue`] could take.
     rescues: u32,
+    /// Every watch that crossed in the last step that ended on a crossing
+    /// ([`StepEnd::Crossing`] names the first): watches on the same node,
+    /// or on nodes that cross within `resolution` of each other, all fire.
+    pub fired: Vec<usize>,
     /// Integration coefficients of the last accepted step (none before the
     /// first), so a device's current at that point can be re-evaluated.
     last_integ: Option<Integrator>,
@@ -265,6 +269,7 @@ impl Stepper {
             // conditions usually are not, so the first steps must run.
             quiescent: !req.uic,
             rescues: 0,
+            fired: Vec::new(),
             last_integ: None,
             prev_integ: None,
             prev2_integ: None,
@@ -622,6 +627,7 @@ impl Stepper {
             // Threshold crossings: shorten the step to the (linearly
             // interpolated) crossing until it lands within `resolution`.
             let mut fired = None;
+            let mut all = Vec::new();
             for (k, w) in watches.iter().enumerate() {
                 if w.crossed(&self.x, &self.x_new) {
                     let s0 = w.signed(&self.x);
@@ -634,6 +640,7 @@ impl Stepper {
                         break;
                     }
                     fired.get_or_insert(k);
+                    all.push(k);
                 }
             }
             // Switch events: a switch that flipped inside the step acted
@@ -722,6 +729,7 @@ impl Stepper {
             // Second order needs three history points for its error estimate.
             self.order = if self.hist.len() >= 3 { 2 } else { 1 };
             self.h = h_next;
+            self.fired = all;
             return Ok(match fired {
                 Some(k) => StepEnd::Crossing(k),
                 None if at_target && clip.is_some_and(|c| c < target) => StepEnd::Free,

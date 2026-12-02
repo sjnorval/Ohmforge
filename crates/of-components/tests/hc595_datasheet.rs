@@ -110,17 +110,34 @@ fn part(lib: &Arc<Library>, refdes: &str) -> Hc595 {
 /// One 595 (U1) on `vcc` with the bench `deck`. `U2` adds a second part
 /// whose SER is U1's QH' and whose clocks, /SRCLR and /OE are U1's.
 fn session(vcc: f64, deck: &str, cascade: bool, max_step: f64) -> Session {
+    session_with(vcc, deck, cascade, max_step, false)
+}
+
+/// [`session`], with RCLK tied to SRCLK when `tie`.
+fn session_with(vcc: f64, deck: &str, cascade: bool, max_step: f64, tie: bool) -> Session {
     let lib = library();
     let mut eng = EngineBuilder::new("gnd");
     let mut nets: Vec<String> = vec!["vcc".into()];
-    let u1 = pin_map("");
-    nets.extend(u1.iter().map(|(_, n)| n.clone()));
+    let mut u1 = pin_map("");
+    if tie {
+        for (pin, net) in &mut u1 {
+            if *pin == "RCLK" {
+                *net = "srclk".into();
+            }
+        }
+    }
+    for (_, n) in &u1 {
+        if !nets.contains(n) {
+            nets.push(n.clone());
+        }
+    }
     let mut u2 = pin_map("u2");
     if cascade {
         for (pin, net) in &mut u2 {
             match *pin {
                 "SER" => *net = "qhp".into(),
-                "SRCLK" | "RCLK" | "SRCLR" | "OE" => *net = net.trim_start_matches("u2").to_owned(),
+                "SRCLK" | "SRCLR" | "OE" => *net = net.trim_start_matches("u2").to_owned(),
+                "RCLK" => *net = if tie { "srclk".into() } else { "rclk".into() },
                 _ => nets.push(net.clone()),
             }
         }
@@ -362,16 +379,208 @@ fn timing(vcc: f64, cl: f64) -> Vec<f64> {
     ]
 }
 
+/// `got` within `tol` (relative) of `want`, with a message.
+fn near(what: &str, got: f64, want: f64, tol: f64) {
+    assert!(
+        rel(got, want) <= tol,
+        "{what}: {got:.1} ns against {want} ns (±{:.0} %)",
+        tol * 100.0
+    );
+}
+
 #[test]
-fn dbg_timing() {
-    for cl in [50e-12, 150e-12] {
-        for vcc in [2.0, 4.5, 6.0] {
-            let t = timing(vcc, cl);
-            eprintln!(
-                "CL {:.0} pF VCC {vcc}: {}",
-                cl * 1e12,
-                t.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ")
-            );
+fn switching_characteristics_at_50_pf() {
+    // 6.7, CL = 50 pF, typicals at 2 / 4.5 / 6 V. The model's fit
+    // (fit/hc595): tpd within 10 % on both edges ("balanced output drive"),
+    // SRCLR→QH′ within 15 %, tt within 10 % rising and 25 % falling at 2 V
+    // (12 % above), ten (the slower of tPZH and tPZL) within 10 %, tdis (the
+    // slower of tPHZ and tPLZ) within 20 %.
+    for (k, vcc) in [2.0, 4.5, 6.0].into_iter().enumerate() {
+        let t = timing(vcc, 50e-12);
+        let tpd = [50.0, 17.0, 14.0][k];
+        near(&format!("{vcc} V SRCLK→QH′ tPLH"), t[0], tpd, 0.10);
+        near(&format!("{vcc} V RCLK→QA tPLH"), t[1], tpd, 0.10);
+        near(&format!("{vcc} V RCLK→QA tPHL"), t[4], tpd, 0.10);
+        near(&format!("{vcc} V SRCLR→QH′ tPHL"), t[3], [51.0, 18.0, 15.0][k], 0.15);
+        let tt = [28.0, 8.0, 6.0][k];
+        near(&format!("{vcc} V QA tr"), t[2], tt, 0.10);
+        near(&format!("{vcc} V QA tf"), t[5], tt, if k == 0 { 0.25 } else { 0.12 });
+        near(&format!("{vcc} V ten"), t[7].max(t[9]), [40.0, 15.0, 13.0][k], 0.10);
+        near(&format!("{vcc} V tdis"), t[6].max(t[8]), [42.0, 23.0, 20.0][k], 0.20);
+    }
+}
+
+#[test]
+fn switching_characteristics_at_150_pf() {
+    // 6.7, CL = 150 pF: RCLK→QA tpd and tt within 12 % at 4.5 and 6 V. At
+    // 2 V the output stage (the SN74HC04's transistors) is slower than the
+    // table's typicals (tpd about 76 against 60 ns, tt 73 against 45 ns),
+    // and ten does not slow with the load as the table's does: those are
+    // held to the table's maximums.
+    for (k, vcc) in [2.0, 4.5, 6.0].into_iter().enumerate() {
+        let t = timing(vcc, 150e-12);
+        let (tpd, tt) = (t[1].max(t[4]), t[2].max(t[5]));
+        if k == 0 {
+            assert!(tpd < 200.0 && tt < 210.0, "2 V: tpd {tpd:.1}, tt {tt:.1}");
+        } else {
+            near(&format!("{vcc} V tpd"), tpd, [22.0, 19.0][k - 1], 0.12);
+            near(&format!("{vcc} V tt"), tt, [17.0, 13.0][k - 1], 0.12);
+        }
+        let ten = t[7].max(t[9]);
+        assert!(ten < [200.0, 40.0, 34.0][k], "{vcc} V ten {ten:.1}");
+    }
+}
+
+/// Load `bits` at `vcc` with output loads `extra`, then the outputs.
+fn loaded_levels(vcc: f64, bits: &[bool], extra: &str) -> Vec<f64> {
+    let (mut s, latch) = load(vcc, bits, extra);
+    s.run_until(SimTime::from_secs_f64(latch + 1e-6)).unwrap();
+    outputs(&mut s, "")
+}
+
+#[test]
+fn output_levels_follow_6_5() {
+    // 6.5 at 4.5 and 6 V: VOH with QA to QH sourcing 6 / 7.8 mA and QH′
+    // 4 / 5.2 mA; VOL sinking the same. The output stage follows the
+    // SN74HC04's Figures 6-1 and 6-2 (which sit inside the table: VOL
+    // about 0.12 V where the table's typical is 0.17 V), so the test holds
+    // the limits and VOH within 5 % of the typical.
+    for (vcc, iq, is, voh_min, voh_typ) in [(4.5, 6e-3, 4e-3, 3.98, 4.3), (6.0, 7.8e-3, 5.2e-3, 5.48, 5.8)] {
+        let src = format!("IA qa 0 DC {iq}\nIH qh 0 DC {iq}\nIP qhp 0 DC {is}\n");
+        let hi = loaded_levels(vcc, &[true; 8], &src);
+        for (name, v) in [("QA", hi[0]), ("QH", hi[7]), ("QH'", hi[8])] {
+            assert!(v >= voh_min && rel(v, voh_typ) < 0.05, "{vcc} V {name} VOH {v}");
+        }
+        let sink = format!("IA vcc qa DC {iq}\nIH vcc qh DC {iq}\nIP vcc qhp DC {is}\n");
+        let lo = loaded_levels(vcc, &[false; 8], &sink);
+        for (name, v) in [("QA", lo[0]), ("QH", lo[7]), ("QH'", lo[8])] {
+            assert!(v > 0.0 && v <= 0.26, "{vcc} V {name} VOL {v}");
         }
     }
+    // 20 µA: within 0.1 V of the rails.
+    let hi = loaded_levels(2.0, &[true; 8], "IA qa 0 DC 20u\n");
+    assert!(hi[0] >= 1.9, "{hi:?}");
+}
+
+#[test]
+fn outputs_off_with_oe_high_leak_below_ioz() {
+    // 6.5: IOZ ±0.5 µA max (±0.01 µA typ) at 6 V with VO = VCC or 0.
+    for vo in [0.0, 6.0] {
+        let deck = format!(
+            "VSER ser 0 DC 0\nVSRCLK srclk 0 DC 0\nVRCLK rclk 0 DC 0\nVSRCLR srclr 0 DC 6\nVOE oe 0 DC 6\nVQA qa 0 DC {vo}\n"
+        );
+        let mut s = session(6.0, &deck, false, 20e-9);
+        s.run_until(SimTime::from_us(1)).unwrap();
+        let i = s.value("i(vqa)").unwrap();
+        assert!(i.abs() < 0.01e-6, "VO {vo}: {i}");
+    }
+}
+
+#[test]
+fn set_up_violations_are_reported_and_hold_is_zero() {
+    // 6.6 at 4.5 V: SER must settle 20 ns before SRCLK↑ (hold 0 ns). SER
+    // rising 5 ns before the clock is a violation naming U1; 30 ns before
+    // is clean, and SER falling just after the clock still shifts a 1.
+    let run = |lead: f64, fall_after: f64| {
+        let clk = 1e-6;
+        let deck = format!(
+            "{}{}VRCLK rclk 0 DC 0\nVSRCLR srclr 0 DC 4.5\nVOE oe 0 DC 0\n",
+            pwl("ser", 4.5, false, &[clk - lead, clk + fall_after]),
+            pulses("srclk", 4.5, &[clk], 0.2e-6),
+        );
+        let mut s = session(4.5, &deck, false, 5e-9);
+        s.run_until(SimTime::from_us(2)).unwrap();
+        let health = s.commit().unwrap();
+        let shift = reading(&mut s, "U1", "shift") as u8;
+        (shift, health.into_iter().find(|(r, _)| r == "U1").unwrap().1)
+    };
+    let (shift, h) = run(5e-9, 100e-9);
+    match h {
+        of_component_api::Health::Warning(m) => {
+            assert!(m.starts_with("U1: SER set-up before SRCLK↑"), "{m}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(shift, 1);
+    let (shift, h) = run(30e-9, 2e-9);
+    assert_eq!(h, of_component_api::Health::Ok);
+    assert_eq!(shift, 1);
+}
+
+#[test]
+fn tied_clocks_leave_storage_one_pulse_behind() {
+    // 6.6 note 1: with SRCLK and RCLK tied the storage register is one
+    // clock behind the shift register, and that is not a violation.
+    let bits = [true, false, true, true];
+    let rises: Vec<f64> = (0..bits.len()).map(|k| 1e-6 + k as f64 * 1e-6).collect();
+    let deck = format!(
+        "{}{}VSRCLR srclr 0 DC 5\nVOE oe 0 DC 0\n",
+        serial(5.0, &bits, &rises, 0.5e-6),
+        pulses("srclk", 5.0, &rises, 0.25e-6),
+    );
+    let mut s = session_with(5.0, &deck, false, 20e-9, true);
+    s.run_until(SimTime::from_us(6)).unwrap();
+    let (shift, storage) = (
+        reading(&mut s, "U1", "shift") as u8,
+        reading(&mut s, "U1", "storage") as u8,
+    );
+    assert_eq!(shift, 0b1011);
+    assert_eq!(storage, 0b101);
+    assert_eq!(reading(&mut s, "U1", "violations"), 0.0);
+    let o = outputs(&mut s, "");
+    assert!(o[0] > 4.99 && o[1] < 0.01 && o[2] > 4.99 && o[3] < 0.01, "{o:?}");
+}
+
+#[test]
+fn qh_prime_cascades_into_a_second_part() {
+    // QH′ into U2's SER, clocks shared: sixteen clocks fill both parts; the
+    // first eight bits end in U2.
+    let bits: Vec<bool> = (0..16).map(|k| [0, 3, 4, 6, 9, 10, 13, 15].contains(&k)).collect();
+    let rises: Vec<f64> = (0..16).map(|k| 1e-6 + k as f64 * 1e-6).collect();
+    let latch = 17.5e-6;
+    let deck = format!(
+        "{}{}{}VSRCLR srclr 0 DC 5\nVOE oe 0 DC 0\n",
+        serial(5.0, &bits, &rises, 0.5e-6),
+        pulses("srclk", 5.0, &rises, 0.25e-6),
+        pulses("rclk", 5.0, &[latch], 0.25e-6),
+    );
+    let mut s = session(5.0, &deck, true, 20e-9);
+    s.run_until(SimTime::from_secs_f64(latch + 1e-6)).unwrap();
+    let (u1, u2) = (outputs(&mut s, ""), outputs(&mut s, "u2"));
+    for k in 0..8 {
+        // QA holds the newest bit of each part's eight.
+        let (b1, b2) = (bits[15 - k], bits[7 - k]);
+        assert!(if b1 { u1[k] > 4.99 } else { u1[k] < 0.01 }, "U1 Q{k} {u1:?}");
+        assert!(if b2 { u2[k] > 4.99 } else { u2[k] < 0.01 }, "U2 Q{k} {u2:?}");
+    }
+    for r in ["U1", "U2"] {
+        assert_eq!(reading(&mut s, r, "violations"), 0.0, "{r}");
+    }
+}
+
+/// Supply charge per clock cycle over VCC (F): clocks tied at 1 MHz, SER
+/// toggling every clock (so every output toggles), no load.
+fn cpd(vcc: f64) -> f64 {
+    let n = 16;
+    let rises: Vec<f64> = (0..n + 4).map(|k| 1e-6 + k as f64 * 1e-6).collect();
+    let ser_edges: Vec<f64> = rises.iter().map(|t| t - 0.5e-6).collect();
+    let deck = format!(
+        "{}{}VSRCLR srclr 0 DC {vcc}\nVOE oe 0 DC 0\nF1 0 q VCC 1\nCQ q 0 1\nRQ q 0 1e15\n",
+        pwl("ser", vcc, false, &ser_edges),
+        pulses("srclk", vcc, &rises, 0.5e-6),
+    );
+    let mut s = session_with(vcc, &deck, false, 20e-9, true);
+    let (t1, t2) = (rises[3] - 0.25e-6, rises[3 + n] - 0.25e-6);
+    s.run_until(SimTime::from_secs_f64(t1)).unwrap();
+    let q1 = s.value("v(q)").unwrap();
+    s.run_until(SimTime::from_secs_f64(t2)).unwrap();
+    let q2 = s.value("v(q)").unwrap();
+    (q2 - q1).abs() / (n as f64 * vcc)
+}
+
+#[test]
+fn supply_charge_matches_cpd() {
+    // 6.8: Cpd 400 pF (no load), as the charge per cycle above, ±5 %.
+    let c = cpd(5.0);
+    assert!(rel(c, 400e-12) < 0.05, "{:.1} pF", c * 1e12);
 }
