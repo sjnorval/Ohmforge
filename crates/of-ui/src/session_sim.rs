@@ -1479,7 +1479,8 @@ mod tests {
         // still in its first 500 ms on period, so the meters read the fully-on
         // drop and 3.96 mA, and the PSU is 16 mA (wfi) plus that LED current.
         // Currents re-recorded when terminal currents became the ringing-free
-        // readout under trapezoidal (the display strings are unchanged).
+        // readout under trapezoidal (the display strings are unchanged); the
+        // Dimmer R2/D1 current likewise.
         (DemoKind::Blink, "gpio8", "led_a", "", "1.306 V", 1.3057324627804305e0),
         (DemoKind::Blink, "led_a", "gpio8", "", "-1.306 V", -1.3057324627804305e0),
         (DemoKind::Blink, "gpio8", "vdd", "", "-0.119 V", -1.1870295125723533e-1),
@@ -1518,10 +1519,10 @@ mod tests {
         (DemoKind::Dimmer, "gpio2", "vdd", "", "-1.649 V", -1.648710018087356e0),
         (DemoKind::Dimmer, "0", "gpio2", "", "-1.649 V", -1.648701782821991e0),
         (DemoKind::Dimmer, "gpio2", "0", "", "1.649 V", 1.648701782821991e0),
-        (DemoKind::Dimmer, "gpio8", "led_a", "R2", "2.57 mA", 2.5702878743458415e-3),
-        (DemoKind::Dimmer, "led_a", "gpio8", "R2", "-2.57 mA", -2.5702878743458415e-3),
-        (DemoKind::Dimmer, "led_a", "0", "D1", "2.57 mA", 2.5702878743458415e-3),
-        (DemoKind::Dimmer, "0", "led_a", "D1", "-2.57 mA", -2.5702878743458415e-3),
+        (DemoKind::Dimmer, "gpio8", "led_a", "R2", "2.57 mA", 2.570520701566006e-3),
+        (DemoKind::Dimmer, "led_a", "gpio8", "R2", "-2.57 mA", -2.570520701566006e-3),
+        (DemoKind::Dimmer, "led_a", "0", "D1", "2.57 mA", 2.570520701566006e-3),
+        (DemoKind::Dimmer, "0", "led_a", "D1", "-2.57 mA", -2.570520701566006e-3),
         (DemoKind::Dimmer, "vdd", "0", "PSU", "-25.88 mA", -2.588199090653242e-2),
         (DemoKind::Dimmer, "0", "vdd", "PSU", "25.88 mA", 2.588199090653242e-2),
         (DemoKind::Dimmer, "vdd", "gpio2", "RV1", "0.33 mA", 3.2974200361747107e-4),
@@ -1658,7 +1659,7 @@ mod tests {
     /// desktop's own sample clock), recorded on 31ff9f6: (demo, current
     /// limit if lowered, time, volts, amps, averaged amps, mode, outside
     /// rated, `average_ma`). The button demos close SW1 at 8 ms.
-    /// Blink `average_ma` re-recorded with the ringing-free terminal currents.
+    /// Blink and Dimmer `average_ma` re-recorded with the ringing-free terminal currents.
     #[rustfmt::skip]
     #[allow(clippy::type_complexity)]
     const FACES: &[(DemoKind, Option<f64>, f64, f64, f64, f64, SupplyMode, bool, f64)] = &[
@@ -1667,7 +1668,7 @@ mod tests {
         // LED 3.29e-12 mA).
         (DemoKind::Blink, None, 1.2e-2, 3.298005278580154e0, 1.994721419845913e-2, 1.9947269883696092e-2, SupplyMode::Cv, false, 3.9565188997482394e0),
         (DemoKind::Blink, None, 1.6e-2, 3.2980052938713795e0, 1.994706128620294e-2, 1.9947093723870588e-2, SupplyMode::Cv, false, 3.9565186300448723e0),
-        (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.5701402772434303e0),
+        (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.570515236671442e0),
         (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570287874345841e0),
         (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.894612498139179e-1),
         (DemoKind::Fade, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.3970827208051357e-2, SupplyMode::Cv, false, 9.875341543354996e-1),
