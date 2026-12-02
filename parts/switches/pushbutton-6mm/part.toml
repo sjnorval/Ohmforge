@@ -100,3 +100,38 @@ kind = "segment"
 points = [[0.0, -12.0], [0.0, -18.0]]
 stroke = { role = "wire" }
 when = "open"
+
+# The fixed ESP32-C3 button board's tactile switch: lying left to right on
+# its 56 x 36 body, terminals 4 below the centre line, contacts 8 in from
+# each side (radius 2.4) and a blade from the left contact that drops onto
+# the right one when pressed. The reference above it is the class's text.
+[symbol.view.inline]
+frame = "box"
+[[symbol.view.inline.shape]]
+kind = "circle"
+centre = [8.0, -4.0, -1, 0]
+radius = 2.4
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "circle"
+centre = [-8.0, -4.0, 1, 0]
+radius = 2.4
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "segment"
+points = [[0.0, -4.0, -1, 0], [[8.0, -2.4], -4.0, -1, 0]]
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "segment"
+points = [[[-8.0, 2.4], -4.0, 1, 0], [0.0, -4.0, 1, 0]]
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "segment"
+points = [[[8.0, 3.0], -4.0, -1, 0], [[-8.0, -3.0], -4.0, 1, 0]]
+stroke = { role = "lit" }
+when = "closed"
+[[symbol.view.inline.shape]]
+kind = "segment"
+points = [[[8.0, 3.0], -4.0, -1, 0], [[-8.0, -4.0], [-4.0, 10.0], 1, 0]]
+stroke = { role = "wire" }
+when = "open"

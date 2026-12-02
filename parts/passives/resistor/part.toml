@@ -57,3 +57,23 @@ kind = "zigzag"
 segments = 6
 amplitude = 6.0
 stroke = { role = "wire" }
+
+# The fixed ESP32-C3 demo boards' series resistor: a 50-point body with a
+# 5-point lead, six 8-point peaks of 8 (the first one up) and the far lead,
+# spliced into the signal wire so it lights with the net.
+[symbol.view.inline]
+frame = "box"
+[[symbol.view.inline.shape]]
+kind = "line"
+join = true
+points = [
+  [0.0, 0.0, -1, 0],
+  [5.0, 8.0, -1, 0],
+  [13.0, -8.0, -1, 0],
+  [21.0, 8.0, -1, 0],
+  [29.0, -8.0, -1, 0],
+  [37.0, 8.0, -1, 0],
+  [45.0, -8.0, -1, 0],
+  [0.0, 0.0, 1, 0],
+]
+stroke = { role = "wire" }

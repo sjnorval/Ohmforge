@@ -32,10 +32,16 @@ A symbol is TOML shape data drawn by one shared painter (`of-ui` `pack_symbol`),
   - `body-y`: always top to bottom;
   - `pins`: from the first `axis` pin to the second.
 - A point is `[u, v]` about the centre, or `[u, v, -1 | 1]` about the start or far end of the axis, so leads reach stretched pins. `u` runs along the axis and `v = (dir.y, -dir.x)`.
-- Shape kinds: `line`, `segment`, `polygon`, `circle`, `zigzag`.
+- A coordinate can also be a chain `[a, b]`, added in order (`[[8, -2.4], -4, -1, 0]`); `[u, v, eu, ev]` takes `u` from end `eu` and `v` from end `ev` of a `box` frame (0 = centre). Chains reproduce the hand-written sums float for float.
+- Shape kinds: `line`, `segment`, `polygon`, `circle`, `zigzag`, `rect` (two corner points; `radius` rounds the corners, `outside = true` strokes outside the rectangle), `text` (`text`, `centre`, `size`, `align` such as `right-center`) and `slot` (a `name` the caller paints into, like the PSU's live `readout`). A `line` with `join = true` is not painted; it gives the points a caller splices into its own wire (the resistor zigzag in the GPIO wire).
 - Paint roles: `wire`, `lit`, `led`, `muted`, `text`. Each takes an optional `width` and an `alpha = [a, b]`, which means a + b × brightness. A `lit` paint applies when the brightness is above `LED_ON`.
 - `when` conditions: `lit`, `unlit`, `closed`, `open`, `vertical`, `horizontal`. A shape with `lead = true` is drawn only when the frame has pin ends.
 - `[[symbol.anchor]]` gives each pin's position and direction on the body.
+- `frame = "box"` maps `-1`/`1` ends to the two corners of the body, for boards and faces (the PSU).
+- `[symbol.view.inline]` is a second shape list with its own `frame` and `axis`, for the compact board style of the ESP32 demos (the resistor, the push-button, the ESP32-C3 and the pot track). `when` also takes `mirrored` and `unmirrored` (the PSU face with its terminals on the left).
+- Symbols that are not parts live in `parts/symbols/<name>/symbol.toml` (`format`, `[symbol]`, `[license]`; `of_parts::parse_symbol`). The first is `ground`, with the NE555 file style as its default view and the ESP32 demo style as `inline`.
+
+The blink, button and adc_pwm schematics, `draw_switch`, the R1 zigzag, the PSU face and the ground mark draw from this data. `of-ui`'s test-only `shape_dump` module paints every demo in the picker, in both themes, at several brightness, supply, pot and switch states and in both PSU orientations (486 cases, 4 frames each), and compares an FNV-1a digest of the shapes (points, strokes, fills and text galleys) with `crates/of-ui/src/shape_dump/baseline.txt`. The baseline was recorded on the hand-drawn code and the migration left it unchanged. `OHMFORGE_SHAPE_DUMP=<dir>` writes the full text dumps for a diff; `OHMFORGE_SHAPE_DUMP_RECORD=1` rewrites the baseline, which a change to the artwork should state in its pull request.
 
 ## Model kinds added in phase B
 
@@ -222,7 +228,7 @@ Under the default trapezoidal rule, a capacitor's current flips sign every step 
 
 ## Still to do
 
-- Move the per-demo hand-drawn pieces onto packs: the blink, button and adc_pwm schematics, `draw_switch`, the R1 zigzag, the PSU face and the ground symbol. The NE555 file painter and `draw_led` already draw from packs.
+- The ESP32 demo wires and labels are still per-demo code (the parts they connect draw from packs).
 - Optional SVG artwork, for packs whose symbols the shape language cannot express.
 - A runner for `[[test]]` benches (`ohmforge validate-parts --run`).
 - Out-of-tree pack directories, and `wasm.behaviour` packs through `of-plugin-wasm` (P6).

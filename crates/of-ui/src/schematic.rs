@@ -225,6 +225,7 @@ pub fn draw_led(painter: &Painter, centre: Pos2, dir: Vec2, brightness: f32, wir
     let state = crate::pack_symbol::State {
         brightness,
         closed: false,
+        mirrored: false,
     };
     let frame = crate::pack_symbol::Frame::at(centre, dir);
     crate::pack_symbol::paint(painter, crate::pack_symbol::led(), &frame, state, &style);
@@ -236,10 +237,86 @@ pub fn hold_press(ui: &Ui, rect: Rect, id: &'static str, tooltip: &str) -> bool 
     r.on_hover_text(tooltip).is_pointer_button_down_on()
 }
 
-/// A compact bench-supply rectangle in the existing muted/teal schematic language.
+/// The stroke roles of the fixed demo boards' symbols: wires in the theme's
+/// wire colour (1.7), lit parts in the data colour (2.0).
+pub fn board_style(painter: &Painter, muted: Color32) -> crate::pack_symbol::Style {
+    let pal = crate::theme::current(painter.ctx());
+    crate::pack_symbol::Style {
+        wire: Stroke::new(1.7, pal.wire.unwrap_or(muted)),
+        lit: Stroke::new(2.0, pal.data),
+        muted,
+        text: muted,
+    }
+}
+
+/// View `view` of library part `part`'s symbol on the design-point body
+/// `min`..`max` of a fixed demo board painted at `origin + design`, in the
+/// `box` frame.
+pub fn paint_board_symbol(
+    painter: &Painter,
+    part: &str,
+    view: Option<&str>,
+    (min, max): (Pos2, Pos2),
+    origin: Pos2,
+    state: crate::pack_symbol::State,
+    style: &crate::pack_symbol::Style,
+) {
+    use crate::pack_symbol::{Frame, paint_view, symbol};
+    if let Some(sym) = symbol(part) {
+        let frame = Frame::boxed(min, max).at_origin(origin);
+        paint_view(painter, sym, view, &frame, state, style, &mut |_, _| {});
+    }
+}
+
+/// The ground mark (`parts/symbols/ground/symbol.toml`).
+pub fn ground_symbol() -> &'static of_parts::Symbol {
+    static GROUND: std::sync::OnceLock<of_parts::Symbol> = std::sync::OnceLock::new();
+    GROUND.get_or_init(|| {
+        of_parts::parse_symbol(include_str!("../../../parts/symbols/ground/symbol.toml"))
+            .expect("the ground symbol parses")
+            .symbol
+    })
+}
+
+/// The ground mark on body `min`..`max`: `inline` on the fixed demo boards
+/// (design points at `origin + design`), the default view elsewhere.
+pub fn draw_ground(painter: &Painter, view: Option<&str>, frame: crate::pack_symbol::Frame, wire: Stroke) {
+    let style = crate::pack_symbol::Style {
+        wire,
+        lit: wire,
+        muted: wire.color,
+        text: wire.color,
+    };
+    crate::pack_symbol::paint_view(
+        painter,
+        ground_symbol(),
+        view,
+        &frame,
+        crate::pack_symbol::State::default(),
+        &style,
+        &mut |_, _| {},
+    );
+}
+
+/// The series resistor's zigzag in design points, from pin 1 to pin 2 of
+/// the body `body` (the resistor pack's `inline` view), for the caller to
+/// splice into the signal wire.
+pub fn inline_zigzag(body: crate::wiring::Rect) -> Vec<crate::wiring::Point> {
+    let frame = crate::pack_symbol::Frame::boxed(pos2(body.min.x, body.min.y), pos2(body.max.x, body.max.y));
+    crate::pack_symbol::symbol("generic.resistor")
+        .and_then(|s| crate::pack_symbol::joined(s, Some("inline"), &frame))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| crate::wiring::Point::new(p.x, p.y))
+        .collect()
+}
+
+/// A compact bench-supply rectangle in the existing muted/teal schematic language:
+/// the bench PSU pack's `[symbol]`, with the live readout in its `readout` slot.
 ///
 /// `origin` is the top-left of the box. Returns the positive-terminal point,
 /// the negative-terminal point, and the body rect (for tooltips).
+#[allow(clippy::too_many_arguments)]
 pub fn draw_psu(
     painter: &egui::Painter,
     origin: Pos2,
@@ -252,93 +329,75 @@ pub fn draw_psu(
 ) -> (Pos2, Pos2, Rect) {
     let box_r = Rect::from_min_size(origin, egui::vec2(78.0, 52.0));
     let pal = crate::theme::current(painter.ctx());
-    let stroke = Stroke::new(1.7, pal.wire.unwrap_or(muted));
-    painter.rect_stroke(box_r, 2.0, stroke, egui::StrokeKind::Outside);
+    let style = board_style(painter, muted);
     let font = FontId::monospace(12.0);
-    painter.text(
-        Pos2::new(box_r.center().x, box_r.top() + 11.0),
-        egui::Align2::CENTER_CENTER,
-        "PSU",
-        font.clone(),
-        muted,
-    );
-    let label = if on {
-        format!("{volts:.2} V  {mode}")
-    } else {
-        "OFF".into()
-    };
-    painter.text(
-        Pos2::new(box_r.center().x, box_r.top() + 26.0),
-        egui::Align2::CENTER_CENTER,
-        label,
-        font.clone(),
-        if on { pal.data } else { muted },
-    );
-    if on {
-        let ma = amps * 1e3;
-        let i_label = if ma.abs() >= 100.0 {
-            format!("{ma:.0} mA")
+    let readout = |_: &str, _: &crate::pack_symbol::Frame| {
+        let label = if on {
+            format!("{volts:.2} V  {mode}")
         } else {
-            format!("{ma:.2} mA")
+            "OFF".into()
         };
-        // The minus terminal shares this row: keep the readout clear of it.
-        let toward_far_side = if plus_left { 7.0 } else { -7.0 };
         painter.text(
-            Pos2::new(box_r.center().x + toward_far_side, box_r.top() + 40.0),
+            Pos2::new(box_r.center().x, box_r.top() + 26.0),
             egui::Align2::CENTER_CENTER,
-            i_label,
-            font,
-            pal.data,
+            label,
+            font.clone(),
+            if on { pal.data } else { muted },
+        );
+        if on {
+            let ma = amps * 1e3;
+            let i_label = if ma.abs() >= 100.0 {
+                format!("{ma:.0} mA")
+            } else {
+                format!("{ma:.2} mA")
+            };
+            // The minus terminal shares this row: keep the readout clear of it.
+            let toward_far_side = if plus_left { 7.0 } else { -7.0 };
+            painter.text(
+                Pos2::new(box_r.center().x + toward_far_side, box_r.top() + 40.0),
+                egui::Align2::CENTER_CENTER,
+                i_label,
+                font.clone(),
+                pal.data,
+            );
+        }
+    };
+    let mut readout = readout;
+    if let Some(sym) = crate::pack_symbol::symbol("bench.psu") {
+        crate::pack_symbol::paint_view(
+            painter,
+            sym,
+            None,
+            &crate::pack_symbol::Frame::boxed(box_r.min, box_r.max),
+            crate::pack_symbol::State {
+                mirrored: plus_left,
+                ..Default::default()
+            },
+            &style,
+            &mut readout,
         );
     }
-    let (plus, minus, inward) = if plus_left {
+    let (plus, minus) = if plus_left {
         (
             Pos2::new(box_r.left(), box_r.top() + 14.0),
             Pos2::new(box_r.left(), box_r.bottom() - 10.0),
-            6.0,
         )
     } else {
         (
             Pos2::new(box_r.right(), box_r.top() + 14.0),
             Pos2::new(box_r.right(), box_r.bottom() - 10.0),
-            -6.0,
         )
     };
-    painter.line_segment([Pos2::new(plus.x + inward, plus.y), plus], Stroke::new(1.7, pal.data));
-    painter.text(
-        Pos2::new(plus.x + inward * 1.6, plus.y),
-        if plus_left {
-            egui::Align2::LEFT_CENTER
-        } else {
-            egui::Align2::RIGHT_CENTER
-        },
-        "+",
-        FontId::monospace(11.0),
-        pal.data,
-    );
-    painter.line_segment([Pos2::new(minus.x + inward, minus.y), minus], stroke);
-    painter.text(
-        Pos2::new(minus.x + inward * 1.6, minus.y),
-        if plus_left {
-            egui::Align2::LEFT_CENTER
-        } else {
-            egui::Align2::RIGHT_CENTER
-        },
-        "\u{2212}",
-        FontId::monospace(11.0),
-        muted,
-    );
     (plus, minus, box_r)
 }
 
-/// A 6 mm tactile switch, open or closed, in the same stroke language.
+/// A 6 mm tactile switch, open or closed, in the same stroke language: the
+/// pushbutton pack's `inline` view, under its reference.
 ///
 /// Returns the body rect (for hit testing) and the two terminal points
 /// (left = GPIO side, right = ground side).
 pub fn draw_switch(painter: &egui::Painter, origin: Pos2, closed: bool, muted: Color32) -> (Rect, Pos2, Pos2) {
     let body = Rect::from_min_size(origin, egui::vec2(56.0, 36.0));
-    let pal = crate::theme::current(painter.ctx());
-    let stroke = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     painter.text(
         Pos2::new(body.center().x, body.top() + 2.0),
         egui::Align2::CENTER_TOP,
@@ -346,27 +405,22 @@ pub fn draw_switch(painter: &egui::Painter, origin: Pos2, closed: bool, muted: C
         FontId::monospace(12.0),
         muted,
     );
-    let mid_y = body.center().y + 4.0;
-    let left = Pos2::new(body.left() + 8.0, mid_y);
-    let right = Pos2::new(body.right() - 8.0, mid_y);
-    let term_l = Pos2::new(body.left(), mid_y);
-    let term_r = Pos2::new(body.right(), mid_y);
-    painter.circle_stroke(left, 2.4, stroke);
-    painter.circle_stroke(right, 2.4, stroke);
-    painter.line_segment([term_l, Pos2::new(left.x - 2.4, mid_y)], stroke);
-    painter.line_segment([Pos2::new(right.x + 2.4, mid_y), term_r], stroke);
-    if closed {
-        painter.line_segment(
-            [Pos2::new(left.x + 3.0, mid_y), Pos2::new(right.x - 3.0, mid_y)],
-            Stroke::new(2.0, pal.data),
-        );
-    } else {
-        painter.line_segment(
-            [Pos2::new(left.x + 3.0, mid_y), Pos2::new(right.x - 4.0, mid_y - 10.0)],
-            stroke,
+    if let Some(sym) = crate::pack_symbol::symbol("generic.pushbutton") {
+        crate::pack_symbol::paint_view(
+            painter,
+            sym,
+            Some("inline"),
+            &crate::pack_symbol::Frame::boxed(body.min, body.max),
+            crate::pack_symbol::State {
+                closed,
+                ..Default::default()
+            },
+            &board_style(painter, muted),
+            &mut |_, _| {},
         );
     }
-    (body, term_l, term_r)
+    let mid_y = body.center().y + 4.0;
+    (body, Pos2::new(body.left(), mid_y), Pos2::new(body.right(), mid_y))
 }
 
 #[cfg(test)]

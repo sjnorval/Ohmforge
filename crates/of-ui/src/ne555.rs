@@ -86,6 +86,7 @@ fn class_symbol(class: Option<&str>) -> Symbol {
         Some("photodiode") => Symbol::Photodiode,
         Some("switch") => Symbol::Switch,
         Some("supply") => Symbol::Supply,
+        Some("ground") => Symbol::Ground,
         _ => Symbol::Unknown,
     }
 }
@@ -333,6 +334,7 @@ fn draw(
                     State {
                         brightness,
                         closed: false,
+                        mirrored: false,
                     },
                 );
             }
@@ -344,6 +346,7 @@ fn draw(
                         State {
                             brightness: 0.0,
                             closed,
+                            mirrored: false,
                         },
                     );
                 }
@@ -361,10 +364,8 @@ fn draw(
                 );
             }
             Symbol::Ground => {
-                let x = centre.x;
-                for (dy, hw) in [(0.0, 11.0), (5.0, 7.0), (10.0, 3.0)] {
-                    painter.line_segment([pos2(x - hw, min.y + dy), pos2(x + hw, min.y + dy)], wire);
-                }
+                // The ground mark (`parts/symbols/ground/symbol.toml`).
+                crate::schematic::draw_ground(&painter, None, Frame::boxed(min, max), wire);
             }
         }
     }

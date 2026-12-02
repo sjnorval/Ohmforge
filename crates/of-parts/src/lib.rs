@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 pub mod pack;
 pub use pack::{
     API, Anchor, CAPABILITIES, End, Expect, FORMAT, PackTest, Paint, SUPPORTED_CAPABILITIES, SYMBOL_CLASSES, Symbol,
-    SymbolPoint, SymbolShape,
+    SymbolFile, SymbolPoint, SymbolShape, SymbolView, VIEWS, parse_symbol,
 };
 
 /// A min/typ/max electrical parameter with a unit.

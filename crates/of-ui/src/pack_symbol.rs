@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, pos2, vec2};
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 use of_parts::{End, Paint, PartFile, Symbol, SymbolPoint, SymbolShape};
 
 use crate::schematic::LED_ON;
@@ -48,6 +48,9 @@ pub(crate) struct Frame {
     pub dir: Vec2,
     pub ends: Option<(Pos2, Pos2)>,
     pub vertical: bool,
+    /// Added to every point last: a frame laid out in design points,
+    /// painted at `origin + design` the way the fixed demo boards are.
+    pub origin: Option<Vec2>,
 }
 
 impl Frame {
@@ -60,6 +63,27 @@ impl Frame {
             dir,
             ends: None,
             vertical: dir.y.abs() >= dir.x.abs(),
+            origin: None,
+        }
+    }
+
+    /// The `box` frame: left to right across the body, from its top-left
+    /// corner (start) to its bottom-right one (far).
+    pub fn boxed(min: Pos2, max: Pos2) -> Self {
+        Self {
+            centre: pos2((min.x + max.x) * 0.5, (min.y + max.y) * 0.5),
+            dir: vec2(1.0, 0.0),
+            ends: Some((min, max)),
+            vertical: false,
+            origin: None,
+        }
+    }
+
+    /// This frame in design points, painted at `origin + design`.
+    pub fn at_origin(self, origin: Pos2) -> Self {
+        Self {
+            origin: Some(origin.to_vec2()),
+            ..self
         }
     }
 
@@ -79,6 +103,7 @@ impl Frame {
             dir,
             ends: Some((a, z)),
             vertical,
+            origin: None,
         }
     }
 
@@ -90,6 +115,7 @@ impl Frame {
             dir,
             ends: Some((a, z)),
             vertical: dir.y.abs() >= dir.x.abs(),
+            origin: None,
         }
     }
 
@@ -103,6 +129,7 @@ impl Frame {
                 Some(Self::pins(centre, pin(a)?, pin(z)?))
             }
             Some("body-y") => Some(Self::body(min, max, true)),
+            Some("box") => Some(Self::boxed(min, max)),
             _ => Some(Self::body(min, max, false)),
         }
     }
@@ -111,15 +138,43 @@ impl Frame {
         vec2(self.dir.y, -self.dir.x)
     }
 
-    /// Where a symbol point lands; `None` for an end the frame lacks.
+    fn end(&self, end: End) -> Option<Pos2> {
+        match (end, self.ends) {
+            (End::Centre, _) => Some(self.centre),
+            (End::Start, Some((a, _))) => Some(a),
+            (End::Far, Some((_, z))) => Some(z),
+            _ => None,
+        }
+    }
+
+    /// Where a symbol point lands; `None` for an end the frame lacks. The
+    /// offsets are added one at a time (`u`, then `u2`, `v`, `v2`), then
+    /// the origin, so a point matches the hand-written sums it replaces.
     fn point(&self, p: SymbolPoint) -> Option<Pos2> {
-        let base = match (p.end, self.ends) {
-            (End::Centre, _) => self.centre,
-            (End::Start, Some((a, _))) => a,
-            (End::Far, Some((_, z))) => z,
-            _ => return None,
-        };
-        Some(base + self.dir * p.u + self.up() * p.v)
+        let mut base = self.end(p.end)?;
+        if let Some(ev) = p.end_v {
+            let bv = self.end(ev)?;
+            let up = self.up();
+            base = if self.dir.y == 0.0 {
+                pos2(base.x, bv.y)
+            } else if self.dir.x == 0.0 {
+                pos2(bv.x, base.y)
+            } else {
+                base + up * (bv - base).dot(up)
+            };
+        }
+        let mut q = base + self.dir * p.u;
+        if let Some(u2) = p.u2 {
+            q += self.dir * u2;
+        }
+        q += self.up() * p.v;
+        if let Some(v2) = p.v2 {
+            q += self.up() * v2;
+        }
+        Some(match self.origin {
+            Some(o) => pos2(o.x + q.x, o.y + q.y),
+            None => q,
+        })
     }
 }
 
@@ -130,6 +185,8 @@ pub(crate) struct State {
     pub brightness: f32,
     /// A switch is closed.
     pub closed: bool,
+    /// Drawn mirrored (the supply with its terminals on the left).
+    pub mirrored: bool,
 }
 
 /// The theme's strokes and colours for the paint roles.
@@ -161,15 +218,17 @@ fn stroke(paint: &Paint, style: &Style, brightness: f32) -> Stroke {
     Stroke::new(w, c)
 }
 
-fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, closed: bool) -> bool {
-    if shape.lead && frame.ends.is_none() {
+fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, state: State) -> bool {
+    if shape.lead && frame.ends.is_none() || shape.join {
         return false;
     }
     match shape.when.as_deref() {
         Some("lit") => lit,
         Some("unlit") => !lit,
-        Some("closed") => closed,
-        Some("open") => !closed,
+        Some("closed") => state.closed,
+        Some("open") => !state.closed,
+        Some("mirrored") => state.mirrored,
+        Some("unmirrored") => !state.mirrored,
         Some("vertical") => frame.vertical,
         Some("horizontal") => !frame.vertical,
         _ => true,
@@ -178,10 +237,58 @@ fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, closed: bool) -> bool {
 
 /// Paint `symbol` in `frame`, in shape order.
 pub(crate) fn paint(painter: &Painter, symbol: &Symbol, frame: &Frame, state: State, style: &Style) {
+    paint_shapes(painter, &symbol.shapes, frame, state, style, &mut |_, _| {});
+}
+
+/// Paint view `view` of `symbol` (nothing when the pack has no such view),
+/// calling `slot` with each `slot` shape's name where it falls in the order.
+pub(crate) fn paint_view(
+    painter: &Painter,
+    symbol: &Symbol,
+    view: Option<&str>,
+    frame: &Frame,
+    state: State,
+    style: &Style,
+    slot: &mut dyn FnMut(&str, &Frame),
+) {
+    if let Some(shapes) = symbol.view_shapes(view) {
+        paint_shapes(painter, shapes, frame, state, style, slot);
+    }
+}
+
+/// The points of view `view`'s wire-joining `line` (`join = true`), for the
+/// caller to splice into the wire through the symbol's pins.
+pub(crate) fn joined(symbol: &Symbol, view: Option<&str>, frame: &Frame) -> Option<Vec<Pos2>> {
+    let shape = symbol.view_shapes(view)?.iter().find(|s| s.join)?;
+    shape.points().into_iter().map(|p| frame.point(p)).collect()
+}
+
+fn align(name: Option<&str>) -> Align2 {
+    match name {
+        Some("left-top") => Align2::LEFT_TOP,
+        Some("left-center") => Align2::LEFT_CENTER,
+        Some("left-bottom") => Align2::LEFT_BOTTOM,
+        Some("center-top") => Align2::CENTER_TOP,
+        Some("center-bottom") => Align2::CENTER_BOTTOM,
+        Some("right-top") => Align2::RIGHT_TOP,
+        Some("right-center") => Align2::RIGHT_CENTER,
+        Some("right-bottom") => Align2::RIGHT_BOTTOM,
+        _ => Align2::CENTER_CENTER,
+    }
+}
+
+fn paint_shapes(
+    painter: &Painter,
+    shapes: &[SymbolShape],
+    frame: &Frame,
+    state: State,
+    style: &Style,
+    slot: &mut dyn FnMut(&str, &Frame),
+) {
     let brightness = state.brightness.clamp(0.0, 1.0);
     let lit = brightness > LED_ON;
-    for shape in &symbol.shapes {
-        if !drawn(shape, frame, lit, state.closed) {
+    for shape in shapes {
+        if !drawn(shape, frame, lit, state) {
             continue;
         }
         let outline = match (&shape.lit, &shape.stroke) {
@@ -221,6 +328,50 @@ pub(crate) fn paint(painter: &Painter, symbol: &Symbol, frame: &Frame, state: St
                         painter.circle(c, r, f, s);
                     }
                     (None, None) => {}
+                }
+            }
+            "rect" if points.len() == 2 => {
+                let r = Rect::from_min_max(points[0], points[1]);
+                let radius = shape.radius.unwrap_or(0.0);
+                let kind = if shape.outside {
+                    StrokeKind::Outside
+                } else {
+                    StrokeKind::Inside
+                };
+                match (fill, outline) {
+                    (Some(f), None) => {
+                        painter.rect_filled(r, radius, f);
+                    }
+                    (None, Some(s)) => {
+                        painter.rect_stroke(r, radius, s, kind);
+                    }
+                    (Some(f), Some(s)) => {
+                        painter.rect(r, radius, f, s, kind);
+                    }
+                    (None, None) => {}
+                }
+            }
+            "text" => {
+                let (Some(at), Some(text)) = (shape.centre().and_then(|c| frame.point(c)), shape.text.as_deref())
+                else {
+                    continue;
+                };
+                let colour = shape
+                    .fill
+                    .as_ref()
+                    .or(shape.stroke.as_ref())
+                    .map_or(style.text, |p| colour(p, style, brightness).0);
+                painter.text(
+                    at,
+                    align(shape.align.as_deref()),
+                    text,
+                    FontId::monospace(shape.size.unwrap_or(12.0)),
+                    colour,
+                );
+            }
+            "slot" => {
+                if let Some(name) = shape.name.as_deref() {
+                    slot(name, frame);
                 }
             }
             "zigzag" => {
@@ -338,6 +489,7 @@ mod tests {
                         State {
                             brightness: b,
                             closed: false,
+                            mirrored: false,
                         },
                         &s,
                     );
@@ -444,6 +596,7 @@ mod tests {
                         State {
                             brightness: 0.0,
                             closed,
+                            mirrored: false,
                         },
                         &s,
                     )
@@ -499,6 +652,7 @@ mod tests {
                     let st = State {
                         brightness: b,
                         closed: false,
+                        mirrored: false,
                     };
                     paint(p, led(), &Frame::pins(centre, an, ka), st, &s);
                 });

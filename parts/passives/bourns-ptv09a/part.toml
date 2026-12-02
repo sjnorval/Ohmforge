@@ -78,3 +78,14 @@ kind = "zigzag"
 segments = 6
 amplitude = 6.0
 stroke = { role = "wire" }
+
+# The fixed dimmer board's pot: the track as a box on its body (the live
+# wiper is the class's).
+[symbol.view.inline]
+frame = "box"
+[[symbol.view.inline.shape]]
+kind = "rect"
+points = [[0.0, 0.0, -1], [0.0, 0.0, 1]]
+radius = 2.0
+outside = true
+stroke = { role = "wire" }

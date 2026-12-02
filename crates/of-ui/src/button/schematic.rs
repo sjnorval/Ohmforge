@@ -1,4 +1,4 @@
-use egui::{Align2, FontId, Rect, RichText, Shape, Stroke, StrokeKind, Ui, vec2};
+use egui::{Align2, FontId, Rect, RichText, Shape, Stroke, Ui, vec2};
 
 use super::{GPIO_BTN, GPIO_LED, LED_REF, RESISTOR_REF, SWITCH_REF};
 use crate::meters_ui::{MeterView, ProbePoint, SchematicHit, meter_layer};
@@ -63,9 +63,6 @@ fn draw(
     let wire = Stroke::new(1.7, pal.wire.unwrap_or(muted));
     let on = brightness > 0.02;
     let signal = if on { Stroke::new(2.0, pal.data) } else { wire };
-    let line = |points: &[(f32, f32)], stroke| {
-        painter.add(Shape::line(points.iter().map(|&(x, y)| point(x, y)).collect(), stroke));
-    };
     let label = |x, y, align, name: &str, color| {
         painter.text(point(x, y), align, name, FontId::monospace(12.0), color);
     };
@@ -91,8 +88,17 @@ fn draw(
         }
     };
 
+    // The module as drawn before routing insets the body: 18, 49 to 120, 149.
     let chip = Rect::from_min_max(point(18.0, 49.0), point(120.0, 149.0));
-    painter.rect_stroke(chip, 4.0, wire, StrokeKind::Inside);
+    crate::schematic::paint_board_symbol(
+        &painter,
+        "espressif.esp32-c3",
+        Some("inline"),
+        (egui::pos2(18.0, 49.0), egui::pos2(120.0, 149.0)),
+        point(0.0, 0.0),
+        Default::default(),
+        &crate::schematic::board_style(&painter, muted),
+    );
     label(18.0, 34.0, Align2::LEFT_CENTER, "U1 / ESP32-C3", text);
     label(111.0, 82.0, Align2::RIGHT_CENTER, &format!("GPIO{GPIO_LED}"), text);
     label(111.0, 112.0, Align2::RIGHT_CENTER, &format!("GPIO{GPIO_BTN}"), text);
@@ -108,7 +114,14 @@ fn draw(
     {
         signal_pts.extend(orient(poly, gpio8_pin));
     }
-    let zigzag = wiring::r1_zigzag();
+    // The resistor pack's `inline` zigzag across the resistor's body.
+    let zigzag = board
+        .components
+        .iter()
+        .find(|c| c.reference == RESISTOR_REF)
+        .map(|c| c.body)
+        .map(crate::schematic::inline_zigzag)
+        .unwrap_or_default();
     if signal_pts.last().is_some_and(|p| p.distance(r2_p1) <= 1e-4) {
         signal_pts.extend(zigzag.iter().copied().skip(1));
     } else {
@@ -150,8 +163,14 @@ fn draw(
             painter.circle_filled(point(p.x, p.y), 3.0, pal.wire.unwrap_or(muted));
         }
     }
-    for (y, half_width) in [(174.0, 11.0), (179.0, 7.0), (184.0, 3.0)] {
-        line(&[(222.0 - half_width, y), (222.0 + half_width, y)], wire);
+    // The ground mark's `inline` view on the GND symbol's body.
+    if let Some(g) = board.components.iter().find(|c| c.reference == "GND") {
+        let frame = crate::pack_symbol::Frame::boxed(
+            egui::pos2(g.body.min.x, g.body.min.y),
+            egui::pos2(g.body.max.x, g.body.max.y),
+        )
+        .at_origin(point(0.0, 0.0));
+        crate::schematic::draw_ground(&painter, Some("inline"), frame, wire);
     }
     label(222.0, 201.0, Align2::CENTER_CENTER, "GND", muted);
 

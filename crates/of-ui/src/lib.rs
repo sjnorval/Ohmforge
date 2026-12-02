@@ -48,6 +48,8 @@ mod schematic;
 mod serial;
 #[cfg(feature = "gui")]
 mod session_sim;
+#[cfg(all(feature = "gui", test))]
+mod shape_dump;
 #[cfg(feature = "gui")]
 pub mod splash;
 #[cfg(all(feature = "gui", test))]

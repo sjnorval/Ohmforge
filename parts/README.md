@@ -10,7 +10,7 @@ One folder per part: `parts/<category>/<manufacturer>-<part>/part.toml`, or
 each part becomes a component on the engine API, so list every pin,
 including supply and ground pins. Instrument profiles (multimeter, scope, PSU, logic analyser) live under `parts/instruments/` as `instrument.toml`. A planned part creator for authoring packs is specified in [`docs/design/part-creator.md`](../docs/design/part-creator.md).
 
-Every part is a **pack** (format 1): top-level `format = 1`, `[part] api` and `capabilities`, `bom = false` for bench equipment, and a `[symbol]` the schematic draws from shape data. The format is described in [`docs/design/component-packs.md`](../docs/design/component-packs.md). `ohmforge validate-parts parts/` checks every pack.
+Every part is a **pack** (format 1): top-level `format = 1`, `[part] api` and `capabilities`, `bom = false` for bench equipment, and a `[symbol]` the schematic draws from shape data. The format is described in [`docs/design/component-packs.md`](../docs/design/component-packs.md). `ohmforge validate-parts parts/` checks every pack. Symbols that are not parts (the ground mark) live in `parts/symbols/<name>/symbol.toml`.
 
 Current parts:
 

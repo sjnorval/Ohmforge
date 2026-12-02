@@ -86,16 +86,8 @@ fn a_format_1_pack_parses_with_its_new_tables() {
     assert_eq!(
         lead.points(),
         vec![
-            SymbolPoint {
-                u: 0.0,
-                v: 0.0,
-                end: End::Start
-            },
-            SymbolPoint {
-                u: -7.0,
-                v: 0.0,
-                end: End::Centre
-            },
+            SymbolPoint::at(0.0, 0.0, End::Start),
+            SymbolPoint::at(-7.0, 0.0, End::Centre),
         ]
     );
     assert_eq!(p.tests.len(), 1);
@@ -182,7 +174,7 @@ fn bad_symbol_shapes_are_reported() {
     s.shapes[0].kind = "spline".into();
     s.shapes[1].when = Some("sometimes".into());
     s.shapes[1].stroke.as_mut().unwrap().role = "chartreuse".into();
-    s.shapes[1].raw_points.push(vec![1.0]);
+    s.shapes[1].raw_points.push(vec![pack::Coord::One(1.0)]);
     s.axis = Some(["A".into(), "nope".into()]);
     let problems = p.check();
     for want in [
@@ -279,4 +271,70 @@ fn analog_curves_parse_interpolate_and_are_checked() {
     for want in ["curve 'spectral'", "lengths", "rising", "finite"] {
         assert!(problems.iter().any(|m| m.contains(want)), "{want}: {problems:?}");
     }
+}
+
+/// A point may measure `u` and `v` from different ends and add two offsets
+/// per coordinate, in order; views carry their own frame and shapes.
+#[test]
+fn chained_points_and_views_parse() {
+    let mut p = mini();
+    let text = r#"
+class = "switch"
+body = [0.0, 0.0, 56.0, 36.0]
+[view.inline]
+frame = "box"
+[[view.inline.shape]]
+kind = "segment"
+points = [[[8.0, 3.0], -4.0, -1, 0], [[-8.0, -4.0], [-4.0, 10.0], 1, 0]]
+stroke = { role = "wire" }
+[[view.inline.shape]]
+kind = "text"
+centre = [0.0, -11.0, 0, -1]
+text = "PSU"
+size = 12.0
+align = "center-center"
+fill = { role = "muted" }
+[[view.inline.shape]]
+kind = "slot"
+name = "readout"
+"#;
+    let sym: Symbol = toml::from_str(text).unwrap();
+    let shapes = sym.view_shapes(Some("inline")).unwrap();
+    assert_eq!(
+        shapes[0].points()[1],
+        SymbolPoint {
+            u: -8.0,
+            v: -4.0,
+            end: End::Far,
+            u2: Some(-4.0),
+            v2: Some(10.0),
+            end_v: Some(End::Centre),
+        }
+    );
+    assert!(sym.view_shapes(Some("nope")).is_none());
+    p.symbol = Some(Symbol {
+        anchors: p.symbol.as_ref().unwrap().anchors.clone(),
+        class: "diode".into(),
+        ..sym
+    });
+    let problems = p.check();
+    assert!(!problems.iter().any(|e| e.contains("view")), "{problems:?}");
+    let mut bad = p.symbol.clone().unwrap();
+    bad.views.get_mut("inline").unwrap().shapes[1].align = Some("diagonal".into());
+    bad.views.get_mut("inline").unwrap().frame = "sideways".into();
+    p.symbol = Some(bad);
+    let problems = p.check().join("\n");
+    assert!(
+        problems.contains("diagonal") && problems.contains("sideways"),
+        "{problems}"
+    );
+}
+
+/// The ground mark is a symbol file of its own, and it checks clean.
+#[test]
+fn the_ground_symbol_file_parses() {
+    let f = parse_symbol(include_str!("../../../parts/symbols/ground/symbol.toml")).unwrap();
+    assert_eq!(f.symbol.class, "ground");
+    assert!(f.symbol.view_shapes(Some("inline")).is_some_and(|s| s.len() == 3));
+    assert!(parse_symbol("format = 9\n[symbol]\nclass = \"ground\"\nbody = [0.0, 0.0, 1.0, 1.0]\n").is_err());
 }
