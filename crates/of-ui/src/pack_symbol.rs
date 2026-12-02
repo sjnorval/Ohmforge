@@ -564,4 +564,43 @@ mod tests {
             assert!(photo.len() > diode.len(), "and adds its arrows");
         }
     }
+
+    /// The NPN packs share one artwork between collector and emitter in every
+    /// orientation: envelope, base bar and lead, the two diagonals and the
+    /// emitter arrow, which sits on the emitter side.
+    #[test]
+    fn the_bjt_packs_paint_between_collector_and_emitter() {
+        let s = style();
+        let parse = |t: &str| of_parts::parse_part(t).unwrap();
+        let packs = [
+            parse(include_str!("../../../parts/discretes/2n3904/part.toml")),
+            parse(include_str!("../../../parts/discretes/p2n2222a/part.toml")),
+            parse(include_str!("../../../parts/discretes/bc547b/part.toml")),
+        ];
+        let centre = pos2(50.0, 50.0);
+        for (c, e) in [
+            (pos2(58.0, 26.0), pos2(58.0, 74.0)),
+            (pos2(58.0, 74.0), pos2(58.0, 26.0)),
+            (pos2(26.0, 42.0), pos2(74.0, 42.0)),
+        ] {
+            let frame = Frame::pins(centre, c, e);
+            let draw = |p: &of_parts::PartFile| {
+                shapes(|pt| paint(pt, p.symbol.as_ref().unwrap(), &frame, State::default(), &s))
+            };
+            let first = draw(&packs[0]);
+            assert_eq!(first.len(), 6, "circle, bar, base lead, two diagonals, arrow");
+            for p in &packs[1..] {
+                assert_eq!(draw(p), first, "{} draws the shared NPN symbol", p.part.id);
+            }
+            let egui::Shape::Path(arrow) = &first[5].shape else {
+                panic!("the arrow is a filled path: {:?}", first[5].shape)
+            };
+            let mid = arrow.points.iter().fold(Vec2::ZERO, |a, p| a + p.to_vec2()) / arrow.points.len() as f32;
+            let mid = mid.to_pos2();
+            assert!(
+                (mid - e).length() < (mid - c).length(),
+                "the arrow is on the emitter side"
+            );
+        }
+    }
 }

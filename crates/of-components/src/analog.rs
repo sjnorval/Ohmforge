@@ -49,8 +49,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    BiasedCurrentSource, Bjt, BjtModel, Capacitor, CurrentSource, Diode, DiodeModel, Inductor, JunctionCapacitor,
-    MosModel, Mosfet, Resistor, SourceValue,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, Diode, DiodeModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
+    Resistor,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};

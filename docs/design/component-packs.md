@@ -42,6 +42,8 @@ A symbol is TOML shape data drawn by one shared painter (`of-ui` `pack_symbol`),
 - **`nmos` / `pmos`** (`analog.mosfet`): of-analog's level 1 or 3 MOSFET, with pins `[D, G, S]` and the bulk tied to the source. W and L default to 100 µm, so `kp` is the whole-device transconductance. A vertical power MOSFET adds a body diode `<ref>.bd` (`bd_*` diode parameters) and a gate-drain depletion capacitor `<ref>.cgd` (`cgd_cj0`, `cgd_vj`, `cgd_m`), since level 3 has only constant overlap capacitances. First part: `onsemi.2n7002`.
 - **`photodiode`**: a diode, plus a current source `<ref>.ph` from cathode to anode carrying `sensitivity × irradiance`. Irradiance is in W/m² and is a placement and host parameter, so `set_param("D1", "irradiance", 10.0)` changes the light while the circuit runs. The pack's `[analog.curves.spectral]` (relative sensitivity against nm) and `[analog.curves.angular]` (against degrees) scale it at the `wavelength` and `angle` parameters (defaults `sensitivity_nm`, 950 nm, and 0°), and `tk_iph` gives its temperature coefficient. First part: `vishay.bpw34`.
 
+- **`npn` / `pnp` symbols**: the existing `npn` / `pnp` kinds (of-analog's SPICE3 Gummel-Poon BJT, pins `[C, B, E]`, every parameter including `xtf`/`itf`/`vtf`, `tr` and `eg`/`xti`/`xtb` from the pack) gain the symbol classes `npn` / `pnp`, drawn from collector to emitter. First datasheet parts: `onsemi.2n3904`, `onsemi.p2n2222a`, `onsemi.bc547b`.
+
 Both report terminal currents that sum to zero (`of-engine/tests/pack_parts.rs`).
 
 ## Fit record: 2N7002 and BPW34
@@ -88,6 +90,60 @@ Figure 9 readings used (Ciss / Coss / Crss in pF): 1.1 V 36.3 / 37.6 / 19.4; 3 V
 **Bias rise (Figure 5).** Reverse bias widens the depletion region, which collects more of the light. Its width grows as (1 + VR/vj)^m, the law the capacitance fit already gives (Cj ∝ 1/width), so the photocurrent is Iph · (1 + `bias_a` · ((1 + VR/vj)^m − 1)), with vj 0.306 and m 0.430 from Figure 6 and a single new parameter. The 1 mW/cm² curve, traced from the PDF at 600 dpi (96 points, 0.1 to 52 V), gives `bias_a` = 0.01703 by least squares, within 0.7 % everywhere (a free `k ln(1 + VR/v0)` fits no better: 0.6 %). The curve extrapolates to 46.85 µA at 0 V, the table's Ik of 47 µA. It reads +4 % at 5 V, so the table's typical Ira of 50 µA sits 2 % above Figure 5; the model follows the figure. The device is `of_analog::devices::BiasedCurrentSource`, flat in forward bias with a 10 mV smooth knee. Exported SPICE keeps the zero-bias current, because Ohmforge's SPICE reader has no B source, and gives the ngspice B-source form in a comment.
 
 Gaps: the spectral ends at 350 and 1150 nm and the angular end at 90° are assumed zeros, and there is no noise or speed beyond the junction capacitance.
+
+## Fit record: 2N3904, P2N2222A and BC547B
+
+Sources (onsemi): 2N3904/D Rev. 3 (Oct 2024, the Fairchild lineage), P2N2222A/D Rev. 7 (Jan 2013) and BC546/D Rev. 8 (Aug 2021). Curves were traced from the PDFs at 600 dpi with the axes read from the tick labels. The parameters are a least-squares fit of a Python copy of the SPICE3 Gummel-Poon DC, AC and charge equations, checked against `ohmforge run` on the fitted decks. The pinouts come from the marking diagrams: the 2N3904 is 1 E, 2 B, 3 C; the P2N2222A and BC547B (TO-92 case 29, style 17) are 1 C, 2 B, 3 E. Checks: `of-components/tests/bjt_datasheet.rs`.
+
+**2N3904** (VCE 5 V unless noted)
+
+| Quantity | Datasheet | Model | Tolerance |
+|---|---|---|---|
+| hFE at 0.1 / 1 / 10 / 50 / 90 mA (Fig 1) | 231 / 229 / 223 / 194 / 168 | 230 / 230 / 222 / 192 / 168 | ±4 % |
+| hFE at 10 mA, −40 / 125 °C | 144 / 377 | 147 / 362 | ±12 % |
+| VBE(on) at 0.1 / 1 / 10 / 90 mA (Fig 4) | 0.607 / 0.667 / 0.726 / 0.792 V | 0.606 / 0.667 / 0.730 / 0.804 V | ±15 mV |
+| VCE(sat) / VBE(sat) at 10 mA, IC/IB 10 (Figs 2, 3) | 46.6 mV / 0.759 V | 48.5 mV / 0.749 V | ±8 mV / ±20 mV |
+| fT at 10 mA, 40 V (Fig 9) | 600 MHz | 595 MHz | ±10 % |
+| Cibo at 0.5 V / Cobo at 5 V (Fig 6) | 4.0 / 2.0 pF | 3.98 / 2.03 pF | ±5 % / ±10 % |
+| ts at 10 mA, IB1 = IB2 = 1 mA (Fig 13) | 116 ns | within 10 % | ±10 % |
+
+The parameters: IS 1.0688e-14, NF 1.0292, BF 226, IKF 0.229, ISE 9.06e-18, NE 1.133, VAF 105, BR 4 (held, as no reverse data is given), NR 1.034, ISC 2.23e-10, NC 1.97, RB 9.31, RE 0.05, RC 0.843, CJE 4.45 pF, VJE 0.952, MJE 0.262, CJC 3.70 pF, VJC 0.473, MJC 0.245, TF 246 ps, TR 58.3 ns, EG 1.106, XTI 3 and XTB 1.66.
+
+**P2N2222A** (VCE 10 V unless noted)
+
+| Quantity | Datasheet | Model | Tolerance |
+|---|---|---|---|
+| hFE at 0.1 / 1 / 10 / 150 mA (Fig 3) | 108 / 159 / 222 / 255 | 107 / 159 / 227 / 251 | ±5 % (1 V curve too) |
+| hFE at −55 and 125 °C, 1 to 100 mA | Fig 3 | | ±25 % |
+| VBE(on) at 1 / 10 / 50 / 150 mA (Fig 11, mean of 1 and 10 V) | 0.606 / 0.672 / 0.727 / 0.781 V | 0.633 / 0.696 / 0.744 / 0.787 V | ±30 mV |
+| VCE(sat) / VBE(sat) at 150 mA, IC/IB 10 (Fig 11) | 97.9 mV / 0.860 V | 89.5 mV / 0.836 V | ±10 mV / ±35 mV |
+| fT at 10 / 20 / 50 mA, 20 V (Fig 10) | 291 / 322 / 298 MHz | 289 / 322 / 294 MHz | ±5 % |
+| Cib at 0.5 V / Cob at 10 V (Fig 9) | 20.1 / 3.8 pF | 20.1 / 3.92 pF | ±5 % / ±10 % |
+| ts at 150 mA, IB1 = IB2 = 15 mA (Fig 6) | 131 ns | 131 ns | ±10 % |
+| θVB at 1 mA (Fig 12) | −2.0 mV/K | | ±0.15 mV/K |
+
+The parameters: IS 3.79e-14, NF 1.03 (bound), BF 1000 (bound), IKF 0.295, ISE 2.55e-14, NE 1.282, BR 4, NR 1.049, ISC 3.19e-9, NC 4 (bound), VAF 65.5, RB 2.46, RE 0.0596, RC 0.309, CJE 25.7 pF, VJE 0.400, MJE 0.308, CJC 11.4 pF, VJC 0.2 (bound), MJC 0.272, TF 379 ps, XTF 3.08, ITF 0.0887, VTF 14.3, TR 47.0 ns, EG 1.140 and XTB 1.29.
+
+**BC547B** (VCE 5 V unless noted)
+
+| Quantity | Datasheet | Model | Tolerance |
+|---|---|---|---|
+| hFE at 10 µA / 2 mA / 100 mA (table typ) | 150 / 290 / 180 | 145 / 295 / 197 | ±10 / 5 / 12 % |
+| hFE shape against 2 mA (Fig 1, 10 V) | 0.2 to 50 mA | | ±6 % (±15 % at 50 mA) |
+| VBE(on) at 0.1 / 1 / 10 / 50 mA (Fig 2, 10 V) | 0.576 / 0.626 / 0.730 / 0.868 V | 0.583 / 0.646 / 0.725 / 0.841 V | ±30 mV |
+| VCE(sat) / VBE(sat), IC/IB 10, to 20 mA (Fig 2) | | | ±8 mV / ±35 mV |
+| fT at 1 / 5 / 10 / 20 mA, 10 V (Fig 6) | 116 / 209 / 232 / 215 MHz | 120 / 204 / 222 / 217 MHz | ±6 % |
+| Cib at 0.5 V / Cob at 10 V (Fig 5) | 5.85 / 1.75 pF | 6.31 / 1.77 pF | ±10 % |
+| θVB at 1 mA (Fig 4) | −2.2 mV/K | | ±0.15 mV/K |
+
+The parameters: IS 2.37e-14, NF 1.03, BF 2000 (bound), IKF 0.0423, ISE 7.21e-15, NE 1.263, BR 4, NR 1.002, ISC 1e-8 (bound), NC 3.78, VAF 63 (assumed), RB 24.1, RE 1.40, RC 0.02, CJE 8.89 pF, VJE 0.3, MJE 0.350, CJC 3.82 pF, VJC 1.5, MJC 0.378, TF 616 ps, XTF 21.2, ITF 0.541, VTF 24.4, EG 1.187 and XTB 1.5 (assumed). No TR is set, because BC546/D gives no switching times.
+
+Datasheet conflicts, and how the fit treats each:
+- 2N3904: the older Motorola-lineage 2N3903/D gives hfe 70 at 0.1 mA, which conflicts with the Fairchild Figure 1 (a flat 230). The fit follows 2N3904/D. The Figure 13 legend looks swapped; the fit uses the solid curve.
+- P2N2222A: the 1 V and 10 V VBE(on) curves are 16 mV apart, more than the Early effect gives, so the fit uses their mean. Figure 11's VBE slope implies n = 1.17. NF is held at 1.03 or below, because the SPICE IS temperature law then gives Figure 12's tempco. Some parameters sit at their bounds (BF, NC, VJC) and BR is held at 4. The PN2222A (Fairchild) is EBC; this part is CBE.
+- BC547B: the table and the figures disagree on VBE(sat) and VCE(sat) at 100 mA, on Cibo (10 pF typ against 6.3 pF) and on fT (300 MHz typ against 232 MHz). The fit follows the figures and stays inside every table limit. The curve page is watermarked OBSOLETE. VAF and XTB are assumed.
+
+Gaps: no PNP part yet (the `pnp` kind and symbol class are in place), no quasi-saturation, and no breakdown or noise.
 
 ## Terminal currents and the integration method
 

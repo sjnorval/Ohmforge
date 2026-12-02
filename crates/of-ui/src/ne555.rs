@@ -28,6 +28,8 @@ pub(crate) enum Symbol {
     Diode,
     /// An n- or p-channel MOSFET, drawn from its pins like the diode.
     Mos,
+    /// An NPN or PNP bipolar transistor, drawn from its pins like the MOSFET.
+    Bjt,
     /// A photodiode: the diode with its light arrows.
     Photodiode,
     Switch,
@@ -77,6 +79,7 @@ fn class_symbol(class: Option<&str>) -> Symbol {
         Some("led") => Symbol::Led,
         Some("diode") => Symbol::Diode,
         Some("nmos" | "pmos") => Symbol::Mos,
+        Some("npn" | "pnp") => Symbol::Bjt,
         Some("photodiode") => Symbol::Photodiode,
         Some("switch") => Symbol::Switch,
         Some("supply") => Symbol::Supply,
@@ -309,8 +312,9 @@ fn draw(
                     ));
                 }
             }
-            Symbol::Led | Symbol::Diode | Symbol::Mos | Symbol::Photodiode => {
-                // Along the pack's axis (anode to cathode, drain to source),
+            Symbol::Led | Symbol::Diode | Symbol::Mos | Symbol::Bjt | Symbol::Photodiode => {
+                // Along the pack's axis (anode to cathode, drain to source,
+                // collector to emitter),
                 // from the placed pins.
                 let pin = |name: &str| {
                     comp.pins
@@ -542,6 +546,8 @@ mod tests {
         }
         assert_eq!(class_symbol(Some("nmos")), Symbol::Mos);
         assert_eq!(class_symbol(Some("pmos")), Symbol::Mos);
+        assert_eq!(class_symbol(Some("npn")), Symbol::Bjt);
+        assert_eq!(class_symbol(Some("pnp")), Symbol::Bjt);
         assert_eq!(class_symbol(Some("photodiode")), Symbol::Photodiode);
         assert_eq!(class_symbol(Some("thermistor")), Symbol::Unknown);
         assert_eq!(class_symbol(None), Symbol::Unknown);

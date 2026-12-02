@@ -74,6 +74,8 @@ pub const SYMBOL_CLASSES: &[&str] = &[
     "photodiode",
     "nmos",
     "pmos",
+    "npn",
+    "pnp",
     "switch",
     "supply",
 ];

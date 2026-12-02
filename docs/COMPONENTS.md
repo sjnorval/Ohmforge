@@ -43,6 +43,9 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `generic.led-green-0603` | `parts/leds/green-0603` | Green 0603 LED (APT1608SGC), typical 2.2 V at 20 mA |
 | `generic.led-blue-0603` | `parts/leds/blue-0603` | Blue 0603 LED (APT1608QBC/D), typical 3.3 V at 20 mA |
 | `generic.npn-small-signal` | `parts/discretes/npn-small-signal` | MMBT3904-class Gummel-Poon NPN (Ohmforge parameters, not a vendor model) |
+| `onsemi.2n3904` | `parts/discretes/2n3904` | 2N3904 NPN, Gummel-Poon fit to onsemi 2N3904/D |
+| `onsemi.p2n2222a` | `parts/discretes/p2n2222a` | P2N2222A NPN, Gummel-Poon fit to onsemi P2N2222A/D |
+| `onsemi.bc547b` | `parts/discretes/bc547b` | BC547B NPN, Gummel-Poon fit to onsemi BC546/D |
 | `ams.ams1117-3.3` | `parts/regulators/ams1117` | AMS1117-3.3 1 A LDO macromodel (`ams1117.lib`), checked against the datasheet and ngspice |
 | `ti.ne555` | `parts/timers/ne555` | NE555 timer macromodel (`ne555.lib`), checked against TI SLFS022K |
 | `bosch.bme280` | `parts/sensors/bosch-bme280` | GY-BME280 supply load only; I2C behaviour is not implemented |
@@ -57,7 +60,7 @@ These parts are already used in the blinky co-simulation (resistor + red LED), t
 
 Taken from `of-analog`, `of-components`, `of-soc-esp32c3` and the roadmap. This will go stale as P2 continues; treat the crates as the authority.
 
-**Analog solver and parts bridge (phase P1, done).** The solver has R, C (ESR/ESL), L, coupled inductors, diodes (including LED and breakdown/Zener), Gummel-Poon BJTs, MOSFET levels 1 and 3, voltage/current sources, controlled sources, and voltage- or current-controlled switches (`S`/`W`). The parts bridge (`of_components::analog`) maps library parts onto these kinds: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch` (an ideal on/off resistor, `ron`/`roff`, switched at run time), `potentiometer` (two resistors split at the wiper, turned at run time) and `subckt`. There is not yet a parts-bridge kind for MOSFETs or for the solver's voltage- and current-controlled switches, so those devices can be used from a SPICE deck but not from a `part.toml` until a kind or a subcircuit is added. `of-digital` is still only a 4-state logic enum.
+**Analog solver and parts bridge (phase P1, done).** The solver has R, C (ESR/ESL), L, coupled inductors, diodes (including LED and breakdown/Zener), Gummel-Poon BJTs, MOSFET levels 1 and 3, voltage/current sources, controlled sources, and voltage- or current-controlled switches (`S`/`W`). The parts bridge (`of_components::analog`) maps library parts onto these kinds: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch` (an ideal on/off resistor, `ron`/`roff`, switched at run time), `potentiometer` (two resistors split at the wiper, turned at run time) and `subckt`. MOSFETs have the `nmos`/`pmos` kinds and light sensors the `photodiode` kind (see `docs/design/component-packs.md`). There is not yet a parts-bridge kind for the solver's voltage- and current-controlled switches. `of-digital` is still only a 4-state logic enum.
 
 **ESP32-C3 peripherals already modelled, with gaps:**
 
@@ -95,7 +98,7 @@ LEDs are listed under [Output](#output).
 - [ ] **Rectifier diode** (1N400x class) — Analog; passive. P2. Same `diode` kind, different ratings. No new peripheral needed.
 - [ ] **Schottky diode** (SS14 / BAT54 class) — Analog; passive. P2. Common on power inputs and reverse-protection. No new peripheral needed.
 - [ ] **Zener diode** (3.3 V and 5.1 V class) — Analog (diode with breakdown); passive. P2. The solver already models `BV`/`IBV`. No new peripheral needed.
-- [x] **Small-signal NPN** (`generic.npn-small-signal`, MMBT3904 class) — Analog (Gummel-Poon); GPIO to the base through a resistor. P1. Already used as an LED/relay switch on the MVP board. Firmware hook is GPIO output, which is modelled.
+- [x] **Small-signal NPN** (`generic.npn-small-signal`, MMBT3904 class) — Analog (Gummel-Poon); GPIO to the base through a resistor. P1. Already used as an LED/relay switch on the MVP board. Firmware hook is GPIO output, which is modelled. Datasheet-fitted NPNs: `onsemi.2n3904`, `onsemi.p2n2222a` and `onsemi.bc547b` (hFE against current and temperature, VBE(on), saturation, fT, capacitances and storage time; `of-components/tests/bjt_datasheet.rs`).
 - [ ] **Small-signal PNP** (MMBT3906 class) — Analog; GPIO. P2. The bridge already has a `pnp` kind; no library part yet. No new SoC peripheral needed.
 - [x] **N-channel MOSFET** (2N7002 / AO3400 class) — Analog; GPIO. P1. `onsemi.2n7002` (`parts/discretes/2n7002`): the `nmos` bridge kind on the level 3 model with a body diode and a nonlinear gate-drain capacitance, fit to onsemi NDS7002A/D (Rds(on), threshold, output, transfer and capacitance curves) (`of-components/tests/n7002_datasheet.rs`). An AO3400 class part is still to do.
 - [ ] **P-channel MOSFET** (high-side load switch, AO3401 class) — Analog; GPIO. P2. The `pmos` bridge kind exists; the part needs a datasheet fit.
