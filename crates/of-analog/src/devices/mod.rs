@@ -2,6 +2,7 @@
 
 pub mod bjt;
 pub mod diode;
+pub mod halfh;
 pub mod limit;
 pub mod mosfet;
 pub mod motor;
@@ -14,6 +15,7 @@ use std::collections::BTreeMap;
 
 pub use bjt::{Bjt, BjtModel};
 pub use diode::{Diode, DiodeModel};
+pub use halfh::{HalfH, HalfHModel};
 pub use mosfet::MosGeometry;
 pub use mosfet::{MosModel, Mosfet};
 pub use motor::{DcMotor, DcMotorModel};

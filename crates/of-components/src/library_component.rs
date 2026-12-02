@@ -288,12 +288,13 @@ impl Component for LibraryComponent {
                 | "pmos"
                 | "photodiode"
                 | "motor"
+                | "half_h"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" => self.instance.clone(),
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" => self.instance.clone(),
             _ => None,
         }
     }
@@ -371,6 +372,20 @@ impl Component for LibraryComponent {
                 ];
                 for (k, pin) in self.info.pins.iter().enumerate() {
                     if let Some(net) = self.pin_nets.get(&pin.name) {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
+                    }
+                }
+            }
+            "half_h" => {
+                // Every channel, clamp diode and ground tie at each pin's
+                // net. Pins that share a net (ground pins wired together)
+                // report the total on the first of them, so KCL holds.
+                let devices = crate::analog::half_h_devices(self.instance.as_deref().unwrap_or(""));
+                let mut seen = std::collections::BTreeSet::new();
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name)
+                        && seen.insert(net.clone())
+                    {
                         out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
                     }
                 }

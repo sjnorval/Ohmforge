@@ -82,3 +82,93 @@ fn the_motor_slows_under_a_host_set_load() {
     let rpm = s.value("rpm(m1)").unwrap();
     assert!((rpm - n0).abs() < 0.005 * n0, "{rpm}");
 }
+
+/// An L293D H-bridge (channels 1 and 2) on a 5 V logic and 4.5 V motor
+/// supply, driving M1 forward.
+fn bridge_session() -> Session {
+    let lib =
+        Arc::new(Library::load_dir(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parts")).unwrap());
+    let mut eng = EngineBuilder::new("gnd");
+    for (refdes, net, volts) in [("PSU1", "v5", 5.0), ("PSU2", "vm", 4.5)] {
+        eng.net(net);
+        let psu = BenchPsu::new(
+            refdes,
+            SupplySettings {
+                on: true,
+                volts,
+                series_r: 0.0,
+                current_limit: 3.0,
+                rated: None,
+            },
+        );
+        eng.add(Box::new(psu), &[("+", net), ("-", "gnd")], &[("volts", volts)], 0)
+            .unwrap();
+    }
+    for n in ["y1", "y2"] {
+        eng.net(n);
+    }
+    let u1 = LibraryComponent::new(
+        "U1",
+        "ti.l293dne",
+        Arc::clone(&lib),
+        BTreeMap::new(),
+        Corner::Typical,
+        Env::default(),
+    )
+    .unwrap();
+    let pins = [
+        ("1,2EN", "v5"),
+        ("1A", "v5"),
+        ("1Y", "y1"),
+        ("GND4", "gnd"),
+        ("GND5", "gnd"),
+        ("2Y", "y2"),
+        ("2A", "gnd"),
+        ("VCC2", "vm"),
+        ("3,4EN", "gnd"),
+        ("3A", "gnd"),
+        ("3Y", "gnd"),
+        ("GND12", "gnd"),
+        ("GND13", "gnd"),
+        ("4Y", "gnd"),
+        ("4A", "gnd"),
+        ("VCC1", "v5"),
+    ];
+    eng.add(Box::new(u1), &pins, &[], 0).unwrap();
+    let m1 = LibraryComponent::new(
+        "M1",
+        "mabuchi.fa-130ra-2270",
+        Arc::clone(&lib),
+        BTreeMap::new(),
+        Corner::Typical,
+        Env::default(),
+    )
+    .unwrap();
+    eng.add(Box::new(m1), &[("+", "y1"), ("-", "y2")], &[], 0).unwrap();
+    eng.elaborate().unwrap().into_session(SessionConfig::default()).unwrap()
+}
+
+#[test]
+fn the_l293d_reports_pin_currents_that_balance() {
+    let mut s = bridge_session();
+    s.run_until(SimTime::from_ms(300)).unwrap();
+    assert!(s.reports_terminal_currents("U1"));
+    let u = s.terminal_currents("U1").unwrap();
+    let m = s.terminal_currents("M1").unwrap();
+    // 1Y sources the motor current and 2Y sinks it (pin currents are into
+    // the part, so 1Y's is negative), within Newton's relative tolerance:
+    // the driver's currents are re-evaluated at the solution, the motor's is
+    // its branch unknown.
+    assert!((u[2] + m[0]).abs() < 1e-3 * m[0].abs(), "1Y {} vs M1 {}", u[2], m[0]);
+    assert!((u[5] + m[1]).abs() < 1e-3 * m[0].abs(), "2Y {} vs M1 {}", u[5], m[1]);
+    assert!(m[0] > 0.15, "{m:?}");
+    // The part's pins sum to zero (to Newton's tolerance, as above); pins
+    // that share a net report once, on the first of them: EN, 1A and VCC1
+    // on the 5 V net carry ICC1 (3.25 mA for 1Y high, 8.75 mA for 2Y low,
+    // 2 mA for each disabled channel).
+    let sum: f64 = u.iter().sum();
+    assert!(sum.abs() < 1e-3 * m[0].abs(), "{u:?}");
+    assert!((u[0] - 16e-3).abs() < 0.02 * 16e-3, "ICC1 {}", u[0]);
+    assert_eq!((u[1], u[15]), (0.0, 0.0), "1A and VCC1 share the 1,2EN net");
+    assert_eq!(u[4], 0.0, "GND5 shares GND4's net");
+}

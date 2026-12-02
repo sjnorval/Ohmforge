@@ -44,6 +44,7 @@ A symbol is TOML shape data drawn by one shared painter (`of-ui` `pack_symbol`),
 
 - **`npn` / `pnp` symbols**: the existing `npn` / `pnp` kinds (of-analog's SPICE3 Gummel-Poon BJT, pins `[C, B, E]`, every parameter including `xtf`/`itf`/`vtf`, `tr` and `eg`/`xti`/`xtb` from the pack) gain the symbol classes `npn` / `pnp`, drawn from collector to emitter. First datasheet parts: `onsemi.2n3904`, `onsemi.p2n2222a`, `onsemi.bc547b`.
 - **`motor`** (`analog.motor`): of-analog's `DcMotor`, a brushed permanent-magnet DC motor between pins `[+, -]`. The armature is a branch `i(<ref>)` with `V = R·i + L·di/dt + Vb·s(i) + Ke·ω`, and the shaft an internal node `<ref>#w` whose value is the speed in rad/s, with `J·dω/dt = Kt·i − Tc·s(ω) − B·ω − T_load` (Kt = Ke in SI units; `s` is a smooth sign, rounded over 10 mA and 1 rad/s, so the brush drop and dry friction reverse with direction). Probes `w(<ref>)`, `rpm(<ref>)` and `torque(<ref>)`. `load` (N·m, opposing forward rotation) and `j_load` (kg·m², extra inertia) are placement and host parameters. First part: `mabuchi.fa-130ra-2270`.
+- **`half_h`** (`analog.driver`): a quad half-H driver in the L293D / SN754410 pinout (16 pins in datasheet order). Each channel is an of-analog `HalfH` (`<ref>.ch1` to `.ch4`): a TTL input comparator, three internal state nodes for the propagation delay (`td_up`/`td_dn`), the output edge (`tt`) and the enable, and a push-pull follower output whose source is two junctions (`is_h`) and whose sink is one junction plus `rl`, both capped at the drive limit `ipk`. The followers leave a dead band, so a channel cannot shoot through. Clamp diodes `<ref>.chN.dh`/`.dl` use the pack's `clamp_*` diode parameters, and the ground pins are tied by 1 mΩ. Quiescent ICC1/ICC2 depend on each channel's state. Pins that share a net report their current once. First part: `ti.l293dne`.
 
 All of them report terminal currents that sum to zero (`of-engine/tests/pack_parts.rs`).
 
@@ -161,6 +162,25 @@ Source: Mabuchi's FA-130RA sheet (2005), performance table row FA-130RA-2270 at 
 | τe, τm (estimates) | not given | 0.33 ms, 49 ms | ±10 % of the model |
 
 The exported SPICE deck is the linear part (R, L, E for the back-EMF, F for the torque, C for J, I for the load); the brush drop and dry friction need ngspice B sources, given in a comment.
+
+## Fit record: TI L293DNE
+
+Source: TI SLRS008D (revised January 2016), sections 5 (pins), 6.3, 6.5 and 6.6 (L293DNE column: VCC1 5 V, VCC2 24 V, CL 30 pF). The datasheet gives single typical points and no V-I curves. The output-stage shapes are therefore physical assumptions: a pseudo-Darlington source of two junctions and a Darlington sink of one junction plus series resistance. Each fit solves one typical. ST's L293D sheet gives the same saturation figures and slightly faster timing, and has no curves either. Benches: `of-components/tests/l293d_datasheet.rs` and `of-engine/tests/motor_parts.rs`.
+
+| Datasheet | Datasheet | Model | Tolerance |
+| --- | --- | --- | --- |
+| VCC2 − VOH, IOH = −0.6 A | 1.4 V typ (1.8 max) | 1.400 V (`is_h` 2.114e-12 A behind the 1.2 A limit) | ±2 % |
+| VOL, IOL = 0.6 A | 1.2 V typ (1.8 max) | 1.200 V (`is_l` 1e-12 A assumed, `rl` 0.801 Ω) | ±2 % |
+| VOKH − VCC2, VOKL, 0.6 A | 1.3 V | 1.300 V (`clamp_is` 1e-12 A assumed, `clamp_rs` 0.998 Ω) | ±2 % |
+| VIL max / VIH min | 1.5 V low / 2.3 V high | low / high (threshold 1.9 V assumed, 50 mV wide) | limits |
+| IIL (A, EN), IIH | −3, −2 µA; 0.2 µA | −3.00, −2.00 µA; 0.200 µA | ±2 % |
+| ICC1 high / low / Z | 13 / 35 / 8 mA | 13.0 / 35.0 / 8.0 mA | ±2 % |
+| ICC2 high / low / Z | 14 / 2 / 2 mA | 14.0 / 2.0 / 2.0 mA | ±2 % |
+| tPLH / tPHL | 800 / 400 ns | 798 / 395 ns | ±10 % |
+| tTLH / tTHL | 300 / 300 ns | 321 / 281 ns | ±10 % |
+| Function table | A H/L → Y H/L; EN L → Z | same (Z leaks under 1 µA) | exact |
+
+Not on the datasheet, so assumed: the input threshold, the enable timing (it follows with `tt`), the sink's junction `is_l`, the clamp `is`, and the drive limit (the 1.2 A peak rating). The datasheet gives no dead time. The follower's dead band prevents shoot-through within a channel, and across an H-bridge tPHL is about 400 ns shorter than tPLH. An H-bridge of channels 1 and 2 on the FA-130 at VCC2 = 4.5 V runs both ways symmetrically, brakes and coasts. Disabling it under 0.44 A clamps the kick to −1.10 V and VCC2 + 1.10 V. The behavioural channel has no SPICE equivalent, so `to_spice` writes it as a comment.
 
 ## Terminal currents and the integration method
 

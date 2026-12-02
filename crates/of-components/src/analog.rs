@@ -49,8 +49,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    BiasedCurrentSource, Bjt, BjtModel, Capacitor, DcMotor, DcMotorModel, Diode, DiodeModel, Inductor,
-    JunctionCapacitor, MosModel, Mosfet, Resistor,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, DcMotor, DcMotorModel, Diode, DiodeModel, HalfH, HalfHModel,
+    Inductor, JunctionCapacitor, MosModel, Mosfet, Resistor,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
@@ -486,6 +486,23 @@ fn pin_nets(pl: &Placement, part: &PartFile, model: &AnalogModel) -> Result<Vec<
 
 const KELVIN: f64 = 273.15;
 
+/// Lead-frame resistance between a half-H driver's ground pins (Ω).
+pub const HALF_H_FRAME: f64 = 1e-3;
+
+/// Solver devices of a `half_h` placement named `name` (lower case).
+pub fn half_h_devices(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for k in 1..=4 {
+        out.push(format!("{name}.ch{k}"));
+        out.push(format!("{name}.ch{k}.dh"));
+        out.push(format!("{name}.ch{k}.dl"));
+    }
+    for (a, b) in [(4, 5), (12, 13), (4, 12)] {
+        out.push(format!("{name}.g{a}_{b}"));
+    }
+    out
+}
+
 /// Result of adding one placement to a circuit.
 #[derive(Debug)]
 pub struct PlacementAdded {
@@ -633,6 +650,41 @@ pub fn add_placement(
             note(&mut warnings, unknown);
             let area = r.get("area").unwrap_or(1.0);
             c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
+            name
+        }
+        "half_h" => {
+            // Quad half-H driver in the L293D / SN754410 pinout (pins in
+            // datasheet order 1 to 16): four channels sharing VCC1, VCC2 and
+            // two enables, each with its clamp diodes, and the four ground
+            // pins tied through the lead frame.
+            let all = r.all(&[]);
+            let (clamp, rest): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                all.into_iter().partition(|(k, _)| k.starts_with("clamp_"));
+            let (hm, unknown) = HalfHModel::from_params(&rest);
+            note(&mut warnings, unknown.into_iter().filter(|k| k != "tnom").collect());
+            let clamp: BTreeMap<String, f64> = clamp
+                .into_iter()
+                .map(|(k, v)| (k.trim_start_matches("clamp_").to_owned(), v))
+                .collect();
+            let (dm, unknown) = DiodeModel::from_params(&with_tnom(clamp));
+            note(
+                &mut warnings,
+                unknown.into_iter().map(|k| format!("clamp_{k}")).collect(),
+            );
+            let n = |pin: usize| nodes[pin - 1];
+            let (vs, vl) = (n(8), n(16));
+            for (k, (a, en, y, g)) in [(2, 1, 3, 4), (7, 1, 6, 4), (10, 9, 11, 12), (15, 9, 14, 12)]
+                .into_iter()
+                .enumerate()
+            {
+                let ch = format!("{name}.ch{}", k + 1);
+                c.add(HalfH::new(&ch, [n(a), n(en), n(y), vs, vl, n(g)], hm.clone()))?;
+                c.add(Diode::new(&format!("{ch}.dh"), n(y), vs, dm.clone(), 1.0, false).with_temp(temp_k))?;
+                c.add(Diode::new(&format!("{ch}.dl"), n(g), n(y), dm.clone(), 1.0, false).with_temp(temp_k))?;
+            }
+            for (a, b) in [(4, 5), (12, 13), (4, 12)] {
+                c.add(Resistor::new(&format!("{name}.g{a}_{b}"), n(a), n(b), HALF_H_FRAME))?;
+            }
             name
         }
         "motor" => {
@@ -978,6 +1030,10 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
                 }
                 writeln!(cards, "D{name} {nets} m{name}\nI{name}_ph {k} {a} {iph:e}")
             }
+            "half_h" => writeln!(
+                cards,
+                "* {name}: half-H driver (of-analog HalfH, behavioural) on {nets}: no SPICE equivalent, not exported"
+            ),
             "subckt" => {
                 if let Some(t) = &lp.spice {
                     libs.insert(pl.part.clone(), t.clone());

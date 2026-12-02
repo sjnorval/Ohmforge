@@ -228,6 +228,7 @@ pub const ANALOG_KINDS: &[&str] = &[
     "pmos",
     "photodiode",
     "motor",
+    "half_h",
     "load",
     "switch",
     "potentiometer",
@@ -387,6 +388,7 @@ impl PartFile {
             }
             let want = match a.kind.as_str() {
                 "npn" | "pnp" | "nmos" | "pmos" | "potentiometer" => Some(3),
+                "half_h" => Some(16),
                 "subckt" => None,
                 _ => Some(2),
             };

@@ -35,6 +35,8 @@ pub const CAPABILITIES: &[&str] = &[
     "analog.mosfet",
     // A brushed DC motor: armature circuit plus a shaft speed unknown.
     "analog.motor",
+    // A behavioural bipolar half-H driver (of-analog `HalfH`, L293D class).
+    "analog.driver",
     // An in-tree Rust model (`model = "rust:..."`, no `[analog]`).
     "rust.model",
     // `[symbol]`: a schematic symbol drawn from the pack.
@@ -57,6 +59,7 @@ pub const SUPPORTED_CAPABILITIES: &[&str] = &[
     "analog.subckt",
     "analog.mosfet",
     "analog.motor",
+    "analog.driver",
     "rust.model",
     "symbol.schematic",
     "currents.terminals",
@@ -377,6 +380,7 @@ impl PartFile {
             Some("subckt") => need.push("analog.subckt"),
             Some("nmos" | "pmos") => need.push("analog.mosfet"),
             Some("motor") => need.push("analog.motor"),
+            Some("half_h") => need.push("analog.driver"),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}
