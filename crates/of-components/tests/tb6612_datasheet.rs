@@ -83,6 +83,12 @@ fn library() -> Arc<Library> {
 /// U1 with the bench `deck` (which must drive `vcc`, `vm` and every input),
 /// plus the FA-130 between AO1 and AO2 when `motor`.
 fn session(deck: &str, motor: bool, max_step: f64) -> Session {
+    session_with(deck, motor.then(BTreeMap::new), max_step)
+}
+
+/// As [`session`], with the FA-130's parameters overridden by `motor`
+/// (`None`: no motor).
+fn session_with(deck: &str, motor: Option<BTreeMap<String, f64>>, max_step: f64) -> Session {
     let lib = library();
     let mut eng = EngineBuilder::new("gnd");
     let nets = [
@@ -119,8 +125,16 @@ fn session(deck: &str, motor: bool, max_step: f64) -> Session {
         .unwrap()
     };
     eng.add(Box::new(Tb6612::new(lc("U1", PART))), &PINS, &[], 0).unwrap();
-    if motor {
-        let m1 = lc("M1", "mabuchi.fa-130ra-2270");
+    if let Some(params) = motor {
+        let m1 = LibraryComponent::new(
+            "M1",
+            "mabuchi.fa-130ra-2270",
+            Arc::clone(&lib),
+            params,
+            Corner::Typical,
+            Env::default(),
+        )
+        .unwrap();
         eng.add(Box::new(m1), &[("+", "ao1"), ("-", "ao2")], &[], 0).unwrap();
     }
     eng.elaborate()
@@ -409,8 +423,21 @@ fn v_switch(i: f64) -> f64 {
     vov - (vov * vov - 2.0 * i / kp).sqrt()
 }
 
+/// The drop across a lower switch carrying `i` amps from source to drain
+/// (the gate drive stays at 5 V above PGND, so vg − vto grows by the drop
+/// `v`): kp·v·(3.5 + v/2) = i.
+fn v_switch_reverse(i: f64) -> f64 {
+    let (kp, vov) = (1.185, 3.5);
+    -vov + (vov * vov + 2.0 * i / kp).sqrt()
+}
+
 /// The FA-130 pack's constants (ke, r, vb, tc, j).
-const FA130: (f64, f64, f64, f64, f64) = (1.275e-3, 0.60751, 0.16349, 2.55e-4, 1.3e-7);
+const FA130: (f64, f64, f64, f64, f64) = (1.275e-3, 0.60751, 0.16349, 2.55e-4, J_LIGHT);
+
+/// The armature inertia the engine test overrides the pack with (kg·m²):
+/// the pack's 1.3e-7 gives a 90 ms settle in this circuit, which would
+/// need seconds of simulated time per mode.
+const J_LIGHT: f64 = 3e-8;
 
 /// Steady no-load speed (rad/s) of the FA-130 across an H-bridge at `vm`.
 fn steady_speed(vm: f64) -> f64 {
@@ -448,8 +475,8 @@ fn braked(w0: f64, dt: f64) -> f64 {
 #[test]
 fn drives_the_fa_130_through_every_mode() {
     // VM = 3 V, Vcc = 3.3 V, the motor from AO1 (+) to AO2 (−): CW from
-    // 0 to 300 ms, CCW to 600 ms, short brake to 700 ms, CW again to
-    // 1000 ms, then standby (coasting).
+    // 0 to 150 ms, CCW to 300 ms, short brake to 350 ms, CW again to
+    // 500 ms, then standby (coasting).
     let vcc = 3.3;
     let pwl = |net: &str, pts: &[(f64, bool)]| {
         let mut s = format!("V{net} {net} 0 PWL(0 {}", if pts[0].1 { vcc } else { 0.0 });
@@ -466,25 +493,25 @@ fn drives_the_fa_130_through_every_mode() {
     let deck = format!(
         "{}{}{}VPWMA pwma 0 DC {vcc}\n{}VBIN1 bin1 0 DC 0\nVBIN2 bin2 0 DC 0\nVPWMB pwmb 0 DC 0\n",
         supplies(vcc, 3.0),
-        pwl("ain1", &[(0.0, true), (0.3, false), (0.6, true)]),
-        pwl("ain2", &[(0.0, false), (0.3, true), (0.6, true), (0.7, false)]),
-        pwl("stby", &[(0.0, true), (1.0, false)]),
+        pwl("ain1", &[(0.0, true), (0.15, false), (0.3, true)]),
+        pwl("ain2", &[(0.0, false), (0.15, true), (0.3, true), (0.35, false)]),
+        pwl("stby", &[(0.0, true), (0.5, false)]),
     );
-    let mut s = session(&deck, true, 1e-4);
+    let mut s = session_with(&deck, Some(BTreeMap::from([("j".to_owned(), J_LIGHT)])), 2e-4);
     let w = |s: &mut Session| s.value("w(m1)").unwrap();
     let mode = |s: &mut Session| s.readings("U1")[0].1;
     let w_cw = steady_speed(3.0);
 
     // CW: within 1 % of the pack arithmetic (2·Vsat at 0.2 A, the motor's
     // own r, vb and tc), positive.
-    s.run_until(SimTime::from_ms(290)).unwrap();
+    s.run_until(SimTime::from_ms(145)).unwrap();
     let got = w(&mut s);
     eprintln!("CW {got:.1} rad/s, expected {w_cw:.1}");
     assert!(rel(got, w_cw) < 0.01, "CW {got} vs {w_cw}");
     assert_eq!(mode(&mut s), 1.0);
 
     // CCW: the same speed the other way.
-    s.run_until(SimTime::from_ms(590)).unwrap();
+    s.run_until(SimTime::from_ms(295)).unwrap();
     let got = w(&mut s);
     eprintln!("CCW {got:.1} rad/s");
     assert!(rel(got, -w_cw) < 0.01, "CCW {got}");
@@ -493,9 +520,9 @@ fn drives_the_fa_130_through_every_mode() {
     // Short brake: 10 ms after the brake, the speed lost is what the
     // short-circuit current through both lower switches and the friction
     // give (within 3 %).
-    s.run_until(SimTime::from_ms(600)).unwrap();
+    s.run_until(SimTime::from_ms(300)).unwrap();
     let w0 = w(&mut s);
-    s.run_until(SimTime::from_ms(610)).unwrap();
+    s.run_until(SimTime::from_ms(310)).unwrap();
     let got = w(&mut s);
     let want = -braked(-w0, 10e-3);
     eprintln!("brake {w0:.1} -> {got:.1} rad/s, expected {want:.1}");
@@ -505,10 +532,10 @@ fn drives_the_fa_130_through_every_mode() {
 
     // Standby: the outputs off, the motor coasts on its friction alone
     // (tc / j over 10 ms), far slower to stop than the short brake.
-    s.run_until(SimTime::from_ms(1000)).unwrap();
+    s.run_until(SimTime::from_ms(495)).unwrap();
     let w0 = w(&mut s);
     assert!(rel(w0, w_cw) < 0.01, "CW again {w0}");
-    s.run_until(SimTime::from_ms(1010)).unwrap();
+    s.run_until(SimTime::from_ms(510)).unwrap();
     let got = w(&mut s);
     let (_, _, _, tc, j) = FA130;
     let want = w0 - tc / j * 10e-3;
@@ -522,29 +549,33 @@ fn drives_the_fa_130_through_every_mode() {
 
 #[test]
 fn the_lower_body_diode_carries_the_motor_through_the_dead_time() {
-    // CW at VM = 3 V, PWMA falls at 1 ms (AO1 H → L): while both AO1
+    const T_US: u32 = 200;
+    // CW at VM = 3 V, PWMA falls at 50 µs (AO1 H → L): while both AO1
     // switches are off, the winding's current comes up through the lower
     // regenerative diode, so AO1 sits at −VF(i) (the pack's diode: within
     // 30 mV) until the lower switch turns on, then at −Vsat.
     let deck = format!(
-        "{}VAIN1 ain1 0 DC 3\nVAIN2 ain2 0 DC 0\nVPWMA pwma 0 PWL(0 3 1m 3 1.00001m 0)\n\
+        "{}VAIN1 ain1 0 DC 3\nVAIN2 ain2 0 DC 0\nVPWMA pwma 0 PWL(0 3 {T_US}u 3 {T_US}.00001u 0)\n\
          VBIN1 bin1 0 DC 0\nVBIN2 bin2 0 DC 0\nVPWMB pwmb 0 DC 0\nVSTBY stby 0 DC 3\n",
         supplies(3.0, 3.0)
     );
     let mut s = session(&deck, true, 2e-9);
-    s.run_until(SimTime::from_secs_f64(1e-3)).unwrap();
+    s.run_until(SimTime::from_secs_f64(T_US as f64 * 1e-6)).unwrap();
     let im = s.value("i(m1)").unwrap();
     // Upper gate below vto about 76 ns after the edge, lower above it at
     // about 126 ns: sample in between.
-    s.run_until(SimTime::from_secs_f64(1e-3 + 110e-9)).unwrap();
+    s.run_until(SimTime::from_secs_f64(T_US as f64 * 1e-6 + 110e-9)).unwrap();
     let vd = -s.value("v(ao1)").unwrap();
     let vf = 0.025_852 * (im / 1.73e-12).ln() + 0.3 * im;
     eprintln!("motor {im:.3} A, AO1 at {:.3} V in the dead time, VF {vf:.3}", -vd);
     assert!(im > 0.1, "{im}");
     assert!((vd - vf).abs() < 0.03, "{vd} vs {vf}");
-    s.run_until(SimTime::from_secs_f64(1e-3 + 1e-6)).unwrap();
+    s.run_until(SimTime::from_secs_f64(T_US as f64 * 1e-6 + 1e-6)).unwrap();
     let vl = -s.value("v(ao1)").unwrap();
     let im = s.value("i(m1)").unwrap();
     eprintln!("after: AO1 {:.4} V at {im:.3} A", -vl);
-    assert!((vl - v_switch(im)).abs() < 0.01, "{vl} vs {}", v_switch(im));
+    // The current now runs back through the channel, whose gate drive is
+    // referred to PGND: the source is AO1, below ground by the drop itself.
+    let want = v_switch_reverse(im);
+    assert!((vl - want).abs() < 0.01, "{vl} vs {want}");
 }
