@@ -15,6 +15,7 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Changed
 
+- **Architecture diagrams pinned to `0634788`:** [`docs/architecture.md`](docs/architecture.md) and its SVG, PNG and HTML diagrams now match `main` after #114, adding time travel, moving-current wires and the Cyber-brutalist theme and Dashboard layout pickers; the planned-work snapshot is dated 2 December 2026 and calls out the P6 component-plugin packs. The roadmap's moving-current item no longer lists the capacitor, NE555 and AMS1117 currents as to-do.
 - **Docs aligned with `main`:** the README no longer lists a breadboard view or treats E5 and the bench PSU as still to do; `of-web` is described as a P4 stub; the P3 summary no longer includes completed engine phases E4 and E5. AGENTS.md drops the removed `--circuit-files` switch, records the 555 demos, and treats `bench.psu` as a component already on `main`. The roadmap ticks the landed log console (PR #104) and time travel (PR #107), and the status line now runs through PR #107 (1 December 2026).
 
 - **NE555 latch without a capacitor:** the 10 pF on the latch node rang under trapezoidal integration at long steps and could flip the latch early (the astable ran 9 % fast at a 100 µs step); output edges are now instant.
