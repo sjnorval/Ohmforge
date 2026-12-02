@@ -1178,7 +1178,7 @@ impl OhmforgeDemo {
                         if view_snap.booting {
                             ui.label("Booting the ESP32-C3 from the fetched ROM and bootloader…");
                         }
-                        let current = view_snap.led_ma;
+                        let current = shown_ma(view_snap);
                         let pos = self.kind.has_pot().then_some(view_snap.pot);
                         let hit = {
                             let wires = self.wire_overlay(view_snap);
@@ -1789,6 +1789,19 @@ fn control_committed(resp: &egui::Response) -> bool {
     resp.drag_stopped() || resp.lost_focus() || (resp.changed() && !resp.dragged() && !resp.has_focus())
 }
 
+/// The current a schematic footer prints and its LED glows with: what the
+/// LED draws now on the firmware demos (on the blink, the 2 ms display
+/// average lagged each edge: 0.35 mA just after the LED came on at
+/// 3.96 mA), the whole-period average on the 555 boards (their footer says
+/// "avg"); the PWM dimmers' instant is already their average.
+fn shown_ma(snap: &Snapshot) -> f64 {
+    if snap.kind.file_bench() {
+        snap.led_ma
+    } else {
+        snap.led_instant
+    }
+}
+
 fn brightness(ma: f64) -> f32 {
     (ma / LED_FULL_MA).clamp(0.0, 1.0) as f32
 }
@@ -2104,9 +2117,23 @@ impl PartsLibrary {
     }
 }
 
+/// The header's load current: what the load draws now (the ammeter's
+/// number), named for the probed part. The PWM demos' only current is the
+/// period average, and says so. Before, every demo printed the display
+/// average, which on the blink is a 2 ms window: just after the LED came
+/// on it read 0.35 mA while the LED drew 3.96 mA.
+pub(crate) fn led_readout(snap: &Snapshot) -> String {
+    let load = crate::session_sim::parsed(snap.kind).map_or("LED", crate::ne555::load_noun);
+    if matches!(snap.kind, DemoKind::Dimmer | DemoKind::Fade) {
+        format!("{load} {:.2} mA avg", snap.led_ma)
+    } else {
+        format!("{load} {:.2} mA", snap.led_instant)
+    }
+}
+
 fn readouts(ui: &mut Ui, snap: &Snapshot) {
     ui.horizontal_wrapped(|ui| {
-        ui.monospace(format!("LED {:.2} mA", snap.led_ma));
+        ui.monospace(led_readout(snap));
         if let Some(v) = snap.wiper_v {
             ui.separator();
             ui.monospace(format!("wiper {v:.2} V"));
@@ -2306,7 +2333,7 @@ fn instruments(
     held_scope: &mut Option<HeldScope>,
     session: &LiveSession,
 ) -> SchematicHit {
-    let current = snap.led_ma;
+    let current = shown_ma(snap);
     let glow = brightness(current);
     let pos = kind.has_pot().then_some(snap.pot);
     let mut hit = SchematicHit {
@@ -2922,7 +2949,7 @@ mod render_tests {
             }
         }
         assert!(seen, "no banner {banner:?} in {text:?}");
-        let led = format!("LED {:.2} mA", stored.snap.led_ma);
+        let led = crate::demo::led_readout(&stored.snap);
         assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
         let psu = format!(
             "PSU  {:.2} V  {:.2} mA",
@@ -3354,7 +3381,7 @@ mod render_tests {
                 .any(|s| s.contains("2.90 V") && s.contains("outside the rated")),
             "live PSU warning leaked into the status strip: {text:?}"
         );
-        let led = format!("LED {:.2} mA", stored.snap.led_ma);
+        let led = crate::demo::led_readout(&stored.snap);
         assert!(
             text.iter().any(|s| s == &led),
             "LED readout is not the snapshot's {led:?}"
@@ -3812,5 +3839,35 @@ mod header_layout_tests {
             assert_no_overlap(r.title, r.time_div, title);
             assert_no_overlap(r.title, r.hold, title);
         }
+    }
+}
+
+#[cfg(test)]
+mod readout_tests {
+    use super::{DemoKind, led_readout, shown_ma};
+    use crate::live::Snapshot;
+
+    /// Just after the blink's LED comes on, the header and the footer show
+    /// what it draws now, not the 2 ms display average (which read
+    /// 0.35 mA against 3.96 mA); the PWM dimmers' average says so.
+    #[test]
+    fn the_header_shows_the_current_now_and_labels_an_average() {
+        let mut s = Snapshot::empty(DemoKind::Blink, crate::session_sim::file_supply(DemoKind::Blink));
+        s.led_instant = 3.96;
+        s.led_ma = 0.35;
+        assert_eq!(led_readout(&s), "LED 3.96 mA");
+        assert_eq!(shown_ma(&s), 3.96);
+        let mut d = Snapshot::empty(DemoKind::Dimmer, crate::session_sim::file_supply(DemoKind::Dimmer));
+        d.led_ma = 2.5;
+        d.led_instant = 2.5;
+        assert_eq!(led_readout(&d), "LED 2.50 mA avg");
+        let mut a = Snapshot::empty(
+            DemoKind::Ne555Astable,
+            crate::session_sim::file_supply(DemoKind::Ne555Astable),
+        );
+        a.led_instant = 9.4;
+        a.led_ma = 4.1;
+        assert_eq!(led_readout(&a), "LED 9.40 mA");
+        assert_eq!(shown_ma(&a), 4.1, "the 555 footer is the period average");
     }
 }
