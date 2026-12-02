@@ -204,6 +204,11 @@ pub struct ComponentEntry {
     /// Firmware reference (MCUs only).
     #[serde(default)]
     pub firmware: Option<FirmwareRef>,
+    /// No-connect pins: pins deliberately left open (a datasheet NC pin, or
+    /// an unused output). Each sits on its own node, tied to ground through
+    /// 1 TΩ (`of_engine::NC_TIE_OHMS`), and may not also be on a net.
+    #[serde(default)]
+    pub nc: Vec<Spanned<String>>,
     /// Instance geometry (until E6 symbols).
     #[serde(default)]
     pub schematic: Option<ComponentSchematic>,

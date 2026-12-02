@@ -242,6 +242,23 @@ pub fn diagnostics(src: &str, file: &CircuitFile) -> Vec<CircuitError> {
         }
     }
 
+    // No-connect pins: each pin once, and not also wired.
+    for c in &file.components {
+        let r = c.reference();
+        let mut seen = BTreeSet::new();
+        for pin in &c.nc {
+            let p = pin.get_ref();
+            if !seen.insert(p.to_lowercase()) {
+                s.err(pin.span(), format!("{r}: no-connect pin '{p}' is listed twice"));
+            } else if let Some(net) = on_net.get(&(r.to_lowercase(), p.to_lowercase())) {
+                s.err(
+                    pin.span(),
+                    format!("{r}.{p} is marked no-connect but is on net '{net}'"),
+                );
+            }
+        }
+    }
+
     // Ground.
     let ground = file.circuit.ground.get_ref();
     let ground_span = span_or_header(src, &file.circuit.ground, "[circuit]");
@@ -276,7 +293,12 @@ pub fn diagnostics(src: &str, file: &CircuitFile) -> Vec<CircuitError> {
                 s.err(sp.pin.span(), format!("{r}: pin '{p}' is drawn twice"));
                 continue;
             }
-            if !sp.stub && !on_net.contains_key(&(r.to_lowercase(), p.to_lowercase())) {
+            let nc = file
+                .components
+                .iter()
+                .find(|c| c.reference().eq_ignore_ascii_case(r))
+                .is_some_and(|c| c.nc.iter().any(|n| n.get_ref().eq_ignore_ascii_case(p)));
+            if !sp.stub && !nc && !on_net.contains_key(&(r.to_lowercase(), p.to_lowercase())) {
                 s.err(
                     sp.pin.span(),
                     format!("{r}.{p} is drawn but not on any net (connect it or set stub = true)"),

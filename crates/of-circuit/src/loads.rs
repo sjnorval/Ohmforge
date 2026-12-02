@@ -172,6 +172,7 @@ fn add_part(file: &mut CircuitFile, reference: &str, part: &str, param: &str, va
         params: [(param.to_owned(), ParamValue::Number(value))].into(),
         seed: None,
         firmware: None,
+        nc: Vec::new(),
         schematic: None,
     });
 }

@@ -433,3 +433,95 @@ params = { baud = 28818 }
     assert_eq!(decoded, chip, "{rest:?}");
     assert!(!stderr(&o).contains("framing"), "{}", stderr(&o));
 }
+
+/// A circuit file can place the L293D, the 74HC gates and the FA-130
+/// (their models are registered), and leaves unused outputs as no-connect
+/// pins (`nc`) instead of terminating them: L293D channels 1 and 2 drive the
+/// motor forward, channels 3 and 4 and all six HC04 outputs stay open.
+#[test]
+fn half_h_cmos_gate_and_motor_parts_run_with_no_connect_pins() {
+    let dir = std::env::temp_dir().join(format!("ohmforge-nc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("motor.circuit.toml");
+    std::fs::write(
+        &file,
+        r#"format = 1
+
+[circuit]
+name = "nc"
+ground = "gnd"
+
+[sim]
+max_step = 0.0001
+
+[[component]]
+ref = "PSU"
+part = "bench.psu"
+params = { current_limit = 1.0, on = true, series_r = 0.1, volts = 5 }
+
+[[component]]
+ref = "U1"
+part = "ti.l293dne"
+nc = ["3Y", "4Y"]
+
+[[component]]
+ref = "U2"
+part = "ti.sn74hc04n"
+nc = ["1Y", "2Y", "3Y", "4Y", "5Y", "6Y"]
+
+[[component]]
+ref = "M1"
+part = "mabuchi.fa-130ra-2270"
+
+[[net]]
+name = "vcc"
+kind = "power"
+pins = ["PSU.+", "U1.VCC1", "U1.VCC2", "U1.1,2EN", "U1.1A", "U2.VCC"]
+
+[[net]]
+name = "gnd"
+kind = "ground"
+pins = ["PSU.-", "U1.GND4", "U1.GND5", "U1.GND12", "U1.GND13", "U1.2A", "U1.3,4EN", "U1.3A", "U1.4A", "U2.GND", "U2.1A", "U2.2A", "U2.3A", "U2.4A", "U2.5A", "U2.6A"]
+
+[[net]]
+name = "mp"
+pins = ["U1.1Y", "M1.+"]
+
+[[net]]
+name = "mn"
+pins = ["U1.2Y", "M1.-"]
+
+[[probe]]
+name = "Motor"
+signal = "i(M1)"
+"#,
+    )
+    .unwrap();
+    let csv = dir.join("motor.csv");
+    let o = run(&[
+        file.to_str().unwrap(),
+        "--until",
+        "20ms",
+        "--step",
+        "1ms",
+        "--out",
+        csv.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let data = std::fs::read_to_string(&csv).unwrap();
+    let mut lines = data.lines();
+    let head: Vec<&str> = lines.next().unwrap().split(',').collect();
+    let col = |name: &str| {
+        head.iter()
+            .position(|h| *h == name)
+            .unwrap_or_else(|| panic!("{name}: {head:?}"))
+    };
+    let (mp, mn, im) = (col("v(mp)"), col("v(mn)"), col("i(M1)"));
+    let last: Vec<f64> = lines.last().unwrap().split(',').map(|v| v.parse().unwrap()).collect();
+    // The datasheet drops (about 1.4 V high, 1.2 V low) leave the motor
+    // roughly 2.4 V, forward.
+    let vm = last[mp] - last[mn];
+    assert!((1.8..3.2).contains(&vm), "motor {vm} V: {last:?}");
+    assert!(last[im] > 0.05, "motor current {}", last[im]);
+    std::fs::remove_dir_all(&dir).ok();
+}
