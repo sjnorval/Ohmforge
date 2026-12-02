@@ -166,7 +166,7 @@ fn draw(ui: &mut egui::Ui, case: &Case, board: &crate::wiring::Schematic, view: 
                 duty: case.duty,
                 instant_ma: i,
             };
-            crate::ne555::show(ui, file, board, i, b, led, case.closed, s, view);
+            crate::ne555::show(ui, file, board, i, b, led, &[], case.closed, s, view);
         }
     }
 }

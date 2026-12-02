@@ -10,6 +10,8 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Fixed
 
+- **LEDs in their own colour:** an LED's symbol and glow take the colour of its pack's peak `wavelength` (the user's rule: never a stock red). Red LEDs (610 nm and up) keep the theme red exactly, so the shipped demos draw as before; a green 568 nm LED draws yellow-green and a blue 465 nm one blue. `validate-parts` refuses an LED pack without a `wavelength`.
+- **Each LED glows by its own current:** on the circuit-file boards every LED is watched by its own `i(REF)` and averaged as the meters are, instead of every LED copying the probed one's brightness (`Snapshot::led_glow`).
 - **Bogus LED readouts:** an off LED's leakage noise no longer reads as a PWM duty (the 74HC595 counter showed `LED on 97.4% of the time` and `0.00 mA avg` for its dark QH LED; the duty now needs a 0.05 mA swing). The header and the firmware demos' footer and glow show the current the LED draws now: the blink read the 2 ms display average, 0.35 mA just after the LED came on at 3.96 mA. The PWM dimmers' header says `avg`.
 - **The header names the load:** a circuit whose load-current probe measures a motor (or the resistor in series with one) says `Motor on` and `Motor 201.01 mA`, not `LED`; the probe may be named `Load current`.
 - **74HC595 /SRCLR tied to VCC:** with `[sim] uic` the supply starts at 0 V and an input on the VCC net never crosses VCC/2, so the register stayed cleared and never shifted. An input tied straight to VCC is now high whenever the part is powered (the TB6612FNG's STBY likewise).

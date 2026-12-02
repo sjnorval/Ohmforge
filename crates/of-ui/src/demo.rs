@@ -1802,7 +1802,7 @@ fn shown_ma(snap: &Snapshot) -> f64 {
     }
 }
 
-fn brightness(ma: f64) -> f32 {
+pub(crate) fn brightness(ma: f64) -> f32 {
     (ma / LED_FULL_MA).clamp(0.0, 1.0) as f32
 }
 
@@ -2186,6 +2186,7 @@ pub(crate) fn schematic(
                         current,
                         glow,
                         led,
+                        &snap.led_glow,
                         snap.button,
                         snap.supply_status,
                         meters,

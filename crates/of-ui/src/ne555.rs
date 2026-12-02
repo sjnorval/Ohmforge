@@ -105,6 +105,7 @@ pub(crate) fn show(
     current_ma: f64,
     brightness: f32,
     led: LedState,
+    glows: &[(String, f64)],
     closed: bool,
     supply: SupplyStatus,
     meters: &MeterView<'_>,
@@ -117,7 +118,7 @@ pub(crate) fn show(
         .map(|c| c.reference.clone());
     crate::kit::framed(ui, |ui| {
         crate::wire_flow::title(ui, meters.wires);
-        let (probe, pressed) = draw(ui, file, board, brightness, closed, supply, meters);
+        let (probe, pressed) = draw(ui, file, board, brightness, glows, closed, supply, meters);
         hit.probe = probe;
         hit.button = pressed;
         ui.horizontal(|ui| {
@@ -255,6 +256,7 @@ fn draw(
     file: &CircuitFile,
     board: &wiring::Schematic,
     brightness: f32,
+    glows: &[(String, f64)],
     closed: bool,
     supply: SupplyStatus,
     meters: &MeterView<'_>,
@@ -377,12 +379,27 @@ fn draw(
                 let Some(frame) = pack.and_then(|sym| Frame::for_symbol(sym, min, max, pin)) else {
                     continue;
                 };
+                // An LED shows its own colour (its pack's wavelength) and
+                // glows by its own current when the snapshot has it.
+                let (brightness, led) = if symbol == Symbol::Led {
+                    let own = glows
+                        .iter()
+                        .find(|(r, _)| *r == comp.reference)
+                        .map_or(brightness, |(_, ma)| crate::demo::brightness(*ma));
+                    (
+                        own,
+                        placed(file, comp).and_then(|e| pack_symbol::led_colour(e.part_id())),
+                    )
+                } else {
+                    (brightness, None)
+                };
                 paint_pack(
                     &frame,
                     State {
                         brightness,
                         closed: false,
                         mirrored: false,
+                        led,
                     },
                 );
             }
@@ -395,6 +412,7 @@ fn draw(
                             brightness: 0.0,
                             closed,
                             mirrored: false,
+                            led: None,
                         },
                     );
                 }
@@ -513,7 +531,18 @@ mod tests {
             };
             let mut output = ctx.run_ui(raw, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    hit = super::show(ui, file, &board, 0.0, 0.0, led, false, SupplyStatus::default(), &view);
+                    hit = super::show(
+                        ui,
+                        file,
+                        &board,
+                        0.0,
+                        0.0,
+                        led,
+                        &[],
+                        false,
+                        SupplyStatus::default(),
+                        &view,
+                    );
                 });
             });
             output.textures_delta.clear();
