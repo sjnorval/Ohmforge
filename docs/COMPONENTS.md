@@ -49,6 +49,7 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `ti.sn74hc04n` | `parts/logic/sn74hc04` | SN74HC04N hex inverter, behavioural CMOS fit to TI SCLS078H |
 | `ti.sn74hc00n` | `parts/logic/sn74hc00` | SN74HC00N quad 2-input NAND, fit to TI SCLS181H |
 | `ti.sn74hc14n` | `parts/logic/sn74hc14` | SN74HC14N hex Schmitt inverter, fit to TI SCLS085L |
+| `ti.sn74hc595n` | `parts/logic/sn74hc595` | SN74HC595N shift register with 3-state latches, register engine plus CMOS outputs fit to TI SCLS041J |
 | `ti.l293dne` | `parts/drivers/l293d` | L293DNE quadruple half-H driver with clamp diodes, fitted to TI SLRS008D |
 | `mabuchi.fa-130ra-2270` | `parts/motors/mabuchi-fa-130ra` | FA-130RA-2270 brushed DC motor, 1.5 V, fitted to the Mabuchi performance table |
 | `ams.ams1117-3.3` | `parts/regulators/ams1117` | AMS1117-3.3 1 A LDO macromodel (`ams1117.lib`), checked against the datasheet and ngspice |
@@ -190,7 +191,7 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 - [ ] **Comparator** (LM393 class) — Analog macromodel; GPIO or analog. P2. Same `subckt` path. Its output can drive a C3 GPIO input.
 - [ ] **Shunt reference, TL431** — Analog macromodel or `subckt`; power / analog. P2. Also named in the phase P3 macromodel work. No SoC peripheral needed.
 - [ ] **Logic gates** (74HC00 / 08 / 32 / 04 class) — Digital (and analog I/O levels if a mixed model is used); GPIO. P3. `of-digital` is only a 4-state logic stub, so even a purely digital gate needs that kernel to grow. Electrical levels would use the analog solver.
-- [ ] **Shift register, 74HC595** — Digital (serial-in, parallel-out); GPIO or SPI. P2. Can be bit-banged on GPIO outputs (modelled) once a digital model exists; a SPI-attached version needs general-purpose SPI. Cascade and output-enable are GPIO.
+- [x] **Shift register, 74HC595** (`ti.sn74hc595n`) — Digital (serial-in, parallel-out); GPIO or SPI. P2. Can be bit-banged on GPIO outputs (modelled) once a digital model exists; a SPI-attached version needs general-purpose SPI. Cascade and output-enable are GPIO.
 - [ ] **Shift register, 74HC165** — Digital (parallel-in, serial-out); GPIO or SPI. P2. Blocked on a digital model (GPIO inputs exist).
 - [ ] **I2C GPIO expander** (PCF8574 or MCP23017 class) — Digital protocol; I2C. P2. Blocked on I2C. The PCF8574 is also the usual HD44780 backpack.
 - [ ] **External ADC** (ADS1115 class) — Digital protocol, optional analog input pins; I2C. P3. A digital-only first model can feed scripted samples. A mixed model would sample analog nets. Blocked on I2C. Useful for higher resolution than the C3 ADC.

@@ -212,15 +212,38 @@ The timing law is `τ = a·VCC/(VCC − vti)^al + c`, one law each for the delay
 
 ## Mixed-signal boundary (74HC595 and other sequential logic)
 
-`of-digital` is still only a four-state `Logic` enum, so there is no event-driven digital engine to hand sequential parts to. The design:
+`of-digital` is still only a four-state `Logic` enum, so there is no event-driven digital engine to hand sequential parts to. The boundary, as built for the 74HC595 (`ti.sn74hc595n`, `of_components::Hc595`, model `rust:hc595`):
 
 - **Combinational logic stays analog** (`hc_gates`, `CmosGate`): a gate is cheap, its output edge depends on its load and supply as the datasheet says it should, and it needs no events. Its internal state nodes are solver unknowns, so the transient's error control places the time points.
-- **Sequential parts are components**, the same boundary the ESP32-C3 GPIO already uses. The 74HC595 would be a `Component` with its 8-bit shift register and storage latch in Rust:
-  - **Inputs** (SER, SRCLK, RCLK, /SRCLR, /OE) are `AnalogEngine::watch` threshold crossings that send events to the component. A crossing is detected inside the analog step and its time refined to the engine's resolution. Thresholds are VIH/VIL (or VCC/2 with hysteresis), so a slow or noisy clock edge behaves as on the bench.
-  - **State changes** run in `Component::on_event` on the clock edge. Setup and hold are checked against the data input's last crossing, and violations are logged with the part's refdes.
-  - **Outputs** (QA to QH, QH′) are of-analog drivers whose level and source resistance the component sets through `EventCtx::set`, after the datasheet's tpd as a scheduled timer. A pin driver has no square-law output stage, so a 595 output would use the same output model as the gate, a `CmosGate` buffer driven by an internal level node. The gate's VOH/VOL against current, edge rate and supply dependence then carry over.
-  - **Supply current**: the outputs' and internals' charge (Cpd), drawn on each event.
+- **Sequential parts are components with a kernel engine**, the boundary the ESP32-C3 GPIO already uses. The 595's 8-bit shift register and storage register are Rust state in that engine:
+  - **Inputs** (SER, SRCLK, RCLK, /SRCLR, /OE) are pairs of `AnalogEngine::watch_relative` crossings at VCC/2 (rising and falling), sent to the engine. A crossing is located inside the analog step to the engine's resolution, so a slow or noisy clock edge behaves as on the bench. Every watch that crosses in a step fires, so two parts on one clock net (a cascade) both see the edge.
+  - **State changes** run on the edge: SRCLK↑ shifts SER in, RCLK↑ copies the shift register, /SRCLR low clears it, /OE high turns QA to QH off (Table 8-1). The 6.6 set-up times (SER, /SRCLR and SRCLK before RCLK) and pulse widths are checked against the last edge of the input they protect, at the supply seen when the circuit was connected; violations are kept with the refdes and reported by `commit` as a `Health::Warning`. Within the SRCLK-to-RCLK set-up the storage register takes the shift register as it was before that clock; tied clocks (the same instant) are allowed and leave it one pulse behind (6.6 note 1).
+  - **Outputs** (QA to QH tri-state, QH′ always on) are of-analog `CmosOutput` stages: the `CmosGate` output path with the comparator replaced by a run-time `level` and a tri-state `enable`, set by `on_code` actions at the crossing instant. The stages' delay and edge nodes carry the datasheet's tpd, ten, tdis and tt, so the output edge still depends on its load and supply; a separate set of falling-edge constants (`tdf_a`, `trf_a`, `vtif`, `alf`) keeps the outputs balanced (8.3).
+  - **Supply current**: the output stages' crowbar plus a clock-tree stage `<ref>.clk` that follows SRCLK and charges `cpd_clk` per rising edge.
 - **When `of-digital` grows an engine**, a digital net between two digital parts can skip the analog solve entirely. Analog-to-digital is then a threshold watch, and digital-to-analog a driver update. The component API above already separates the two sides, so the 595 would not change.
+
+### SN74HC595N fit (SCLS041J, 25 °C typicals; `of-components/tests/hc595_datasheet.rs`)
+
+| Quantity (2 / 4.5 / 6 V) | Datasheet | Model | Tolerance |
+|---|---|---|---|
+| SRCLK→QH′ tpd, 50 pF | 50 / 17 / 14 ns | 47.7 / 17.3 / 14.4 | ±10 % |
+| RCLK→QA tPLH, 50 pF | 50 / 17 / 14 ns | 48.7 / 17.4 / 14.0 | ±10 % |
+| RCLK→QA tPHL, 50 pF | 50 / 17 / 14 ns | 54.5 / 16.9 / 12.9 | ±10 % |
+| /SRCLR→QH′ tPHL, 50 pF | 51 / 18 / 15 ns | 54.1 / 17.0 / 13.3 | ±15 % |
+| QA tt rising, 50 pF | 28 / 8 / 6 ns | 29.7 / 7.8 / 6.1 | ±10 % |
+| QA tt falling, 50 pF | 28 / 8 / 6 ns | 22.8 / 8.3 / 6.6 | ±25 % at 2 V, ±12 % |
+| ten (slower of tPZH, tPZL), 50 pF, 1 kΩ | 40 / 15 / 13 ns | 37.6 / 15.6 / 13.1 | ±10 % |
+| tdis (slower of tPHZ, tPLZ), 50 pF, 1 kΩ | 42 / 23 / 20 ns | 35.7 / 25.0 / 21.9 | ±20 % |
+| RCLK→QA tpd, 150 pF | 60 / 22 / 19 ns | 76.3 / 22.8 / 17.7 | max at 2 V, ±12 % |
+| QA tt, 150 pF | 45 / 17 / 13 ns | 72.8 / 16.4 / 11.7 | max at 2 V, ±12 % |
+| ten, 150 pF | 70 / 23 / 19 ns | 47.7 / 16.5 / 13.7 | max only |
+| VOH, QA 6 mA / QH′ 4 mA, 4.5 V | 4.3 V (min 3.98) | within 5 % | ±5 %, limits |
+| VOL, same loads | 0.17 V (max 0.26) | about 0.12 V | limit |
+| IOZ, 6 V | ±0.01 µA (max ±0.5) | below 0.01 µA | typ |
+| Cpd, no load | 400 pF | 403.8 pF | ±5 % |
+| tsu SER, th, tsu SRCLK→RCLK, tsu /SRCLR, tw | 6.6 table | checked as given | exact |
+
+The output stages are the SN74HC04's transistors (QA to QH at 1.5 times the k: the table's VOH/VOL typicals hold at 6 mA against 4 mA for QH′), so VOL follows that part's Figure 6-2 rather than the table's 0.17 V typical, as for the gates. The timing law `τ = a·VCC/(VCC − vti)^al + c` is fitted per output class and per edge (`fit/hc595/fit595.py`, `fitfall.py`, an Euler model of the stage that agrees with the solver to about 1 %). At 2 V with 150 pF the stage is slower than the table (76 against 60 ns tpd), and the enable path does not slow with load as the table's ten does (23 ns at 150 pF against 15 ns at 50 pF, 4.5 V): those are held to the table's maximums and are open fit questions. Cpd is read as the supply charge per clock cycle with SRCLK and RCLK tied and SER toggling every clock (every output switches) over VCC; the clock tree carries 300 pF and the outputs' crowbar the rest. The measurement moves by about 1 % with the step pattern. Assumed: the VCC/2 switching point, the clamp diodes, static ICC 0 (8 µA maximum), and cleared registers at power-up (a real part's are undefined).
 
 ## Terminal currents and the integration method
 

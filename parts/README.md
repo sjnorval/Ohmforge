@@ -35,6 +35,7 @@ Current parts:
 | `logic/sn74hc00` | `ti.sn74hc00n` | SN74HC00N quad 2-input NAND (behavioural CMOS fit to TI SCLS181H) |
 | `logic/sn74hc04` | `ti.sn74hc04n` | SN74HC04N hex inverter (fit to TI SCLS078H) |
 | `logic/sn74hc14` | `ti.sn74hc14n` | SN74HC14N hex Schmitt inverter (fit to TI SCLS085L) |
+| `logic/sn74hc595` | `ti.sn74hc595n` | SN74HC595N shift register, 3-state output latches (fit to TI SCLS041J) |
 | `drivers/l293d` | `ti.l293dne` | L293DNE quadruple half-H driver, 600 mA (behavioural fit to TI SLRS008D) |
 | `motors/mabuchi-fa-130ra` | `mabuchi.fa-130ra-2270` | FA-130RA-2270 brushed DC motor, 1.5 V (fit to the Mabuchi performance table) |
 | `discretes/p2n2222a` | `onsemi.p2n2222a` | P2N2222A NPN, 40 V 600 mA (Gummel-Poon fit to onsemi P2N2222A/D) |
