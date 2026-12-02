@@ -143,11 +143,11 @@ impl Hc595Engine {
         st.last_edge[pin] = Some(at);
         let tw = TW.at(self.vcc);
         // Pulse width of the level that just ended, on the clocks and /SRCLR low.
-        if matches!(pin, SRCLK | RCLK) || (pin == SRCLR && high) {
-            if let Some(w) = Self::since(at, previous).filter(|&w| w > 0.0 && w < tw) {
-                let name = HC595_INPUTS[pin].0.to_ascii_uppercase();
-                self.violation(&mut st, at, &format!("{name} pulse"), w, tw);
-            }
+        if (matches!(pin, SRCLK | RCLK) || (pin == SRCLR && high))
+            && let Some(w) = Self::since(at, previous).filter(|&w| w > 0.0 && w < tw)
+        {
+            let name = HC595_INPUTS[pin].0.to_ascii_uppercase();
+            self.violation(&mut st, at, &format!("{name} pulse"), w, tw);
         }
         match (pin, high) {
             (SRCLK, true) => {
