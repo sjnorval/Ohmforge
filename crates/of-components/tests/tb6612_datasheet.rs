@@ -237,12 +237,15 @@ fn classify(v: f64, vm: f64) -> Out {
     }
 }
 
+/// One page 4 row: (IN1, IN2, PWM, STBY), the outputs, the mode code.
+type Row = ((bool, bool, bool, bool), (Out, Out), f64);
+
 #[test]
 fn h_sw_control_function_follows_page_4() {
     // Each output has 100 kΩ to VM and 100 kΩ to GND, so an off output sits
     // at VM/2; A and B take the same row.
     use Out::{H, L, Z};
-    let rows: [((bool, bool, bool, bool), (Out, Out), f64); 9] = [
+    let rows: [Row; 9] = [
         ((true, true, true, true), (L, L), 3.0),
         ((true, true, false, true), (L, L), 3.0),
         ((false, true, true, true), (L, H), 2.0),
@@ -483,7 +486,12 @@ fn drives_the_fa_130_through_every_mode() {
         let mut h = pts[0].1;
         for &(t, lvl) in &pts[1..] {
             if lvl != h {
-                s.push_str(&format!(" {t:e} {} {:e} {}", if h { vcc } else { 0.0 }, t + 10e-9, if lvl { vcc } else { 0.0 }));
+                s.push_str(&format!(
+                    " {t:e} {} {:e} {}",
+                    if h { vcc } else { 0.0 },
+                    t + 10e-9,
+                    if lvl { vcc } else { 0.0 }
+                ));
                 h = lvl;
             }
         }
@@ -564,7 +572,8 @@ fn the_lower_body_diode_carries_the_motor_through_the_dead_time() {
     let im = s.value("i(m1)").unwrap();
     // Upper gate below vto about 76 ns after the edge, lower above it at
     // about 126 ns: sample in between.
-    s.run_until(SimTime::from_secs_f64(T_US as f64 * 1e-6 + 110e-9)).unwrap();
+    s.run_until(SimTime::from_secs_f64(T_US as f64 * 1e-6 + 110e-9))
+        .unwrap();
     let vd = -s.value("v(ao1)").unwrap();
     let vf = 0.025_852 * (im / 1.73e-12).ln() + 0.3 * im;
     eprintln!("motor {im:.3} A, AO1 at {:.3} V in the dead time, VF {vf:.3}", -vd);
