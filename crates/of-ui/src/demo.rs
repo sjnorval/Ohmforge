@@ -1784,9 +1784,14 @@ impl OhmforgeDemo {
 }
 
 /// A slider or drag-value gesture has finished: the pointer was released,
-/// the field lost focus (typed values), or a click changed it in one frame.
+/// the field lost focus (typed values), Enter confirmed a typed value, or
+/// a click changed it in one frame.
 fn control_committed(resp: &egui::Response) -> bool {
-    resp.drag_stopped() || resp.lost_focus() || (resp.changed() && !resp.dragged() && !resp.has_focus())
+    let enter = resp.has_focus() && resp.ctx.input(|i| i.key_pressed(egui::Key::Enter));
+    resp.drag_stopped()
+        || resp.lost_focus()
+        || enter
+        || (resp.changed() && !resp.dragged() && !resp.has_focus())
 }
 
 fn brightness(ma: f64) -> f32 {
@@ -2685,6 +2690,111 @@ mod render_tests {
             dash_frame(&ctx, &mut app, &mut t, size);
         }
         assert!(!crate::brand::header_loaded(&ctx));
+    }
+
+    /// Labels and the rectangle each one was painted at, for hitting a field.
+    fn painted_labels(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, Rect)> {
+        fn walk(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
+            match s {
+                egui::Shape::Text(t) => {
+                    out.push((t.galley.text().to_owned(), Rect::from_min_size(t.pos, t.galley.size())));
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    fn primary_click(pos: Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    /// Typing a new Vset and pressing Enter applies it (no click-away) and
+    /// logs the commit once.
+    #[test]
+    fn typing_vset_and_pressing_enter_applies_the_value() {
+        let mut app = OhmforgeDemo::new();
+        assert_eq!((app.theme, app.layout), (ThemeKind::Classic, Layout::Classic));
+        let ctx = Context::default();
+        let size = vec2(1600.0, 900.0);
+        let mut t = 0.0;
+        let mut frame = |app: &mut OhmforgeDemo, events: Vec<egui::Event>| -> Vec<(String, Rect)> {
+            t += 0.05;
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                time: Some(t),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| app.ui(ui));
+            });
+            out.textures_delta.clear();
+            painted_labels(&out.shapes)
+        };
+
+        let mut labels = Vec::new();
+        for _ in 0..3 {
+            labels = frame(&mut app, Vec::new());
+        }
+        let vset = labels
+            .iter()
+            .find(|(s, _)| s == "Vset")
+            .unwrap_or_else(|| panic!("no Vset label in {labels:?}"))
+            .1;
+        let want = format!("{:.2}", app.supply.volts);
+        let value_rect = labels
+            .iter()
+            .filter(|(s, _)| *s == want)
+            .map(|(_, r)| *r)
+            .min_by(|a, b| {
+                a.center()
+                    .distance(vset.center())
+                    .partial_cmp(&b.center().distance(vset.center()))
+                    .unwrap()
+            })
+            .unwrap_or_else(|| panic!("no {want:?} field near Vset in {labels:?}"));
+        let pos = value_rect.center();
+
+        frame(&mut app, vec![egui::Event::PointerMoved(pos), primary_click(pos, true)]);
+        frame(&mut app, vec![egui::Event::PointerMoved(pos), primary_click(pos, false)]);
+
+        for ch in ['2', '.', '9', '0'] {
+            frame(&mut app, vec![egui::Event::Text(ch.to_string())]);
+        }
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut app, vec![enter]);
+        frame(&mut app, Vec::new());
+
+        assert!(
+            (app.supply.volts - 2.90).abs() < 5e-3,
+            "Vset should apply on Enter, got {:.3} V",
+            app.supply.volts
+        );
+        let logged: Vec<_> = app
+            .console
+            .log
+            .entries()
+            .filter(|e| e.text.contains("PSU set to"))
+            .collect();
+        assert_eq!(logged.len(), 1, "expected one Vset commit, got {logged:?}");
+        assert_eq!(logged[0].level, Level::Info);
+        assert_eq!(logged[0].source, Source::Psu);
+        assert_eq!(logged[0].text, "PSU set to 2.90 V");
     }
 
     /// The dashboard's panels tile the window without overlapping, the

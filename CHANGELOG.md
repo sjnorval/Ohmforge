@@ -10,6 +10,8 @@ Nothing has been released yet. Everything below is on `main` and will ship in 0.
 
 ### Fixed
 
+- **Vset applies on Enter:** typing a new bench-supply set point and pressing Enter applies it and logs the commit, without needing to click away from the field. Rs and Ilim use the same rule.
+
 - **Current flow on every wire (COD-13 follow-up):** capacitors, the NE555 and the AMS1117 now report real terminal currents (each device is loaded alone into the solved system and its node residual read, so `i = C dv/dt` and the 555's supply, discharge and output currents are exact; `SolutionView::device_node_current`, `Component::current_probe_root`, `AnalogEngine::device_currents`, `Deck::port_taps`), so the supply, ground, discharge and timing-capacitor wires of the 555 demos and the AMS1117 of the clock counter animate instead of staying unknown. A ground flag now takes the imbalance of the wire piece it ends (the dimmer's GND), and the engine's held DC state reports currents too (the monostable). Wires with truly negligible current (gate and input pins, an off LED) stay still.
 - **Dots follow the instantaneous current:** the dot speed was smoothed over 0.15 s of wall time, so on a 1 Hz blink the dots kept running about a second after the LED went off. They now follow the current frame by frame (stopping below the 1 µA floor) and are averaged only when a value flips on most frames (PWM), which would alias. Pinned or time-travelled views use the snapshot's own current and stand still.
 
