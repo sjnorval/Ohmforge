@@ -5,6 +5,7 @@
 
 #[cfg(test)]
 mod demos;
+mod flow;
 mod from_circuit;
 mod golden;
 mod hops;
@@ -20,6 +21,8 @@ pub use model::{
 
 #[cfg(test)]
 pub use demos::{blink_board, button_board, dimmer_board, dimmer_board_at, fade_board};
+#[cfg_attr(not(feature = "gui"), allow(unused_imports))]
+pub use flow::{DOT_MIN_AMPS, PinAmps, dot_speed, format_amps, infer_pin_currents, net_segments};
 #[cfg_attr(not(feature = "gui"), allow(unused_imports))]
 pub use from_circuit::from_circuit;
 pub use golden::serialize;

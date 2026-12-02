@@ -392,6 +392,14 @@ impl Session {
         Some(out)
     }
 
+    /// Whether component `refdes` models its pin currents
+    /// ([`Component::reports_terminal_currents`]); `false` for an unknown ref.
+    pub fn reports_terminal_currents(&self, refdes: &str) -> bool {
+        self.index(refdes)
+            .ok()
+            .is_some_and(|i| self.components[i].component.reports_terminal_currents())
+    }
+
     /// Kernel id of component `refdes`'s own engine.
     pub fn engine_id(&self, refdes: &str) -> Option<EngineId> {
         self.index(refdes).ok().and_then(|i| self.engines[i])

@@ -96,7 +96,8 @@ scripts/fetch-esp-rom-elfs.sh         # optional: Espressif's ESP32-C3 ROM and e
 cargo run -p of-app --features gui   # desktop app: load screen, then live blink, dimmer, fade, push-button, 555 timer and ESP32-C3 555 clock counter demos
 cargo run -p of-app --features gui -- --no-splash   # skip the EILIi load screen this run (`OF_NO_SPLASH=1` also works; uncheck Show startup animation to persist)
 # in the app, press ~ (or click the status strip) for the log console: filters, pause, export;
-# click an entry to see the circuit at that moment (Live or Esc returns)
+# click an entry to see the circuit at that moment (Live or Esc returns);
+# tick Current flow in the header for voltage-tinted wires with moving current dots (hover a wire for V and I)
 ```
 
 On Windows, build from a shell with the MSVC Build Tools environment loaded (see `AGENTS.md` section 9).

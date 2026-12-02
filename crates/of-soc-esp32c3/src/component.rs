@@ -505,9 +505,29 @@ impl Component for Esp32c3Component {
         };
         let v = view.value(&format!("v({vdd})")).unwrap_or(0.0);
         let i_q = v * self.quiescent_a / 3.3;
+        // Each GPIO pad is a high-side leg from 3V3 and a low-side leg to
+        // GND (`pad::add_pin_drivers`); a driver's probe `i(name)` is the
+        // current out of its first terminal, so the leg currents are
+        // `-i(hs)` (3V3 into the pad) and `-i(ls)` (the pad into GND).
+        // A pad sourcing an LED draws that current through 3V3, and a pad
+        // sinking one returns it through GND.
+        let mut from_vdd = i_q;
+        let mut to_gnd = i_q;
         // Pin order follows `info.pins`: 3V3 first, then GND, then GPIOs.
-        out[0] = -i_q;
-        out[1] = i_q;
+        for (k, pin) in self.info.pins.iter().enumerate().skip(2) {
+            let Some(num) = parse_gpio(&pin.name) else { continue };
+            let (hs, ls) = crate::pad::pin_driver_names(&self.info.refdes, num);
+            let leg = |name: &str| view.value(&format!("i({name})")).map_or(0.0, |i| -i);
+            let (up, down) = (leg(&hs), leg(&ls));
+            from_vdd += up;
+            to_gnd += down;
+            if let Some(slot) = out.get_mut(k) {
+                // Into the pin from the wire: what the pad sinks less what it sources.
+                *slot = down - up;
+            }
+        }
+        out[0] = from_vdd;
+        out[1] = -to_gnd;
     }
 
     fn take_engine(&mut self) -> Option<Box<dyn Engine>> {

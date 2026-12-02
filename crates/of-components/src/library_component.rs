@@ -242,6 +242,14 @@ impl Component for LibraryComponent {
         }
     }
 
+    fn reports_terminal_currents(&self) -> bool {
+        // The kinds `terminal_currents` models; the rest report zeros.
+        matches!(
+            self.kind.as_str(),
+            "resistor" | "switch" | "load" | "led" | "diode" | "potentiometer"
+        )
+    }
+
     fn terminal_currents(&self, view: &dyn SolutionView, out: &mut [f64]) {
         out.fill(0.0);
         if out.len() < self.info.pins.len() {
