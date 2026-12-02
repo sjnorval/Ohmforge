@@ -47,8 +47,8 @@ fn led_probe(kind: DemoKind) -> Result<Signal, String> {
     let probe = file
         .probes
         .iter()
-        .find(|p| p.name() == "LED current")
-        .ok_or_else(|| format!("{}: no `LED current` probe", file_stem(kind)))?;
+        .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()))
+        .ok_or_else(|| format!("{}: no `LED current` (or `Load current`) probe", file_stem(kind)))?;
     probe.signal().parse().map_err(|e| format!("{}: {e}", file_stem(kind)))
 }
 
@@ -317,6 +317,11 @@ pub(crate) struct SessionSim {
 /// The 555 demos' duty and frequency readout window (s): about 20 periods
 /// of the PWM dimmer.
 const ANALOG_PWM_WINDOW: f64 = 20e-3;
+
+/// The smallest LED-current swing (mA) that counts as switching for the
+/// duty readout: below it (an off LED's leakage noise, a lit LED's supply
+/// ripple) there is no duty. The same 50 µA the header takes as "on".
+const LED_MIN_SWING_MA: f64 = 0.05;
 
 /// Each file scope's (reference, [(probe, samples)]).
 pub(crate) type ScopeTraces = Vec<(String, Vec<(String, Vec<(f64, f64)>)>)>;
@@ -821,7 +826,13 @@ impl SessionSim {
             // flips at the kink), so a 1 ms period on the 50 us grid reads
             // to a fraction of a point.
             let ramp = self.timing_ramp();
-            return of_instruments::stats::pwm_duty_freq_ramp(&self.led_ma(), &ramp, self.time(), ANALOG_PWM_WINDOW);
+            return of_instruments::stats::pwm_duty_freq_ramp(
+                &self.led_ma(),
+                &ramp,
+                self.time(),
+                ANALOG_PWM_WINDOW,
+                LED_MIN_SWING_MA,
+            );
         }
         trace::pwm_duty_freq(&self.led_ma(), self.time(), 0.5)
     }
