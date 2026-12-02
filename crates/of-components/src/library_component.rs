@@ -39,6 +39,9 @@ pub struct LibraryComponent {
     /// Scheduled contact changes: (timer code, contact closed).
     pending: VecDeque<(u32, bool)>,
     next_code: u32,
+    /// Subcircuit parts: `(pin index, solver device)` of every element that
+    /// connects straight to a pin.
+    pin_taps: Vec<(usize, String)>,
 }
 
 impl LibraryComponent {
@@ -83,6 +86,7 @@ impl LibraryComponent {
             bounce: BounceSettings::default(),
             pending: VecDeque::new(),
             next_code: 0,
+            pin_taps: Vec::new(),
         })
     }
 
@@ -194,6 +198,7 @@ impl Component for LibraryComponent {
         self.instance = Some(added.instance);
         self.switch = added.switch;
         self.pot = added.pot;
+        self.pin_taps = added.pin_taps;
         if let Some(p) = &self.pot {
             self.pot_refs = cx.device_ref(&p.a).zip(cx.device_ref(&p.b));
         }
@@ -246,8 +251,15 @@ impl Component for LibraryComponent {
         // The kinds `terminal_currents` models; the rest report zeros.
         matches!(
             self.kind.as_str(),
-            "resistor" | "switch" | "load" | "led" | "diode" | "potentiometer"
+            "resistor" | "switch" | "load" | "led" | "diode" | "potentiometer" | "capacitor" | "subckt"
         )
+    }
+
+    fn current_probe_root(&self) -> Option<String> {
+        match self.kind.as_str() {
+            "capacitor" | "subckt" => self.instance.clone(),
+            _ => None,
+        }
     }
 
     fn terminal_currents(&self, view: &dyn SolutionView, out: &mut [f64]) {
@@ -291,6 +303,26 @@ impl Component for LibraryComponent {
                 }
                 // No probe (a model without one): leave 0 so KCL still holds (0+0).
                 let _ = view;
+            }
+            "capacitor" => {
+                // i = C dv/dt, as the solver integrated it (plus the ESR and
+                // ESL path): what the device draws at each plate's net.
+                let name = self.instance.as_deref().unwrap_or("");
+                for (k, pin) in self.info.pins.iter().take(2).enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name) {
+                        out[k] = view.device_node_current(name, net).unwrap_or(0.0);
+                    }
+                }
+            }
+            "subckt" => {
+                // A pin's current is what the macromodel's own elements draw
+                // at that pin: each element that connects to the pin.
+                for (k, dev) in &self.pin_taps {
+                    let Some(net) = self.info.pins.get(*k).and_then(|p| self.pin_nets.get(&p.name)) else {
+                        continue;
+                    };
+                    out[*k] += view.device_node_current(dev, net).unwrap_or(0.0);
+                }
             }
             "potentiometer" => {
                 let Some(p) = &self.pot else {

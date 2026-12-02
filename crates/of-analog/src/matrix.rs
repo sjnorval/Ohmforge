@@ -176,6 +176,18 @@ impl SparseSystem {
         }
     }
 
+    /// `y = A x` for the values assembled now, with `x` and `y` in variable
+    /// numbering (index 0 is ground: ignored in `x`, left 0 in `y`).
+    pub fn mul_vec(&self, x: &[f64], y: &mut [f64]) {
+        y.iter_mut().for_each(|v| *v = 0.0);
+        for c in 0..self.n {
+            let xc = x[c + 1];
+            for p in self.col_ptr[c]..self.col_ptr[c + 1] {
+                y[self.row_idx[p] + 1] += self.values[p] * xc;
+            }
+        }
+    }
+
     /// Assembled values in CSC order (same pattern for every assembly).
     pub fn values(&self) -> &[f64] {
         &self.values

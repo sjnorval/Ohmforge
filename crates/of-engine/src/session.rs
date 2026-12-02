@@ -125,11 +125,30 @@ impl EventCtx for Queue<'_> {
     }
 }
 
-struct View<'a>(&'a AnalogEngine);
+struct View<'a> {
+    eng: &'a AnalogEngine,
+    /// Node currents of the devices a component asked for (see
+    /// [`Component::current_probe_root`]).
+    devices: Vec<(String, Vec<(String, f64)>)>,
+}
+
+impl<'a> View<'a> {
+    fn new(eng: &'a AnalogEngine) -> Self {
+        Self {
+            eng,
+            devices: Vec::new(),
+        }
+    }
+}
 
 impl SolutionView for View<'_> {
     fn value(&self, name: &str) -> Option<f64> {
-        self.0.value(name)
+        self.eng.value(name)
+    }
+
+    fn device_node_current(&self, device: &str, node: &str) -> Option<f64> {
+        let (_, nodes) = self.devices.iter().find(|(d, _)| d == device)?;
+        Some(nodes.iter().find(|(n, _)| n == node).map_or(0.0, |(_, i)| *i))
     }
 }
 
@@ -329,7 +348,7 @@ impl Session {
                 .kernel
                 .engine_as::<AnalogEngine>(self.analog)
                 .expect("analog engine is registered");
-            let view = View(analog);
+            let view = View::new(analog);
             let mut q = Queue {
                 now,
                 devices: &self.devices,
@@ -373,7 +392,7 @@ impl Session {
             .engine_as::<AnalogEngine>(self.analog)
             .expect("analog engine is registered");
         let mut out = Vec::new();
-        self.components[i].component.readings(&View(analog), &mut out);
+        self.components[i].component.readings(&View::new(analog), &mut out);
         out
     }
 
@@ -388,7 +407,12 @@ impl Session {
             .expect("analog engine is registered");
         let c = &self.components[i].component;
         let mut out = vec![0.0; c.info().pins.len()];
-        c.terminal_currents(&View(analog), &mut out);
+        let devices = c.current_probe_root().map_or_else(Vec::new, |root| {
+            let inside = format!("{root}.");
+            analog.device_currents(&|n| n == root || n.starts_with(&inside))
+        });
+        let view = View { eng: analog, devices };
+        c.terminal_currents(&view, &mut out);
         Some(out)
     }
 

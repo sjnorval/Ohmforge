@@ -986,8 +986,7 @@ impl SessionSim {
             .into_iter()
             .filter_map(|n| self.s.value(&format!("v({n})")).map(|v| (n.to_owned(), v)))
             .collect();
-        // Parts without a current model (capacitors, the NE555) would report
-        // zeros; leave them out so the moving-current wires infer them by KCL.
+        // A part without a current model would report zeros; leave it out so the moving-current wires infer them by KCL.
         let pin_currents = layout
             .iter()
             .filter_map(|p| {
@@ -2104,10 +2103,11 @@ mod tests {
         }
     }
 
-    /// Parts without a current model are left out of the circuit state
-    /// rather than reported as 0 A.
+    /// The capacitor and the NE555 have current models now, so they are in
+    /// the circuit state (a part without one would be left out rather than
+    /// reported as 0 A).
     #[test]
-    fn unmodelled_parts_report_no_pin_currents() {
+    fn the_capacitor_and_the_555_are_in_the_circuit_state() {
         let Some(mut s) = start(DemoKind::Ne555Astable, StartOptions::default()) else {
             return;
         };
@@ -2116,8 +2116,8 @@ mod tests {
         let state = s.circuit_state(&layout);
         let has = |r: &str| state.pin_currents.iter().any(|(x, _)| x == r);
         assert!(has("R1") && has("PSU"), "{:?}", state.pin_currents);
-        assert!(!has("C1"), "C1 has no current model");
-        assert!(!has("U1"), "the NE555 has no current model");
+        assert!(has("C1"), "C1 reports its displacement current");
+        assert!(has("U1"), "the NE555 reports its pin currents");
     }
 
     #[test]
@@ -2206,6 +2206,38 @@ mod analog_tests {
 
     fn start555(kind: DemoKind) -> SessionSim {
         SessionSim::start(kind, StartOptions::default()).unwrap_or_else(|e| panic!("{kind:?}: {e}"))
+    }
+
+    /// The capacitor and the NE555 report real pin currents (no KCL
+    /// fill-in): C1 carries `C dv/dt` as it charges, and the 555's pins sum
+    /// to zero with its supply current in the datasheet's few-mA range.
+    #[test]
+    fn the_555_and_its_capacitor_report_terminal_currents() {
+        let mut sim = start555(DemoKind::Ne555Astable);
+        let mut ic_seen = (0.0f64, f64::INFINITY);
+        let mut cap_seen = 0.0f64;
+        for k in 1..=40 {
+            sim.advance(0.005 * f64::from(k)).unwrap();
+            let layout = sim.layout();
+            let c = sim.circuit_state(&layout);
+            let cur = |r: &str| c.pin_currents.iter().find(|(n, _)| n == r).map(|(_, v)| v.clone());
+            let (u1, c1) = (cur("U1").expect("U1 reports"), cur("C1").expect("C1 reports"));
+            assert!(u1.iter().sum::<f64>().abs() < 1e-9, "U1 pins sum to {:?}", u1);
+            assert!(c1.iter().sum::<f64>().abs() < 1e-9, "C1 pins sum to {:?}", c1);
+            let part = layout.iter().find(|p| p.refdes == "U1").unwrap();
+            let vcc = part.pins.iter().position(|(pin, _)| pin == "VCC").unwrap();
+            let supply = u1[vcc];
+            ic_seen = (ic_seen.0.max(supply), ic_seen.1.min(supply));
+            cap_seen = cap_seen.max(c1.iter().fold(0.0f64, |m, i| m.max(i.abs())));
+        }
+        // NE555 supply current (TI SLFS022K Table 5.5: about 3 mA at 5 V
+        // with the output low; the LED current joins it when the output is
+        // high), always into the chip.
+        let (hi, lo) = ic_seen;
+        assert!((1e-3..20e-3).contains(&hi), "VCC pin current max {hi}");
+        assert!(lo > 1e-3 && lo < 6e-3, "VCC pin current min {lo}");
+        // 10 uF charging through 11 kohm between VCC/3 and 2VCC/3: ~0.2 to 0.3 mA.
+        assert!((1e-4..1e-3).contains(&cap_seen), "C1 current {cap_seen}");
     }
 
     /// Edge times (s) and directions (`true` rising) of a watched signal.

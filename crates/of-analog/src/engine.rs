@@ -199,6 +199,41 @@ impl AnalogEngine {
             .map(|(_, v)| v)
     }
 
+    /// The current each device kept by `keep` draws from each node at the
+    /// last accepted point: per device its name and `(node, amps into the
+    /// device)` for every node it touches (`"0"` is ground). Before the first transient
+    /// step these are the DC equations at the operating point. Devices are
+    /// re-loaded one at a time, so the cost is that of one assembly of the
+    /// chosen devices.
+    pub fn device_currents(&mut self, keep: &dyn Fn(&str) -> bool) -> Vec<(String, Vec<(String, f64)>)> {
+        let all = self.st.device_currents(&mut self.ckt, keep);
+        let names: Vec<String> = self
+            .ckt
+            .vars()
+            .iter()
+            .map(|v| {
+                v.name
+                    .strip_prefix("v(")
+                    .and_then(|s| s.strip_suffix(')'))
+                    .unwrap_or(&v.name)
+                    .to_owned()
+            })
+            .collect();
+        all.into_iter()
+            .map(|(dev, cur)| {
+                let into = cur
+                    .iter()
+                    .enumerate()
+                    .filter(|&(v, &i)| {
+                        i != 0.0 && (v == 0 || self.ckt.vars()[v].kind == crate::circuit::VarKind::Voltage)
+                    })
+                    .map(|(v, &i)| (names[v].clone(), i))
+                    .collect();
+                (dev, into)
+            })
+            .collect()
+    }
+
     /// Set a device's run-time parameter now (a discontinuity).
     pub fn set(&mut self, device: &str, param: &str, value: f64) -> Result<(), EngineApiError> {
         let before = self.ckt.device(device).and_then(|d| d.get_param(param));
@@ -497,5 +532,64 @@ mod tests {
         let accepted = eng.stats().accepted;
         assert!((end - 1.0).abs() < 1e-3, "cap should have settled, got {end} V");
         assert!(accepted > 5, "charging cap was skipped ({accepted} steps)");
+    }
+
+    /// Mid-charge, the capacitor draws what the 50 Ω driver delivers
+    /// ((1 V - v) / 50 Ω, C dv/dt), the resistor-free node balances, and
+    /// the ground side of each device is the opposite of its other end.
+    #[test]
+    fn device_currents_match_the_circuit_equations() {
+        let mut ckt = Circuit::new();
+        let out = ckt.node("out");
+        let r_load = ckt.node("load");
+        ckt.add(PinDriver::new("drv", out, GROUND, 0.0, 50.0)).unwrap();
+        ckt.add(Capacitor::new("c1", out, GROUND, 1e-6, None)).unwrap();
+        ckt.add(Resistor::new("rl", out, r_load, 1_000.0)).unwrap();
+        ckt.add(Resistor::new("rg", r_load, GROUND, 1_000.0)).unwrap();
+        let mut eng = AnalogEngine::new(
+            "analog",
+            ckt,
+            Options::default(),
+            EngineConfig {
+                max_step: 5e-6,
+                ..EngineConfig::default()
+            },
+        )
+        .unwrap();
+        // Before the first step: the operating point's DC equations.
+        let first = eng.device_currents(&|n| n == "c1" || n == "rl");
+        let c1 = first.iter().find(|(d, _)| d == "c1").expect("c1");
+        assert!(c1.1.is_empty(), "no DC current in a capacitor: {c1:?}");
+        eng.set("drv", "v", 1.0).unwrap();
+        let mut k = Kernel::new(SimTime::from_us(50));
+        let id = k.add_engine(Box::new(eng));
+        k.run_until(SimTime::from_us(60)).unwrap();
+        let eng = k.engine_as::<AnalogEngine>(id).unwrap();
+        let v = eng.value("v(out)").unwrap();
+        let vl = eng.value("v(load)").unwrap();
+        let all = eng.device_currents(&|n| n == "c1" || n == "rl" || n == "rg");
+        let at = |dev: &str, node: &str| -> f64 {
+            all.iter()
+                .find(|(d, _)| d == dev)
+                .and_then(|(_, n)| n.iter().find(|(name, _)| name == node))
+                .map_or(0.0, |(_, i)| *i)
+        };
+        let driver = (1.0 - v) / 50.0;
+        let r_in = (v - vl) / 1_000.0;
+        // The driver feeds the capacitor and the divider.
+        let cap = at("c1", "out");
+        assert!(
+            (cap - (driver - r_in)).abs() < 0.02 * driver,
+            "c1 {cap} vs {}",
+            driver - r_in
+        );
+        assert!(cap > 1e-3, "still charging: {cap}");
+        assert!((at("rl", "out") - r_in).abs() < 1e-9, "rl {}", at("rl", "out"));
+        assert!((at("rl", "load") + r_in).abs() < 1e-9);
+        assert!((at("rg", "load") - vl / 1_000.0).abs() < 1e-9);
+        assert!((at("rg", "0") + vl / 1_000.0).abs() < 1e-9, "ground end");
+        assert!((at("c1", "0") + cap).abs() < 1e-9, "capacitor ground end");
+        // Only the asked-for devices are loaded.
+        assert_eq!(all.len(), 3);
     }
 }

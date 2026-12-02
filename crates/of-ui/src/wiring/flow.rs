@@ -25,7 +25,9 @@ pub enum PinAmps {
     Known(f64),
     /// The part has no current model at this pin (and KCL cannot infer it).
     Unknown,
-    /// A schematic-only symbol (a ground flag): carries no current.
+    /// A schematic-only symbol (a ground flag): no current of its own, but
+    /// it joins this piece of wire to the rest of its net, so the piece's
+    /// net imbalance can leave through it.
     Idle,
 }
 
@@ -200,6 +202,9 @@ pub fn net_segments(schematic: &Schematic, net: &Net, pin_amps: &dyn Fn(&PinRef)
     let mut inject = vec![0.0f64; n];
     let mut unknown = vec![false; n];
     let mut has_pin = vec![false; n];
+    // A vertex holding only a schematic symbol (a ground flag): a net
+    // connection, where current can leave this piece of wire for another.
+    let mut flag = vec![false; n];
     for (t, p, amps) in &terminals {
         let Some(&v) = index.get(&snap_key(*p)) else {
             if *amps != PinAmps::Idle && *amps != PinAmps::Known(0.0) {
@@ -214,7 +219,7 @@ pub fn net_segments(schematic: &Schematic, net: &Net, pin_amps: &dyn Fn(&PinRef)
                 unknown[v] = true;
                 flow.unknown.push(t.clone());
             }
-            PinAmps::Idle => {}
+            PinAmps::Idle => flag[v] = true,
         }
     }
     if !flow.unplaced.is_empty() {
@@ -250,11 +255,17 @@ pub fn net_segments(schematic: &Schematic, net: &Net, pin_amps: &dyn Fn(&PinRef)
         let scale = piece.iter().map(|&v| inject[v].abs()).fold(0.0, f64::max);
         let mut unk: Vec<bool> = piece.iter().map(|&v| unknown[v]).collect();
         if !unk.iter().any(|&u| u) && total.abs() > 1e-9 + 1e-6 * scale {
-            // Net current leaves this piece by name (a labelled stub): its
-            // free end is where it goes. No free end: nothing is known.
-            match piece.iter().position(|&v| !has_pin[v] && adj[v].len() == 1) {
-                Some(free) => unk[free] = true,
-                None => unk.iter_mut().for_each(|u| *u = true),
+            // The net's current leaves this piece for another piece of the
+            // same net: by a net symbol (a ground flag) or a labelled stub,
+            // both ends of a wire. One such end is where it goes; with
+            // several (or none) the split between them is not known.
+            let ends: Vec<usize> = (0..piece.len())
+                .filter(|&k| adj[piece[k]].len() == 1 && (!has_pin[piece[k]] || flag[piece[k]]))
+                .collect();
+            if ends.len() == 1 {
+                unk[ends[0]] = true;
+            } else {
+                unk.iter_mut().for_each(|u| *u = true);
             }
         }
         let unknown_count = unk.iter().filter(|&&u| u).count();
