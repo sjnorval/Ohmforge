@@ -368,6 +368,12 @@ pub struct PartFile {
 }
 
 impl PartFile {
+    /// An LED's peak emission wavelength (m), its `[analog] params`
+    /// `wavelength`: the colour its symbol and glow are drawn in.
+    pub fn led_wavelength(&self) -> Option<f64> {
+        self.analog.as_ref()?.params.get("wavelength")?.spec().typ
+    }
+
     /// The pin with this number or (case-insensitive) name.
     pub fn pin(&self, key: &str) -> Option<&Pin> {
         self.pins
@@ -550,6 +556,23 @@ mod tests {
         let problems = p.check();
         assert!(problems.iter().any(|m| m.contains("nope")), "{problems:?}");
         assert!(problems.iter().any(|m| m.contains("flux-capacitor")), "{problems:?}");
+    }
+
+    /// Each LED pack carries its colour (peak wavelength), and a pack with
+    /// an LED symbol but no wavelength is refused.
+    #[test]
+    fn an_led_pack_needs_its_wavelength() {
+        for (src, nm) in [
+            (include_str!("../../../parts/leds/red-0603/part.toml"), 625.0),
+            (include_str!("../../../parts/leds/green-0603/part.toml"), 568.0),
+            (include_str!("../../../parts/leds/blue-0603/part.toml"), 465.0),
+        ] {
+            let mut p = parse_part(src).unwrap();
+            assert_eq!(p.led_wavelength().map(|w| (w * 1e9).round()), Some(nm));
+            assert!(p.check().is_empty(), "{:?}", p.check());
+            p.analog.as_mut().unwrap().params.remove("wavelength");
+            assert!(p.check().iter().any(|m| m.contains("wavelength")), "{:?}", p.check());
+        }
     }
 
     #[test]

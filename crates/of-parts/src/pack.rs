@@ -651,6 +651,12 @@ impl PartFile {
                 out.push(format!("symbol axis pin '{p}' is not a pin of the part"));
             }
         }
+        // An LED is drawn and glows in its own colour, never a stock red.
+        if s.class == "led" && self.led_wavelength().is_none() {
+            out.push(
+                "an LED symbol needs the LED's colour: add its peak `wavelength` (m) to the [analog] params".to_owned(),
+            );
+        }
         check_artwork(s, out);
     }
 }

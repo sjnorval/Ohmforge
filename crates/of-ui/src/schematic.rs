@@ -222,10 +222,12 @@ pub fn draw_led(painter: &Painter, centre: Pos2, dir: Vec2, brightness: f32, wir
         muted: wire.color,
         text: wire.color,
     };
+    // The fixed boards place the red 0603 LED: drawn in its own colour.
     let state = crate::pack_symbol::State {
         brightness,
         closed: false,
         mirrored: false,
+        led: crate::pack_symbol::led_colour("generic.led-red-0603"),
     };
     let frame = crate::pack_symbol::Frame::at(centre, dir);
     crate::pack_symbol::paint(painter, crate::pack_symbol::led(), &frame, state, &style);
@@ -371,6 +373,7 @@ pub fn draw_psu(
             &crate::pack_symbol::Frame::boxed(box_r.min, box_r.max),
             crate::pack_symbol::State {
                 mirrored: plus_left,
+                led: None,
                 ..Default::default()
             },
             &style,

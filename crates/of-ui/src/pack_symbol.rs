@@ -35,6 +35,12 @@ pub(crate) fn symbol(id: &str) -> Option<&'static Symbol> {
     part(id).and_then(|p| p.symbol.as_ref())
 }
 
+/// The colour library LED `id` is drawn in, from its pack's `wavelength`
+/// (`None` for a part that is not an LED pack with one).
+pub(crate) fn led_colour(id: &str) -> Option<Color32> {
+    part(id)?.led_wavelength().map(crate::theme::led_colour)
+}
+
 /// The LED symbol every demo draws (the red 0603 pack's).
 pub(crate) fn led() -> &'static Symbol {
     symbol("generic.led-red-0603").expect("the red LED pack has a [symbol]")
@@ -187,6 +193,9 @@ pub(crate) struct State {
     pub closed: bool,
     /// Drawn mirrored (the supply with its terminals on the left).
     pub mirrored: bool,
+    /// An LED's own colour (from its pack's wavelength, see
+    /// [`led_colour`]); `None` draws the theme's LED red.
+    pub led: Option<Color32>,
 }
 
 /// The theme's strokes and colours for the paint roles.
@@ -198,10 +207,10 @@ pub(crate) struct Style {
     pub text: Color32,
 }
 
-fn colour(paint: &Paint, style: &Style, brightness: f32) -> (Color32, f32) {
+fn colour(paint: &Paint, style: &Style, brightness: f32, led: Color32) -> (Color32, f32) {
     let (c, w) = match paint.role.as_str() {
         "lit" => (style.lit.color, style.lit.width),
-        "led" => (LED_RED, style.wire.width),
+        "led" => (led, style.wire.width),
         "muted" => (style.muted, style.wire.width),
         "text" => (style.text, style.wire.width),
         _ => (style.wire.color, style.wire.width),
@@ -213,8 +222,8 @@ fn colour(paint: &Paint, style: &Style, brightness: f32) -> (Color32, f32) {
     (c, paint.width.unwrap_or(w))
 }
 
-fn stroke(paint: &Paint, style: &Style, brightness: f32) -> Stroke {
-    let (c, w) = colour(paint, style, brightness);
+fn stroke(paint: &Paint, style: &Style, brightness: f32, led: Color32) -> Stroke {
+    let (c, w) = colour(paint, style, brightness, led);
     Stroke::new(w, c)
 }
 
@@ -287,16 +296,17 @@ fn paint_shapes(
 ) {
     let brightness = state.brightness.clamp(0.0, 1.0);
     let lit = brightness > LED_ON;
+    let led = state.led.unwrap_or(LED_RED);
     for shape in shapes {
         if !drawn(shape, frame, lit, state) {
             continue;
         }
         let outline = match (&shape.lit, &shape.stroke) {
-            (Some(p), _) if lit => Some(stroke(p, style, brightness)),
-            (_, Some(p)) => Some(stroke(p, style, brightness)),
+            (Some(p), _) if lit => Some(stroke(p, style, brightness, led)),
+            (_, Some(p)) => Some(stroke(p, style, brightness, led)),
             _ => None,
         };
-        let fill = shape.fill.as_ref().map(|p| colour(p, style, brightness).0);
+        let fill = shape.fill.as_ref().map(|p| colour(p, style, brightness, led).0);
         let points: Option<Vec<Pos2>> = shape.points().into_iter().map(|p| frame.point(p)).collect();
         let Some(points) = points else { continue };
         match shape.kind.as_str() {
@@ -360,7 +370,7 @@ fn paint_shapes(
                     .fill
                     .as_ref()
                     .or(shape.stroke.as_ref())
-                    .map_or(style.text, |p| colour(p, style, brightness).0);
+                    .map_or(style.text, |p| colour(p, style, brightness, led).0);
                 painter.text(
                     at,
                     align(shape.align.as_deref()),
@@ -490,6 +500,7 @@ mod tests {
                             brightness: b,
                             closed: false,
                             mirrored: false,
+                            led: None,
                         },
                         &s,
                     );
@@ -497,6 +508,41 @@ mod tests {
                 assert_eq!(old, new, "dir {dir:?} brightness {b}");
             }
         }
+    }
+
+    /// An LED draws in its own colour: a green one's lit symbol and glow
+    /// carry no red, and the red pack's own colour is the theme red, so
+    /// the red LEDs draw exactly as before.
+    #[test]
+    fn an_led_paints_in_its_own_colour() {
+        let s = style();
+        let c = pos2(279.0, 82.0);
+        let paint_in = |led: Option<Color32>| {
+            format!(
+                "{:?}",
+                shapes(|p| {
+                    paint(
+                        p,
+                        super::led(),
+                        &Frame::at(c, vec2(1.0, 0.0)),
+                        State {
+                            brightness: 1.0,
+                            led,
+                            ..State::default()
+                        },
+                        &s,
+                    );
+                })
+            )
+        };
+        let red = paint_in(None);
+        assert_eq!(paint_in(super::led_colour("generic.led-red-0603")), red);
+        let green = crate::theme::led_colour(568e-9);
+        let g = paint_in(Some(green));
+        assert_ne!(g, red);
+        let hex = |c: Color32| format!("{:?}", c.gamma_multiply(1.0));
+        assert!(!g.contains(&hex(LED_RED)), "a green LED painted the stock red");
+        assert!(red.contains(&hex(LED_RED)));
     }
 
     /// Bodies the old 555 painter drew, in several shapes.
@@ -597,6 +643,7 @@ mod tests {
                             brightness: 0.0,
                             closed,
                             mirrored: false,
+                            led: None,
                         },
                         &s,
                     )
@@ -653,6 +700,7 @@ mod tests {
                         brightness: b,
                         closed: false,
                         mirrored: false,
+                        led: None,
                     };
                     paint(p, led(), &Frame::pins(centre, an, ka), st, &s);
                 });

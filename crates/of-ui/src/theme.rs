@@ -19,6 +19,29 @@ pub use crate::prefs::ThemeKind;
 
 pub(crate) const TEAL: Color32 = Color32::from_rgb(99, 222, 199);
 pub(crate) const LED_RED: Color32 = Color32::from_rgb(255, 93, 97);
+/// The colour an LED of peak `wavelength` (m) is drawn and glows in: the
+/// theme's LED red at 610 nm and up (every red LED, so their drawing is the
+/// one it always was), else the spectral colour of the wavelength (Bruton's
+/// approximation) lifted to the same pastel as that red, so a green 568 nm
+/// LED draws yellow-green and a blue 465 nm one blue. The user's rule: an
+/// LED shows its real colour, never a stock red.
+pub(crate) fn led_colour(wavelength: f64) -> Color32 {
+    let nm = wavelength * 1e9;
+    if !nm.is_finite() || nm >= 610.0 {
+        return LED_RED;
+    }
+    let (r, g, b) = match nm {
+        n if n < 440.0 => (((440.0 - n) / 60.0).clamp(0.0, 1.0), 0.0, 1.0),
+        n if n < 490.0 => (0.0, (n - 440.0) / 50.0, 1.0),
+        n if n < 510.0 => (0.0, 1.0, (510.0 - n) / 20.0),
+        n if n < 580.0 => ((n - 510.0) / 70.0, 1.0, 0.0),
+        n => (1.0, (645.0 - n) / 65.0, 0.0),
+    };
+    // LED_RED is pure red with 36.5 % white mixed in (93/255).
+    let lift = |c: f64| (255.0 * (0.365 + 0.635 * c)).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgb(lift(r), lift(g), lift(b))
+}
+
 pub(crate) const PANEL: Color32 = Color32::from_rgb(22, 26, 32);
 /// Classic warning amber (the status strip and console use it).
 pub(crate) const AMBER: Color32 = Color32::from_rgb(232, 168, 56);
@@ -327,6 +350,20 @@ pub fn apply(ctx: &Context, kind: ThemeKind) {
 
 #[cfg(test)]
 mod tests {
+
+    /// Red LEDs keep the theme red exactly; green and blue ones draw in
+    /// their own colour.
+    #[test]
+    fn an_led_draws_in_its_wavelengths_colour() {
+        use super::{LED_RED, led_colour};
+        assert_eq!(led_colour(625e-9), LED_RED);
+        assert_eq!(led_colour(610e-9), LED_RED);
+        let g = led_colour(568e-9);
+        assert!(g.g() == 255 && g.r() > 180 && g.b() < 120, "green {g:?}");
+        let b = led_colour(465e-9);
+        assert!(b.b() == 255 && b.r() < 100 && b.g() > b.r(), "blue {b:?}");
+    }
+
     use super::*;
 
     #[test]
