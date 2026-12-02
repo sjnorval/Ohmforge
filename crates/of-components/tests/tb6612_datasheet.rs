@@ -400,3 +400,151 @@ fn response_speed_and_dead_times_follow_page_5() {
     assert!(rel(dhl, 50.0) < 0.03, "dead H→L {dhl}");
     assert!(rel(dlh, 230.0) < 0.03, "dead L→H {dlh}");
 }
+
+/// The pack's switch: the drop across one on switch at `i` amps (level-1
+/// triode, kp 1.185, vg − vto 3.5 V).
+fn v_switch(i: f64) -> f64 {
+    let (kp, vov) = (1.185, 3.5);
+    // kp·v·(vov − v/2) = i
+    vov - (vov * vov - 2.0 * i / kp).sqrt()
+}
+
+/// The FA-130 pack's constants (ke, r, vb, tc, j).
+const FA130: (f64, f64, f64, f64, f64) = (1.275e-3, 0.60751, 0.16349, 2.55e-4, 1.3e-7);
+
+/// Steady no-load speed (rad/s) of the FA-130 across an H-bridge at `vm`.
+fn steady_speed(vm: f64) -> f64 {
+    let (ke, r, vb, tc, _) = FA130;
+    let i = tc / ke;
+    (vm - 2.0 * v_switch(i) - vb - r * i) / ke
+}
+
+/// Speed after `dt` seconds of short brake from `w0` (both lower switches
+/// on): the back EMF drives the current through both switches while it
+/// exceeds the brush drop; friction acts throughout.
+fn braked(w0: f64, dt: f64) -> f64 {
+    let (ke, r, vb, tc, j) = FA130;
+    let mut w = w0;
+    let n = 20_000;
+    let h = dt / n as f64;
+    for _ in 0..n {
+        let e = ke * w - vb;
+        // Solve e = r·i + 2·v_switch(i) by bisection.
+        let i = if e <= 0.0 {
+            0.0
+        } else {
+            let (mut lo, mut hi) = (0.0, e / r);
+            for _ in 0..60 {
+                let m = 0.5 * (lo + hi);
+                if r * m + 2.0 * v_switch(m) > e { hi = m } else { lo = m }
+            }
+            lo
+        };
+        w -= h * (tc + ke * i) / j;
+    }
+    w
+}
+
+#[test]
+fn drives_the_fa_130_through_every_mode() {
+    // VM = 3 V, Vcc = 3.3 V, the motor from AO1 (+) to AO2 (−): CW from
+    // 0 to 300 ms, CCW to 600 ms, short brake to 700 ms, CW again to
+    // 1000 ms, then standby (coasting).
+    let vcc = 3.3;
+    let pwl = |net: &str, pts: &[(f64, bool)]| {
+        let mut s = format!("V{net} {net} 0 PWL(0 {}", if pts[0].1 { vcc } else { 0.0 });
+        let mut h = pts[0].1;
+        for &(t, lvl) in &pts[1..] {
+            if lvl != h {
+                s.push_str(&format!(" {t:e} {} {:e} {}", if h { vcc } else { 0.0 }, t + 10e-9, if lvl { vcc } else { 0.0 }));
+                h = lvl;
+            }
+        }
+        s.push_str(")\n");
+        s
+    };
+    let deck = format!(
+        "{}{}{}VPWMA pwma 0 DC {vcc}\n{}VBIN1 bin1 0 DC 0\nVBIN2 bin2 0 DC 0\nVPWMB pwmb 0 DC 0\n",
+        supplies(vcc, 3.0),
+        pwl("ain1", &[(0.0, true), (0.3, false), (0.6, true)]),
+        pwl("ain2", &[(0.0, false), (0.3, true), (0.6, true), (0.7, false)]),
+        pwl("stby", &[(0.0, true), (1.0, false)]),
+    );
+    let mut s = session(&deck, true, 1e-4);
+    let w = |s: &mut Session| s.value("w(m1)").unwrap();
+    let mode = |s: &mut Session| s.readings("U1")[0].1;
+    let w_cw = steady_speed(3.0);
+
+    // CW: within 1 % of the pack arithmetic (2·Vsat at 0.2 A, the motor's
+    // own r, vb and tc), positive.
+    s.run_until(SimTime::from_ms(290)).unwrap();
+    let got = w(&mut s);
+    eprintln!("CW {got:.1} rad/s, expected {w_cw:.1}");
+    assert!(rel(got, w_cw) < 0.01, "CW {got} vs {w_cw}");
+    assert_eq!(mode(&mut s), 1.0);
+
+    // CCW: the same speed the other way.
+    s.run_until(SimTime::from_ms(590)).unwrap();
+    let got = w(&mut s);
+    eprintln!("CCW {got:.1} rad/s");
+    assert!(rel(got, -w_cw) < 0.01, "CCW {got}");
+    assert_eq!(mode(&mut s), 2.0);
+
+    // Short brake: 10 ms after the brake, the speed lost is what the
+    // short-circuit current through both lower switches and the friction
+    // give (within 3 %).
+    s.run_until(SimTime::from_ms(600)).unwrap();
+    let w0 = w(&mut s);
+    s.run_until(SimTime::from_ms(610)).unwrap();
+    let got = w(&mut s);
+    let want = -braked(-w0, 10e-3);
+    eprintln!("brake {w0:.1} -> {got:.1} rad/s, expected {want:.1}");
+    assert!(rel(w0 - got, w0 - want) < 0.03, "brake {got} vs {want}");
+    assert_eq!(mode(&mut s), 3.0);
+    let brake_loss = (w0 - got).abs();
+
+    // Standby: the outputs off, the motor coasts on its friction alone
+    // (tc / j over 10 ms), far slower to stop than the short brake.
+    s.run_until(SimTime::from_ms(1000)).unwrap();
+    let w0 = w(&mut s);
+    assert!(rel(w0, w_cw) < 0.01, "CW again {w0}");
+    s.run_until(SimTime::from_ms(1010)).unwrap();
+    let got = w(&mut s);
+    let (_, _, _, tc, j) = FA130;
+    let want = w0 - tc / j * 10e-3;
+    eprintln!("coast {w0:.1} -> {got:.1} rad/s, expected {want:.1}");
+    assert!(rel(w0 - got, w0 - want) < 0.03, "coast {got} vs {want}");
+    assert_eq!(mode(&mut s), 4.0);
+    assert!(brake_loss > 3.0 * (w0 - got), "brake {brake_loss} coast {}", w0 - got);
+    // Standby draws nothing from Vcc.
+    assert!(i(&mut s, "vcc").abs() < 1e-6);
+}
+
+#[test]
+fn the_lower_body_diode_carries_the_motor_through_the_dead_time() {
+    // CW at VM = 3 V, PWMA falls at 1 ms (AO1 H → L): while both AO1
+    // switches are off, the winding's current comes up through the lower
+    // regenerative diode, so AO1 sits at −VF(i) (the pack's diode: within
+    // 30 mV) until the lower switch turns on, then at −Vsat.
+    let deck = format!(
+        "{}VAIN1 ain1 0 DC 3\nVAIN2 ain2 0 DC 0\nVPWMA pwma 0 PWL(0 3 1m 3 1.00001m 0)\n\
+         VBIN1 bin1 0 DC 0\nVBIN2 bin2 0 DC 0\nVPWMB pwmb 0 DC 0\nVSTBY stby 0 DC 3\n",
+        supplies(3.0, 3.0)
+    );
+    let mut s = session(&deck, true, 2e-9);
+    s.run_until(SimTime::from_secs_f64(1e-3)).unwrap();
+    let im = s.value("i(m1)").unwrap();
+    // Upper gate below vto about 76 ns after the edge, lower above it at
+    // about 126 ns: sample in between.
+    s.run_until(SimTime::from_secs_f64(1e-3 + 110e-9)).unwrap();
+    let vd = -s.value("v(ao1)").unwrap();
+    let vf = 0.025_852 * (im / 1.73e-12).ln() + 0.3 * im;
+    eprintln!("motor {im:.3} A, AO1 at {:.3} V in the dead time, VF {vf:.3}", -vd);
+    assert!(im > 0.1, "{im}");
+    assert!((vd - vf).abs() < 0.03, "{vd} vs {vf}");
+    s.run_until(SimTime::from_secs_f64(1e-3 + 1e-6)).unwrap();
+    let vl = -s.value("v(ao1)").unwrap();
+    let im = s.value("i(m1)").unwrap();
+    eprintln!("after: AO1 {:.4} V at {im:.3} A", -vl);
+    assert!((vl - v_switch(im)).abs() < 0.01, "{vl} vs {}", v_switch(im));
+}
