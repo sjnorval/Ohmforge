@@ -30,6 +30,9 @@ pub const LIBRARY_MODELS: &[&str] = &[
     "rust:switch",
     "rust:mosfet",
     "rust:photodiode",
+    "rust:half-h",
+    "rust:cmos-gate",
+    "rust:dc-motor",
 ];
 
 /// Register the built-in models: every [`LIBRARY_MODELS`] entry and every
