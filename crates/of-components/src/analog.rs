@@ -800,7 +800,7 @@ pub fn add_placement(
                     .iter()
                     .filter_map(|k| rest.get(*k).map(|v| ((*k).to_owned(), *v)))
                     .collect();
-                for k in ["td_a", "tr_a", "vti", "al"] {
+                for k in ["td_a", "tr_a", "vti", "al", "tdf_a", "trf_a", "vtif", "alf"] {
                     if let Some(v) = rest.get(&format!("{prefix}{k}")) {
                         m.insert(k.to_owned(), *v);
                     }
@@ -811,13 +811,16 @@ pub fn add_placement(
                 om.n.k *= drive;
                 om
             };
-            let known_prefixed = ["q_td_a", "q_tr_a", "q_vti", "q_al", "s_td_a", "s_tr_a", "s_vti", "s_al"];
+            let known_prefixed: Vec<String> = ["q_", "s_"]
+                .iter()
+                .flat_map(|p| ["td_a", "tr_a", "vti", "al", "tdf_a", "trf_a", "vtif", "alf"].map(|k| format!("{p}{k}")))
+                .collect();
             note(
                 &mut warnings,
                 rest.keys()
                     .filter(|k| {
                         !shared.contains(&k.as_str())
-                            && !known_prefixed.contains(&k.as_str())
+                            && !known_prefixed.contains(k)
                             && !["q_drive", "cpd_out", "cpd_clk", "ci", "tnom"].contains(&k.as_str())
                     })
                     .cloned()

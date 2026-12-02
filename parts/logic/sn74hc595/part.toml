@@ -10,10 +10,11 @@
 # outputs are of-analog CmosOutput stages with the SN74HC04's square-law
 # output transistors (Figures 6-1 and 6-2 of SCLS078H), QA to QH at 1.5
 # times the FET k (VOH/VOL 4.3/0.17 V typ at 6 mA, against 4 mA for QH').
-# - Output timing: tau = a·VCC/(VCC − vti)^al + c per class, fitted
-#   (fit/hc595/fit595.py) to the 50 pF tpd and tt at 2, 4.5 and 6 V:
-#   RCLK→QA..QH tpd 50/17/14 ns, SRCLK→QH' 50/17/14 ns, tt 28/8/6 ns;
-#   ten 40/15/13 ns and tdis 42/23/20 ns through the enable path.
+# - Output timing: tau = a·VCC/(VCC − vti)^al + c per class and per edge
+#   ("balanced output drive", 8.3: the typicals hold for both edges),
+#   fitted (fit/hc595/fit595.py, fitfall.py) to the 50 pF tpd and tt at 2,
+#   4.5 and 6 V: RCLK→QA..QH tpd 50/17/14 ns, SRCLK→QH' 50/17/14 ns, tt
+#   28/8/6 ns; ten 40/15/13 ns and tdis 42/23/20 ns through the enable path.
 # - Cpd 400 pF for the package (no load), interpreted as the supply charge
 #   per SRCLK/RCLK cycle (clocks tied, SER toggling every clock) over VCC;
 #   the clock tree's internal charge cpd_clk is that less what the nine
@@ -132,10 +133,18 @@ q_td_a = { typ = 10.412e-9, unit = "s", note = "QA-QH delay scale" }
 q_tr_a = { typ = 10.057e-9, unit = "s", note = "QA-QH edge scale" }
 q_vti = { typ = 0.5292, unit = "V", note = "QA-QH supply law threshold" }
 q_al = { typ = 1.3479, note = "QA-QH supply law exponent" }
+q_tdf_a = { typ = 9.2464e-9, unit = "s", note = "QA-QH falling delay scale" }
+q_trf_a = { typ = 31.492e-9, unit = "s", note = "QA-QH falling edge scale" }
+q_vtif = { typ = 0.6682, unit = "V", note = "QA-QH falling supply law threshold" }
+q_alf = { typ = 1.7001, note = "QA-QH falling supply law exponent" }
 s_td_a = { typ = 12.409e-9, unit = "s", note = "QH' delay scale" }
 s_tr_a = { typ = 2.6812e-9, unit = "s", note = "QH' edge scale" }
 s_vti = { typ = 0.9030, unit = "V", note = "QH' supply law threshold" }
 s_al = { typ = 1.1593, note = "QH' supply law exponent" }
+s_tdf_a = { typ = 10.623e-9, unit = "s", note = "QH' falling delay scale" }
+s_trf_a = { typ = 12.712e-9, unit = "s", note = "QH' falling edge scale" }
+s_vtif = { typ = 1.0031, unit = "V", note = "QH' falling supply law threshold" }
+s_alf = { typ = 1.4649, note = "QH' falling supply law exponent" }
 te_a = { typ = 24.067e-9, unit = "s", note = "enable path scale" }
 toff_a = { typ = 36.241e-9, unit = "s", note = "disable path scale" }
 te_c = { typ = 0.600e-9, unit = "s" }

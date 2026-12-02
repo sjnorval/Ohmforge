@@ -405,6 +405,14 @@ pub struct CmosOutputModel {
     pub vti: f64,
     /// Supply law exponent.
     pub al: f64,
+    /// Data delay scale while the output falls (`level` 0) (s).
+    pub tdf_a: f64,
+    /// Edge scale while the output falls (s).
+    pub trf_a: f64,
+    /// Supply law threshold while the output falls (V).
+    pub vtif: f64,
+    /// Supply law exponent while the output falls.
+    pub alf: f64,
     /// Pull-up PMOS.
     pub p: OutputFet,
     /// Pull-down NMOS.
@@ -428,6 +436,10 @@ impl Default for CmosOutputModel {
             tq_c: g.tr_c,
             vti: g.vti,
             al: g.al,
+            tdf_a: g.td_a,
+            trf_a: g.tr_a,
+            vtif: g.vti,
+            alf: g.al,
             p: g.p,
             n: g.n,
             cpd: 0.0,
@@ -438,8 +450,10 @@ impl Default for CmosOutputModel {
 impl CmosOutputModel {
     /// From named parameters with the given prefix stripped (`td_a`, `td_c`,
     /// `tr_a`, `tr_c`, `te_a`, `toff_a`, `te_c`, `tq_a`, `tq_c`, `vti`, `al`,
-    /// `kp`, `thetap`, `vtop`, `kn`, `thetan`, `vton`, `cpd`); missing ones
-    /// keep [`Default`]. Returns the names it did not know.
+    /// `tdf_a`, `trf_a`, `vtif`, `alf`, `kp`, `thetap`, `vtop`, `kn`,
+    /// `thetan`, `vton`, `cpd`); missing ones keep [`Default`], and the
+    /// falling-edge set defaults to the rising one. Returns the names it did
+    /// not know.
     pub fn from_params(p: &BTreeMap<String, f64>) -> (Self, Vec<String>) {
         let d = Self::default();
         let get = |k: &str, v: f64| super::param(p, &[k], v);
@@ -455,6 +469,10 @@ impl CmosOutputModel {
             tq_c: get("tq_c", d.tq_c),
             vti: get("vti", d.vti),
             al: get("al", d.al),
+            tdf_a: get("tdf_a", get("td_a", d.td_a)),
+            trf_a: get("trf_a", get("tr_a", d.tr_a)),
+            vtif: get("vtif", get("vti", d.vti)),
+            alf: get("alf", get("al", d.al)),
             p: OutputFet {
                 k: get("kp", d.p.k),
                 theta: get("thetap", d.p.theta),
@@ -467,9 +485,9 @@ impl CmosOutputModel {
             },
             cpd: get("cpd", d.cpd),
         };
-        const KNOWN: [&str; 18] = [
-            "td_a", "td_c", "tr_a", "tr_c", "te_a", "toff_a", "te_c", "tq_a", "tq_c", "vti", "al", "kp", "thetap",
-            "vtop", "kn", "thetan", "vton", "cpd",
+        const KNOWN: [&str; 22] = [
+            "td_a", "td_c", "tr_a", "tr_c", "te_a", "toff_a", "te_c", "tq_a", "tq_c", "vti", "al", "tdf_a", "trf_a",
+            "vtif", "alf", "kp", "thetap", "vtop", "kn", "thetan", "vton", "cpd",
         ];
         let unknown = p.keys().filter(|k| !KNOWN.contains(&k.as_str())).cloned().collect();
         (m, unknown)
@@ -484,7 +502,9 @@ impl CmosOutputModel {
 /// Terminals `y`, `vcc`, `g`. State nodes: `d` follows `level` with `τd`,
 /// `r` a comparator on `d` with `τr` (as in [`CmosGate`]); `e` follows the
 /// parameter `enable` with `τe` (enabling) or `τoff` (disabling), and `q` a
-/// comparator on `e` with `τq`. All follow the gate's supply law. The PMOS
+/// comparator on `e` with `τq`. All follow the gate's supply law; `τd` and
+/// `τr` use a second set (`tdf_a`, `trf_a`, `vtif`, `alf`) while `level` is
+/// 0, so a falling output can be fitted apart from a rising one. The PMOS
 /// gate drive is `q·r·VCC` and the NMOS `q·(1 − r)·VCC`, so `enable = 0`
 /// turns both off (high impedance). `cpd` charges `cpd·VCC` on every
 /// rising edge of `r`.
@@ -525,8 +545,13 @@ impl CmosOutput {
         let vs = vcc - g;
         let span = (vs + -m.vti).softplus(0.05) + 1e-3;
         let gv = vs / span.powf(m.al);
-        let td = gv * m.td_a + m.td_c;
-        let tr = gv * m.tr_a + m.tr_c;
+        let (td, tr) = if self.level >= 0.5 {
+            (gv * m.td_a + m.td_c, gv * m.tr_a + m.tr_c)
+        } else {
+            let span_f = (vs + -m.vtif).softplus(0.05) + 1e-3;
+            let gf = vs / span_f.powf(m.alf);
+            (gf * m.tdf_a + m.td_c, gf * m.trf_a + m.tr_c)
+        };
         let te = gv * if self.enable >= 0.5 { m.te_a } else { m.toff_a } + m.te_c;
         let tq = gv * m.tq_a + m.tq_c;
         f[OD] = (d + -self.level) * CN / td;

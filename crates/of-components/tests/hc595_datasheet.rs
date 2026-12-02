@@ -196,24 +196,34 @@ fn reading(s: &mut Session, refdes: &str, name: &str) -> f64 {
     s.readings(refdes).into_iter().find(|(n, _)| n == name).unwrap().1
 }
 
-fn violations(s: &Session, k: usize) -> Vec<String> {
-    let _ = k;
-    let c = &s.components()[k].component;
-    let _ = c;
-    Vec::new()
-}
-
-/// Run to `until`, returning the first crossing of `signal` through `level`
-/// on `edge` after `from` (seconds), or `None`.
-fn crossing(s: &mut Session, signal: &str, level: f64, edge: Edge, from: f64, until: f64) -> Option<f64> {
+/// Run from `from` to at most `until` (seconds), returning the first
+/// crossing time of each `(signal, level, edge)` after `from`.
+fn crossings(s: &mut Session, from: f64, until: f64, watch: &[(&str, f64, Edge)]) -> Vec<Option<f64>> {
     s.run_until(SimTime::from_secs_f64(from)).unwrap();
-    let id = s.analog().watch(signal, level, edge, HOST, 0xC0DE).unwrap();
-    let r = s.run_until(SimTime::from_secs_f64(until)).unwrap();
-    s.analog().enable_watch(id, false);
-    match r {
-        Stop::Host(ev) if ev.code == 0xC0DE => Some(ev.at.as_secs_f64()),
-        _ => None,
+    let ids: Vec<_> = watch
+        .iter()
+        .enumerate()
+        .map(|(k, (sig, lvl, e))| s.analog().watch(sig, *lvl, *e, HOST, 0xC0DE_0000 + k as u32).unwrap())
+        .collect();
+    let mut got = vec![None; watch.len()];
+    loop {
+        match s.run_until(SimTime::from_secs_f64(until)).unwrap() {
+            Stop::Host(ev) if ev.code & 0xffff_0000 == 0xC0DE_0000 => {
+                let k = (ev.code & 0xffff) as usize;
+                got[k] = Some(ev.at.as_secs_f64());
+                s.analog().enable_watch(ids[k], false);
+                if got.iter().all(Option::is_some) {
+                    break;
+                }
+            }
+            Stop::Reached(_) => break,
+            other => panic!("{other:?}"),
+        }
     }
+    for id in ids {
+        s.analog().enable_watch(id, false);
+    }
+    got
 }
 
 fn rel(got: f64, want: f64) -> f64 {
@@ -272,4 +282,96 @@ fn shift_then_latch_follows_table_8_1() {
         0b1011_0011u8.reverse_bits().reverse_bits()
     );
     assert_eq!(reading(&mut s, "U1", "violations"), 0.0);
+}
+
+/// Timing at `vcc` with `cl` on QA and QH' (and RL = 1 kΩ plus `cl` on QB
+/// to GND and QC to VCC, for ten and tdis), in ns:
+/// [SRCLK→QH' tPLH, RCLK→QA tPLH, QA tr, SRCLR→QH' tPHL, RCLK→QA tPHL, QA tf,
+///  tPHZ (QB), tPZH (QB), tPLZ (QC), tPZL (QC)].
+fn timing(vcc: f64, cl: f64) -> Vec<f64> {
+    let sp = 500e-9;
+    let clocks: Vec<f64> = (0..8).map(|k| sp * (k + 1) as f64).collect();
+    let r1 = 4.5e-6;
+    let (oe1, oe2) = (4.7e-6, 4.9e-6);
+    let clr = 5.1e-6;
+    let r2 = 5.5e-6;
+    let (oe3, oe4) = (5.8e-6, 6.0e-6);
+    let deck = format!(
+        "VSER ser 0 DC {vcc}\n{}{}{}{}CA qa 0 {cl:e}\nCP qhp 0 {cl:e}\nCB qb 0 {cl:e}\nRB qb 0 1k\nCC qc 0 {cl:e}\nRC qc vcc 1k\n",
+        pulses("srclk", vcc, &clocks, sp / 2.0),
+        pulses("rclk", vcc, &[r1, r2], 100e-9),
+        pwl("srclr", vcc, true, &[clr]),
+        pwl("oe", vcc, false, &[oe1, oe2, oe3, oe4]),
+    );
+    let mut s = session(vcc, &deck, false, 5e-9);
+    let h = vcc / 2.0;
+    let in50 = 3e-9;
+    let ns = |t: Option<f64>, t0: f64| (t.expect("crossing") - t0 - in50) * 1e9;
+    let t8 = clocks[7];
+    let a = crossings(&mut s, t8 - 1e-9, t8 + 300e-9, &[("v(qhp)", h, Edge::Rising)]);
+    let b = crossings(
+        &mut s,
+        r1 - 1e-9,
+        r1 + 300e-9,
+        &[
+            ("v(qa)", h, Edge::Rising),
+            ("v(qa)", 0.1 * vcc, Edge::Rising),
+            ("v(qa)", 0.9 * vcc, Edge::Rising),
+        ],
+    );
+    s.run_until(SimTime::from_secs_f64(oe1 - 2e-9)).unwrap();
+    let voh = s.value("v(qb)").unwrap();
+    let c = crossings(
+        &mut s,
+        oe1 - 1e-9,
+        oe1 + 190e-9,
+        &[("v(qb)", voh - 0.1 * vcc, Edge::Falling)],
+    );
+    let d = crossings(&mut s, oe2 - 1e-9, oe2 + 190e-9, &[("v(qb)", h, Edge::Rising)]);
+    let e = crossings(&mut s, clr - 1e-9, clr + 300e-9, &[("v(qhp)", h, Edge::Falling)]);
+    let f = crossings(
+        &mut s,
+        r2 - 1e-9,
+        r2 + 290e-9,
+        &[
+            ("v(qa)", h, Edge::Falling),
+            ("v(qa)", 0.9 * vcc, Edge::Falling),
+            ("v(qa)", 0.1 * vcc, Edge::Falling),
+        ],
+    );
+    s.run_until(SimTime::from_secs_f64(oe3 - 2e-9)).unwrap();
+    let vol = s.value("v(qc)").unwrap();
+    let g = crossings(
+        &mut s,
+        oe3 - 1e-9,
+        oe3 + 190e-9,
+        &[("v(qc)", vol + 0.1 * vcc, Edge::Rising)],
+    );
+    let k = crossings(&mut s, oe4 - 1e-9, oe4 + 190e-9, &[("v(qc)", h, Edge::Falling)]);
+    vec![
+        ns(a[0], t8),
+        ns(b[0], r1),
+        (b[2].unwrap() - b[1].unwrap()) * 1e9,
+        ns(e[0], clr),
+        ns(f[0], r2),
+        (f[2].unwrap() - f[1].unwrap()) * 1e9,
+        ns(c[0], oe1),
+        ns(d[0], oe2),
+        ns(g[0], oe3),
+        ns(k[0], oe4),
+    ]
+}
+
+#[test]
+fn dbg_timing() {
+    for cl in [50e-12, 150e-12] {
+        for vcc in [2.0, 4.5, 6.0] {
+            let t = timing(vcc, cl);
+            eprintln!(
+                "CL {:.0} pF VCC {vcc}: {}",
+                cl * 1e12,
+                t.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ")
+            );
+        }
+    }
 }
