@@ -1,0 +1,157 @@
+# SN74HC14N hex Schmitt-trigger inverter.
+# Datasheet: TI SN74HC14 SCLS085L (December 1982, revised February 2025): section 5 pin functions, the
+# recommended operating conditions, electrical and switching characteristics
+# (74 columns, 25 °C; switching with CL = 50 pF, Figure 7-1).
+# VT+ and VT- are quadratics through the table typicals at 2, 4.5 and 6 V
+# (1.2/2.5/3.3 V and 0.6/1.6/2.0 V). Outputs as the SN74HC04 (same table);
+# the delay law (td_a, td_c) is refitted to the HC14 tpd, 55/12/11 ns, as a
+# compromise across the three supplies: 48.8/12.7/9.8 ns; the edge is kept.
+# Ohmforge's own fit of the behavioural gate (of-analog CmosGate, see
+# crates/of-analog/src/devices/cmos.rs and docs/design/component-packs.md):
+# - Output transistors: level-1 square law with mobility degradation,
+#   least-squares fitted to the SN74HC04 Figures 6-1 (VOH) and 6-2 (VOL) at
+#   2, 4.5 and 6 V (six traced points each; within 1 % for the NMOS, 4 % for
+#   the PMOS). The table's typical VOL (0.17 V at 4 mA, 4.5 V) is above
+#   Figure 6-2 (0.115 V); the fit follows the figure and stays inside the
+#   table's limits. The SN74HC00 and SN74HC14 share the output table.
+# - Internal time constants: tau = a·VCC/(VCC − vti)^al + c for the delay
+#   and the edge, fitted by simulating the Figure 7-1 load (CL = 50 pF) to
+#   the table's typical tpd and tt at 2, 4.5 and 6 V (the HC04's: tpd
+#   43.8/10.0/7.3 ns against 45/9/8, tt 38.6/8.2/5.8 ns against 38/8/6).
+# - Switching point VCC/2 with a 2 %·VCC width (assumed: the datasheet
+#   gives only VIL max 0.3·VCC and VIH min 0.7·VCC).
+# - Ci 3 pF per input. Cpd 20 pF per gate: the output stage's crowbar
+#   current already draws 7.7 pF·VCC per cycle (5 V, 6 ns input edges), so
+#   the internal switching charge cpd is 12.3 pF; together 19.9 pF. Static
+#   ICC is 0 (only a 2 uA maximum is given).
+# - Clamp diodes on every input and output to both rails: assumed values
+#   (is 1e-14 A, rs 5 ohm); the datasheet gives only the ±20 mA rating.
+format = 1
+
+[part]
+id = "ti.sn74hc14n"
+name = "SN74HC14N hex Schmitt-trigger inverter"
+category = "ic/logic"
+datasheet = "https://www.ti.com/lit/ds/symlink/sn74hc14.pdf"
+model = "rust:cmos-gate"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.logic", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "1A"
+kind = "input"
+[[pin]]
+number = "2"
+name = "1Y"
+kind = "output"
+[[pin]]
+number = "3"
+name = "2A"
+kind = "input"
+[[pin]]
+number = "4"
+name = "2Y"
+kind = "output"
+[[pin]]
+number = "5"
+name = "3A"
+kind = "input"
+[[pin]]
+number = "6"
+name = "3Y"
+kind = "output"
+[[pin]]
+number = "7"
+name = "GND"
+kind = "power"
+[[pin]]
+number = "8"
+name = "4Y"
+kind = "output"
+[[pin]]
+number = "9"
+name = "4A"
+kind = "input"
+[[pin]]
+number = "10"
+name = "5Y"
+kind = "output"
+[[pin]]
+number = "11"
+name = "5A"
+kind = "input"
+[[pin]]
+number = "12"
+name = "6Y"
+kind = "output"
+[[pin]]
+number = "13"
+name = "6A"
+kind = "input"
+[[pin]]
+number = "14"
+name = "VCC"
+kind = "power"
+
+[electrical]
+vcc = { min = 2.0, typ = 5.0, max = 6.0, unit = "V", note = "6.3" }
+vih = { min = 3.15, unit = "V", note = "VCC = 4.5 V (1.5 at 2 V, 4.2 at 6 V); 6.3" }
+vil = { max = 1.35, unit = "V", note = "VCC = 4.5 V (0.5 at 2 V, 1.8 at 6 V); 6.3" }
+voh = { min = 3.98, typ = 4.3, unit = "V", note = "VCC = 4.5 V, IOH = -4 mA (5.8 at 6 V, -5.2 mA)" }
+vol = { typ = 0.17, max = 0.26, unit = "V", note = "VCC = 4.5 V, IOL = 4 mA (0.15 at 6 V, 5.2 mA)" }
+icc = { max = 2e-6, unit = "A", note = "VCC = 6 V, IO = 0" }
+ci = { typ = 3e-12, max = 10e-12, unit = "F" }
+cpd = { typ = 20e-12, unit = "F", note = "per gate, no load" }
+vt_pos = { min = 1.55, typ = 2.5, max = 3.13, unit = "V", note = "VCC = 4.5 V (1.2 at 2 V, 3.3 at 6 V)" }
+vt_neg = { min = 0.9, typ = 1.6, max = 2.45, unit = "V", note = "VCC = 4.5 V (0.6 at 2 V, 2.0 at 6 V)" }
+tpd = { typ = 12e-9, max = 25e-9, unit = "s", note = "VCC = 4.5 V (55 ns at 2 V, 11 ns at 6 V)" }
+tt = { typ = 8e-9, max = 15e-9, unit = "s", note = "VCC = 4.5 V (38 ns at 2 V, 6 ns at 6 V)" }
+
+[analog]
+kind = "hc_gates"
+pins = ["1A", "1Y", "2A", "2Y", "3A", "3Y", "GND", "4Y", "4A", "5Y", "5A", "6Y", "6A", "VCC"]
+[analog.params]
+inputs = { typ = 1.0, note = "six Schmitt inverters" }
+schmitt = { typ = 1.0 }
+vtp0 = { typ = 0.19, unit = "V" }
+vtp1 = { typ = 0.498333 }
+vtp2 = { typ = 0.0033333, unit = "1/V" }
+vtn0 = { typ = -0.5, unit = "V" }
+vtn1 = { typ = 0.616667 }
+vtn2 = { typ = -0.0333333, unit = "1/V" }
+td_a = { typ = 5.0e-9, unit = "s", note = "delay time constant scale (HC14 tpd fit)" }
+td_c = { typ = 1.5e-9, unit = "s" }
+kn = { typ = 14.285e-3, unit = "A/V²", note = "pull-down NMOS, Figure 6-2 fit" }
+thetan = { typ = 0.13964, unit = "1/V" }
+vton = { typ = 0.7254, unit = "V" }
+kp = { typ = 7.4131e-3, unit = "A/V²", note = "pull-up PMOS, Figure 6-1 fit" }
+thetap = { typ = 0.0, unit = "1/V" }
+vtop = { typ = 1.1612, unit = "V" }
+vm = { typ = 0.5, note = "switching point / VCC (assumed)" }
+vw = { typ = 0.02, note = "switching width / VCC (assumed)" }
+tr_a = { typ = 6.532e-9, unit = "s", note = "edge time constant scale" }
+tr_c = { typ = 0.390e-9, unit = "s" }
+vti = { typ = 0.768, unit = "V", note = "supply law threshold" }
+al = { typ = 1.602, note = "supply law exponent" }
+ci = { typ = 3e-12, unit = "F", note = "input capacitance" }
+cpd = { typ = 12.3e-12, unit = "F", note = "internal switching charge per gate (Cpd 20 pF less the output crowbar)" }
+icc = { typ = 0.0, unit = "A" }
+clamp_is = { typ = 1e-14, unit = "A", note = "assumed" }
+clamp_rs = { typ = 5.0, unit = "Ω", note = "assumed" }
+
+[[variant]]
+label = "SN74HC14N, PDIP-14"
+mpn = "SN74HC14N"
+manufacturer = "Texas Instruments"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "74HC14"
+body = [0.0, 0.0, 104.0, 176.0]
+# A box takes its pins (and their labels) from the placement.

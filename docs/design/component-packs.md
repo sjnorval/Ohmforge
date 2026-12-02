@@ -45,6 +45,7 @@ A symbol is TOML shape data drawn by one shared painter (`of-ui` `pack_symbol`),
 - **`npn` / `pnp` symbols**: the existing `npn` / `pnp` kinds (of-analog's SPICE3 Gummel-Poon BJT, pins `[C, B, E]`, every parameter including `xtf`/`itf`/`vtf`, `tr` and `eg`/`xti`/`xtb` from the pack) gain the symbol classes `npn` / `pnp`, drawn from collector to emitter. First datasheet parts: `onsemi.2n3904`, `onsemi.p2n2222a`, `onsemi.bc547b`.
 - **`motor`** (`analog.motor`): of-analog's `DcMotor`, a brushed permanent-magnet DC motor between pins `[+, -]`. The armature is a branch `i(<ref>)` with `V = R·i + L·di/dt + Vb·s(i) + Ke·ω`, and the shaft an internal node `<ref>#w` whose value is the speed in rad/s, with `J·dω/dt = Kt·i − Tc·s(ω) − B·ω − T_load` (Kt = Ke in SI units; `s` is a smooth sign, rounded over 10 mA and 1 rad/s, so the brush drop and dry friction reverse with direction). Probes `w(<ref>)`, `rpm(<ref>)` and `torque(<ref>)`. `load` (N·m, opposing forward rotation) and `j_load` (kg·m², extra inertia) are placement and host parameters. First part: `mabuchi.fa-130ra-2270`.
 - **`half_h`** (`analog.driver`): a quad half-H driver in the L293D / SN754410 pinout (16 pins in datasheet order). Each channel is an of-analog `HalfH` (`<ref>.ch1` to `.ch4`): a TTL input comparator, three internal state nodes for the propagation delay (`td_up`/`td_dn`), the output edge (`tt`) and the enable, and a push-pull follower output whose source is two junctions (`is_h`) and whose sink is one junction plus `rl`, both capped at the drive limit `ipk`. The followers leave a dead band, so a channel cannot shoot through. Clamp diodes `<ref>.chN.dh`/`.dl` use the pack's `clamp_*` diode parameters, and the ground pins are tied by 1 mΩ. Quiescent ICC1/ICC2 depend on each channel's state. Pins that share a net report their current once. First part: `ti.l293dne`.
+- **`hc_gates`** (`analog.logic`): a 14-pin 74HC package (GND 7, VCC 14, pins in datasheet order) of six inverters (`inputs` = 1; `schmitt` = 1 for the 74HC14) or four two-input NANDs (`inputs` = 2). Each gate is an of-analog `CmosGate` (`<ref>.g1`, `<ref>.g2`, ...): an input comparator at `vm·VCC` (a Schmitt input switches at VT+ or VT−, quadratics in VCC); internal delay and edge nodes whose time constants follow the supply; and a square-law PMOS/NMOS output stage with mobility degradation. Each input has its capacitance `ci`, every pin has clamp diodes to both rails, and each gate's internal switching charge (`cpd`) is drawn from VCC. First parts: `ti.sn74hc04n`, `ti.sn74hc00n` and `ti.sn74hc14n`.
 
 All of them report terminal currents that sum to zero (`of-engine/tests/pack_parts.rs`).
 
@@ -181,6 +182,39 @@ Source: TI SLRS008D (revised January 2016), sections 5 (pins), 6.3, 6.5 and 6.6 
 | Function table | A H/L → Y H/L; EN L → Z | same (Z leaks under 1 µA) | exact |
 
 Not on the datasheet, so assumed: the input threshold, the enable timing (it follows with `tt`), the sink's junction `is_l`, the clamp `is`, and the drive limit (the 1.2 A peak rating). The datasheet gives no dead time. The follower's dead band prevents shoot-through within a channel, and across an H-bridge tPHL is about 400 ns shorter than tPLH. An H-bridge of channels 1 and 2 on the FA-130 at VCC2 = 4.5 V runs both ways symmetrically, brakes and coasts. Disabling it under 0.44 A clamps the kick to −1.10 V and VCC2 + 1.10 V. The behavioural channel has no SPICE equivalent, so `to_spice` writes it as a comment.
+
+## Fit record: SN74HC04, SN74HC00 and SN74HC14
+
+Sources (TI): SN74HC04 SCLS078H (April 2021), SN74HC00 SCLS181H (August 2021) and SN74HC14 SCLS085L (February 2025), all with 74-column typicals at 25 °C and switching measured with CL = 50 pF (Figure 7-1). The three datasheets share the output table. Only the HC04 has output curves (Figures 6-1, 6-2), so its output fit serves all three. Benches: `of-components/tests/hc_logic_datasheet.rs` and `of-engine/tests/motor_parts.rs` (an HC04 chain, pin currents balance).
+
+Output transistors, least squares on six traced points per figure at 2, 4.5 and 6 V (`fit/hc/fitout.py` in the working notes): NMOS `kn` 14.28 mA/V², `thetan` 0.140 /V, `vton` 0.725 V (within 1 %); PMOS `kp` 7.41 mA/V², `thetap` 0, `vtop` 1.161 V (within 4 %).
+
+| Quantity | Datasheet | Model | Tolerance |
+| --- | --- | --- | --- |
+| VCC − VOH at 1.5 mA (2 V) / 4 mA (4.5 V) / 5.5 mA (6 V), Fig 6-1 | 0.28 / 0.17 / 0.15 V | within 5 % / 0.166 / 0.156 V (mid-current points too) | ±5 % |
+| VOL at the same currents, Fig 6-2 | 0.100 / 0.115 / 0.128 V | within 5 % / 0.115 / 0.128 V | ±5 % |
+| VOH, VOL at 20 µA; at 4 mA (4.5 V) and 5.2 mA (6 V) | ≥ VCC − 0.1, ≤ 0.1; ≥ 3.98 / 5.48, ≤ 0.26 V | inside | limits |
+| VIL max / VIH min at 2, 4.5, 6 V | 0.5 / 1.5, 1.35 / 3.15, 1.8 / 4.2 V | low / high | limits |
+| HC14 VT+ at 2 / 4.5 / 6 V | 1.2 / 2.5 / 3.3 V | within 5 % / 2.48 / 3.27 V (quadratic through the typicals) | ±5 % |
+| HC14 VT− | 0.6 / 1.6 / 2.0 V | within 5 % / 1.62 / 2.03 V | ±5 % |
+| HC04, HC00 tpd at 2 / 4.5 / 6 V | 45 / 9 / 8 ns | 43.8 / 10.0 / 7.3 ns | ±15 % |
+| tt (all three) | 38 / 8 / 6 ns | 38.6 / 8.2 / 5.8 ns | ±15 % |
+| HC14 tpd | 55 / 12 / 11 ns | 48.8 / 12.7 / 9.8 ns | ±15 % |
+| Supply charge per unloaded cycle, 5 V | Cpd 20 pF × VCC | 19.9 pF × VCC | ±5 % |
+
+The timing law is `τ = a·VCC/(VCC − vti)^al + c`, one law each for the delay and the edge (`vti` 0.768 V, `al` 1.60). It is fitted by simulating the Figure 7-1 load (`fit/hc/fit3.py`). The typicals are whole nanoseconds, and the table's 9 ns at 4.5 V and 8 ns at 6 V are closer together than such a law allows while it also gives 45 ns at 2 V. Hence the ±15 %. Conflicts: the table's typical VOL (0.17 V at 4 mA, 4.5 V) is above Figure 6-2 (0.115 V), and Figure 6-4 (tpd against VCC: about 33 / 13 ns at 2 / 4.5 V) disagrees with the switching table. The fit follows the figure for the outputs and the table for timing, and stays inside every limit. Assumed: the switching point VCC/2 and its 2 % width, the clamp diodes (`is` 1e-14 A, `rs` 5 Ω; only the ±20 mA rating is given), and static ICC 0 (only a 2 µA maximum is given). Cpd: the output's crowbar current already draws about 7.7 pF × VCC per cycle (5 V, 6 ns input edges), so the internal `cpd` is 12.3 pF. The behavioural gates have no SPICE equivalent; `to_spice` writes them as comments.
+
+## Mixed-signal boundary (74HC595 and other sequential logic)
+
+`of-digital` is still only a four-state `Logic` enum, so there is no event-driven digital engine to hand sequential parts to. The design:
+
+- **Combinational logic stays analog** (`hc_gates`, `CmosGate`): a gate is cheap, its output edge depends on its load and supply as the datasheet says it should, and it needs no events. Its internal state nodes are solver unknowns, so the transient's error control places the time points.
+- **Sequential parts are components**, the same boundary the ESP32-C3 GPIO already uses. The 74HC595 would be a `Component` with its 8-bit shift register and storage latch in Rust:
+  - **Inputs** (SER, SRCLK, RCLK, /SRCLR, /OE) are `AnalogEngine::watch` threshold crossings that send events to the component. A crossing is detected inside the analog step and its time refined to the engine's resolution. Thresholds are VIH/VIL (or VCC/2 with hysteresis), so a slow or noisy clock edge behaves as on the bench.
+  - **State changes** run in `Component::on_event` on the clock edge. Setup and hold are checked against the data input's last crossing, and violations are logged with the part's refdes.
+  - **Outputs** (QA to QH, QH′) are of-analog drivers whose level and source resistance the component sets through `EventCtx::set`, after the datasheet's tpd as a scheduled timer. A pin driver has no square-law output stage, so a 595 output would use the same output model as the gate, a `CmosGate` buffer driven by an internal level node. The gate's VOH/VOL against current, edge rate and supply dependence then carry over.
+  - **Supply current**: the outputs' and internals' charge (Cpd), drawn on each event.
+- **When `of-digital` grows an engine**, a digital net between two digital parts can skip the analog solve entirely. Analog-to-digital is then a threshold watch, and digital-to-analog a driver update. The component API above already separates the two sides, so the 595 would not change.
 
 ## Terminal currents and the integration method
 

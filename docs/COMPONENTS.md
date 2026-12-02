@@ -46,6 +46,9 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `onsemi.2n3904` | `parts/discretes/2n3904` | 2N3904 NPN, Gummel-Poon fit to onsemi 2N3904/D |
 | `onsemi.p2n2222a` | `parts/discretes/p2n2222a` | P2N2222A NPN, Gummel-Poon fit to onsemi P2N2222A/D |
 | `onsemi.bc547b` | `parts/discretes/bc547b` | BC547B NPN, Gummel-Poon fit to onsemi BC546/D |
+| `ti.sn74hc04n` | `parts/logic/sn74hc04` | SN74HC04N hex inverter, behavioural CMOS fit to TI SCLS078H |
+| `ti.sn74hc00n` | `parts/logic/sn74hc00` | SN74HC00N quad 2-input NAND, fit to TI SCLS181H |
+| `ti.sn74hc14n` | `parts/logic/sn74hc14` | SN74HC14N hex Schmitt inverter, fit to TI SCLS085L |
 | `ti.l293dne` | `parts/drivers/l293d` | L293DNE quadruple half-H driver with clamp diodes, fitted to TI SLRS008D |
 | `mabuchi.fa-130ra-2270` | `parts/motors/mabuchi-fa-130ra` | FA-130RA-2270 brushed DC motor, 1.5 V, fitted to the Mabuchi performance table |
 | `ams.ams1117-3.3` | `parts/regulators/ams1117` | AMS1117-3.3 1 A LDO macromodel (`ams1117.lib`), checked against the datasheet and ngspice |

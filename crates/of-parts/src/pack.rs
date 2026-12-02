@@ -37,6 +37,8 @@ pub const CAPABILITIES: &[&str] = &[
     "analog.motor",
     // A behavioural bipolar half-H driver (of-analog `HalfH`, L293D class).
     "analog.driver",
+    // Behavioural CMOS logic gates with analog I/O (of-analog `CmosGate`).
+    "analog.logic",
     // An in-tree Rust model (`model = "rust:..."`, no `[analog]`).
     "rust.model",
     // `[symbol]`: a schematic symbol drawn from the pack.
@@ -60,6 +62,7 @@ pub const SUPPORTED_CAPABILITIES: &[&str] = &[
     "analog.mosfet",
     "analog.motor",
     "analog.driver",
+    "analog.logic",
     "rust.model",
     "symbol.schematic",
     "currents.terminals",
@@ -381,6 +384,7 @@ impl PartFile {
             Some("nmos" | "pmos") => need.push("analog.mosfet"),
             Some("motor") => need.push("analog.motor"),
             Some("half_h") => need.push("analog.driver"),
+            Some("hc_gates") => need.push("analog.logic"),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}

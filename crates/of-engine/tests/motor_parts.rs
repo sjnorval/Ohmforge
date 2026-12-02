@@ -172,3 +172,64 @@ fn the_l293d_reports_pin_currents_that_balance() {
     assert_eq!((u[1], u[15]), (0.0, 0.0), "1A and VCC1 share the 1,2EN net");
     assert_eq!(u[4], 0.0, "GND5 shares GND4's net");
 }
+
+#[test]
+fn an_hc04_chain_reports_pin_currents_that_balance() {
+    // Six inverters in a chain from 1A = 0 on a 5 V supply: alternate
+    // outputs high and low, and the package's pin currents sum to zero.
+    let lib =
+        Arc::new(Library::load_dir(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parts")).unwrap());
+    let mut eng = EngineBuilder::new("gnd");
+    eng.net("v5");
+    let psu = BenchPsu::new(
+        "PSU",
+        SupplySettings {
+            on: true,
+            volts: 5.0,
+            series_r: 0.0,
+            current_limit: 0.1,
+            rated: None,
+        },
+    );
+    eng.add(Box::new(psu), &[("+", "v5"), ("-", "gnd")], &[("volts", 5.0)], 0)
+        .unwrap();
+    for n in ["n1", "n2", "n3", "n4", "n5"] {
+        eng.net(n);
+    }
+    let u1 = LibraryComponent::new(
+        "U1",
+        "ti.sn74hc04n",
+        Arc::clone(&lib),
+        BTreeMap::new(),
+        Corner::Typical,
+        Env::default(),
+    )
+    .unwrap();
+    let pins = [
+        ("1A", "gnd"),
+        ("1Y", "n1"),
+        ("2A", "n1"),
+        ("2Y", "n2"),
+        ("3A", "n2"),
+        ("3Y", "n3"),
+        ("GND", "gnd"),
+        ("4Y", "n4"),
+        ("4A", "n3"),
+        ("5Y", "n5"),
+        ("5A", "n4"),
+        ("6Y", "gnd"),
+        ("6A", "n5"),
+        ("VCC", "v5"),
+    ];
+    eng.add(Box::new(u1), &pins, &[], 0).unwrap();
+    let mut s = eng.elaborate().unwrap().into_session(SessionConfig::default()).unwrap();
+    s.run_until(SimTime::from_ms(1)).unwrap();
+    for (net, high) in [("n1", true), ("n2", false), ("n3", true), ("n4", false), ("n5", true)] {
+        let v = s.value(&format!("v({net})")).unwrap();
+        assert!(if high { v > 4.99 } else { v < 0.01 }, "{net} {v}");
+    }
+    assert!(s.reports_terminal_currents("U1"));
+    let u = s.terminal_currents("U1").unwrap();
+    let sum: f64 = u.iter().sum();
+    assert!(sum.abs() < 1e-9, "{u:?}");
+}

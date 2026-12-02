@@ -1,0 +1,146 @@
+# SN74HC00N quadruple 2-input NAND gate.
+# Datasheet: TI SN74HC00 SCLS181H (December 1982, revised August 2021): section 5 pin functions, the
+# recommended operating conditions, electrical and switching characteristics
+# (74 columns, 25 °C; switching with CL = 50 pF, Figure 7-1).
+# The output and timing fits are the SN74HC04 ones: the two datasheets give
+# the same output table and the same tpd and tt (45/9/8 and 38/8/6 ns).
+# Ohmforge's own fit of the behavioural gate (of-analog CmosGate, see
+# crates/of-analog/src/devices/cmos.rs and docs/design/component-packs.md):
+# - Output transistors: level-1 square law with mobility degradation,
+#   least-squares fitted to the SN74HC04 Figures 6-1 (VOH) and 6-2 (VOL) at
+#   2, 4.5 and 6 V (six traced points each; within 1 % for the NMOS, 4 % for
+#   the PMOS). The table's typical VOL (0.17 V at 4 mA, 4.5 V) is above
+#   Figure 6-2 (0.115 V); the fit follows the figure and stays inside the
+#   table's limits. The SN74HC00 and SN74HC14 share the output table.
+# - Internal time constants: tau = a·VCC/(VCC − vti)^al + c for the delay
+#   and the edge, fitted by simulating the Figure 7-1 load (CL = 50 pF) to
+#   the table's typical tpd and tt at 2, 4.5 and 6 V: tpd 43.8/10.0/7.3 ns
+#   (45/9/8), tt 38.6/8.2/5.8 ns (38/8/6).
+# - Switching point VCC/2 with a 2 %·VCC width (assumed: the datasheet
+#   gives only VIL max 0.3·VCC and VIH min 0.7·VCC).
+# - Ci 3 pF per input. Cpd 20 pF per gate: the output stage's crowbar
+#   current already draws 7.7 pF·VCC per cycle (5 V, 6 ns input edges), so
+#   the internal switching charge cpd is 12.3 pF; together 19.9 pF. Static
+#   ICC is 0 (only a 2 uA maximum is given).
+# - Clamp diodes on every input and output to both rails: assumed values
+#   (is 1e-14 A, rs 5 ohm); the datasheet gives only the ±20 mA rating.
+format = 1
+
+[part]
+id = "ti.sn74hc00n"
+name = "SN74HC00N quadruple 2-input NAND gate"
+category = "ic/logic"
+datasheet = "https://www.ti.com/lit/ds/symlink/sn74hc00.pdf"
+model = "rust:cmos-gate"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.logic", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "1A"
+kind = "input"
+[[pin]]
+number = "2"
+name = "1B"
+kind = "input"
+[[pin]]
+number = "3"
+name = "1Y"
+kind = "output"
+[[pin]]
+number = "4"
+name = "2A"
+kind = "input"
+[[pin]]
+number = "5"
+name = "2B"
+kind = "input"
+[[pin]]
+number = "6"
+name = "2Y"
+kind = "output"
+[[pin]]
+number = "7"
+name = "GND"
+kind = "power"
+[[pin]]
+number = "8"
+name = "3Y"
+kind = "output"
+[[pin]]
+number = "9"
+name = "3A"
+kind = "input"
+[[pin]]
+number = "10"
+name = "3B"
+kind = "input"
+[[pin]]
+number = "11"
+name = "4Y"
+kind = "output"
+[[pin]]
+number = "12"
+name = "4A"
+kind = "input"
+[[pin]]
+number = "13"
+name = "4B"
+kind = "input"
+[[pin]]
+number = "14"
+name = "VCC"
+kind = "power"
+
+[electrical]
+vcc = { min = 2.0, typ = 5.0, max = 6.0, unit = "V", note = "6.3" }
+vih = { min = 3.15, unit = "V", note = "VCC = 4.5 V (1.5 at 2 V, 4.2 at 6 V); 6.3" }
+vil = { max = 1.35, unit = "V", note = "VCC = 4.5 V (0.5 at 2 V, 1.8 at 6 V); 6.3" }
+voh = { min = 3.98, typ = 4.3, unit = "V", note = "VCC = 4.5 V, IOH = -4 mA (5.8 at 6 V, -5.2 mA)" }
+vol = { typ = 0.17, max = 0.26, unit = "V", note = "VCC = 4.5 V, IOL = 4 mA (0.15 at 6 V, 5.2 mA)" }
+icc = { max = 2e-6, unit = "A", note = "VCC = 6 V, IO = 0" }
+ci = { typ = 3e-12, max = 10e-12, unit = "F" }
+cpd = { typ = 20e-12, unit = "F", note = "per gate, no load" }
+tpd = { typ = 9e-9, max = 18e-9, unit = "s", note = "A or B to Y, VCC = 4.5 V (45 ns at 2 V, 8 ns at 6 V)" }
+tt = { typ = 8e-9, max = 15e-9, unit = "s", note = "VCC = 4.5 V (38 ns at 2 V, 6 ns at 6 V)" }
+
+[analog]
+kind = "hc_gates"
+pins = ["1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3A", "3B", "4Y", "4A", "4B", "VCC"]
+[analog.params]
+inputs = { typ = 2.0, note = "four NANDs" }
+td_a = { typ = 1.793e-9, unit = "s", note = "delay time constant scale" }
+td_c = { typ = 0.600e-9, unit = "s" }
+kn = { typ = 14.285e-3, unit = "A/V²", note = "pull-down NMOS, Figure 6-2 fit" }
+thetan = { typ = 0.13964, unit = "1/V" }
+vton = { typ = 0.7254, unit = "V" }
+kp = { typ = 7.4131e-3, unit = "A/V²", note = "pull-up PMOS, Figure 6-1 fit" }
+thetap = { typ = 0.0, unit = "1/V" }
+vtop = { typ = 1.1612, unit = "V" }
+vm = { typ = 0.5, note = "switching point / VCC (assumed)" }
+vw = { typ = 0.02, note = "switching width / VCC (assumed)" }
+tr_a = { typ = 6.532e-9, unit = "s", note = "edge time constant scale" }
+tr_c = { typ = 0.390e-9, unit = "s" }
+vti = { typ = 0.768, unit = "V", note = "supply law threshold" }
+al = { typ = 1.602, note = "supply law exponent" }
+ci = { typ = 3e-12, unit = "F", note = "input capacitance" }
+cpd = { typ = 12.3e-12, unit = "F", note = "internal switching charge per gate (Cpd 20 pF less the output crowbar)" }
+icc = { typ = 0.0, unit = "A" }
+clamp_is = { typ = 1e-14, unit = "A", note = "assumed" }
+clamp_rs = { typ = 5.0, unit = "Ω", note = "assumed" }
+
+[[variant]]
+label = "SN74HC00N, PDIP-14"
+mpn = "SN74HC00N"
+manufacturer = "Texas Instruments"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "74HC00"
+body = [0.0, 0.0, 104.0, 176.0]
+# A box takes its pins (and their labels) from the placement.

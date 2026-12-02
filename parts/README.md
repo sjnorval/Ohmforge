@@ -32,6 +32,9 @@ Current parts:
 | `discretes/2n3904` | `onsemi.2n3904` | 2N3904 NPN, 40 V 200 mA (Gummel-Poon fit to onsemi 2N3904/D) |
 | `discretes/2n7002` | `onsemi.2n7002` | 2N7002 N-channel MOSFET, 60 V 115 mA (level 3 fit to onsemi NDS7002A/D, with body diode and nonlinear Cgd) |
 | `discretes/bc547b` | `onsemi.bc547b` | BC547B NPN, 45 V 100 mA (Gummel-Poon fit to onsemi BC546/D) |
+| `logic/sn74hc00` | `ti.sn74hc00n` | SN74HC00N quad 2-input NAND (behavioural CMOS fit to TI SCLS181H) |
+| `logic/sn74hc04` | `ti.sn74hc04n` | SN74HC04N hex inverter (fit to TI SCLS078H) |
+| `logic/sn74hc14` | `ti.sn74hc14n` | SN74HC14N hex Schmitt inverter (fit to TI SCLS085L) |
 | `drivers/l293d` | `ti.l293dne` | L293DNE quadruple half-H driver, 600 mA (behavioural fit to TI SLRS008D) |
 | `motors/mabuchi-fa-130ra` | `mabuchi.fa-130ra-2270` | FA-130RA-2270 brushed DC motor, 1.5 V (fit to the Mabuchi performance table) |
 | `discretes/p2n2222a` | `onsemi.p2n2222a` | P2N2222A NPN, 40 V 600 mA (Gummel-Poon fit to onsemi P2N2222A/D) |

@@ -31,10 +31,13 @@
 //! floating TTL input pulls itself towards its threshold.
 
 use std::collections::BTreeMap;
-use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use crate::circuit::{Device, LoadCtx, Mode, Setup, Var};
 use crate::matrix::Slot;
+
+use super::dual::Dual as D;
+
+type Dual = D<N>;
 
 /// Thermal voltage at 300.15 K (V).
 const VT: f64 = 0.025_864;
@@ -58,111 +61,6 @@ const D: usize = 6;
 const R: usize = 7;
 const E: usize = 8;
 const M: usize = 9;
-
-/// A value and its derivatives with respect to the local unknowns.
-#[derive(Debug, Clone, Copy)]
-struct Dual {
-    v: f64,
-    d: [f64; N],
-}
-
-impl Dual {
-    fn c(v: f64) -> Self {
-        Self { v, d: [0.0; N] }
-    }
-    fn var(v: f64, k: usize) -> Self {
-        let mut d = [0.0; N];
-        d[k] = 1.0;
-        Self { v, d }
-    }
-    fn map(self, f: f64, df: f64) -> Self {
-        let mut d = self.d;
-        for x in &mut d {
-            *x *= df;
-        }
-        Self { v: f, d }
-    }
-    fn exp_lim(self) -> Self {
-        if self.v <= EXP_MAX {
-            let e = self.v.exp();
-            self.map(e, e)
-        } else {
-            let e = EXP_MAX.exp();
-            self.map(e * (1.0 + self.v - EXP_MAX), e)
-        }
-    }
-    fn sqrt(self) -> Self {
-        let s = self.v.sqrt();
-        self.map(s, 0.5 / s)
-    }
-    /// Logistic `1 / (1 + exp(−x))`.
-    fn sigmoid(self) -> Self {
-        let s = if self.v >= 0.0 {
-            1.0 / (1.0 + (-self.v).exp())
-        } else {
-            let e = self.v.exp();
-            e / (1.0 + e)
-        };
-        self.map(s, s * (1.0 - s))
-    }
-}
-
-impl Add for Dual {
-    type Output = Self;
-    fn add(mut self, o: Self) -> Self {
-        self.v += o.v;
-        for (a, b) in self.d.iter_mut().zip(o.d) {
-            *a += b;
-        }
-        self
-    }
-}
-impl Sub for Dual {
-    type Output = Self;
-    fn sub(self, o: Self) -> Self {
-        self + -o
-    }
-}
-impl Neg for Dual {
-    type Output = Self;
-    fn neg(self) -> Self {
-        self.map(-self.v, -1.0)
-    }
-}
-impl Mul for Dual {
-    type Output = Self;
-    fn mul(self, o: Self) -> Self {
-        let mut d = [0.0; N];
-        for (k, x) in d.iter_mut().enumerate() {
-            *x = self.d[k] * o.v + self.v * o.d[k];
-        }
-        Self { v: self.v * o.v, d }
-    }
-}
-impl Div for Dual {
-    type Output = Self;
-    fn div(self, o: Self) -> Self {
-        let mut d = [0.0; N];
-        let o2 = o.v * o.v;
-        for (k, x) in d.iter_mut().enumerate() {
-            *x = (self.d[k] * o.v - self.v * o.d[k]) / o2;
-        }
-        Self { v: self.v / o.v, d }
-    }
-}
-impl Mul<f64> for Dual {
-    type Output = Self;
-    fn mul(self, k: f64) -> Self {
-        self.map(self.v * k, k)
-    }
-}
-impl Add<f64> for Dual {
-    type Output = Self;
-    fn add(mut self, k: f64) -> Self {
-        self.v += k;
-        self
-    }
-}
 
 /// Half-H channel parameters (SI units).
 #[derive(Debug, Clone, PartialEq)]
@@ -338,14 +236,14 @@ impl HalfH {
         let b = g + r * (vs - g);
         let lim = |j: Dual, l: Dual| j * l / ((j * j + 1e-24).sqrt() + l + 1e-15);
         let drive = e * m.ipk;
-        let jh = (((b - y) * (1.0 / (2.0 * VT))).exp_lim() + -1.0) * m.is_h;
+        let jh = (((b - y) * (1.0 / (2.0 * VT))).exp_lim(EXP_MAX) + -1.0) * m.is_h;
         let ih = lim(jh, drive);
         f[VS] = f[VS] + ih;
         f[Y] = f[Y] - ih;
         let irl = (y - mm) * (1.0 / m.rl);
         f[Y] = f[Y] + irl;
         f[M] = f[M] - irl;
-        let jl = (((mm - b) * (1.0 / VT)).exp_lim() + -1.0) * m.is_l;
+        let jl = (((mm - b) * (1.0 / VT)).exp_lim(EXP_MAX) + -1.0) * m.is_l;
         let il = lim(jl, drive);
         f[M] = f[M] + il;
         f[G] = f[G] - il;
@@ -512,7 +410,7 @@ mod tests {
     fn dual_numbers_differentiate() {
         let x = Dual::var(0.3, 0);
         let y = Dual::var(2.0, 1);
-        let f = (x * y).exp_lim() / (y + 1.0) + (x * 4.0).sigmoid() - (y * y + 1.0).sqrt();
+        let f = (x * y).exp_lim(EXP_MAX) / (y + 1.0) + (x * 4.0).sigmoid() - (y * y + 1.0).sqrt();
         let h = 1e-7;
         let g = |x: f64, y: f64| (x * y).exp() / (y + 1.0) + 1.0 / (1.0 + (-4.0 * x).exp()) - (y * y + 1.0).sqrt();
         assert!((f.v - g(0.3, 2.0)).abs() < 1e-12);

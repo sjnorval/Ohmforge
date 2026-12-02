@@ -289,12 +289,13 @@ impl Component for LibraryComponent {
                 | "photodiode"
                 | "motor"
                 | "half_h"
+                | "hc_gates"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" => self.instance.clone(),
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" => self.instance.clone(),
             _ => None,
         }
     }
@@ -372,6 +373,21 @@ impl Component for LibraryComponent {
                 ];
                 for (k, pin) in self.info.pins.iter().enumerate() {
                     if let Some(net) = self.pin_nets.get(&pin.name) {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
+                    }
+                }
+            }
+            "hc_gates" => {
+                // Every gate, clamp diode and input capacitor at each pin's
+                // net; pins that share a net report once, on the first.
+                let name = self.instance.as_deref().unwrap_or("");
+                let nand = self.info.pins.iter().any(|p| p.name == "1B");
+                let devices = crate::analog::hc_gate_devices(name, nand);
+                let mut seen = std::collections::BTreeSet::new();
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name)
+                        && seen.insert(net.clone())
+                    {
                         out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
                     }
                 }

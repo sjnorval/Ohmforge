@@ -49,8 +49,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use of_analog::devices::{
-    BiasedCurrentSource, Bjt, BjtModel, Capacitor, DcMotor, DcMotorModel, Diode, DiodeModel, HalfH, HalfHModel,
-    Inductor, JunctionCapacitor, MosModel, Mosfet, Resistor,
+    BiasedCurrentSource, Bjt, BjtModel, Capacitor, CmosGate, CmosGateModel, DcMotor, DcMotorModel, Diode, DiodeModel,
+    GateKind, HalfH, HalfHModel, Inductor, JunctionCapacitor, MosModel, Mosfet, Resistor,
 };
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
@@ -489,6 +489,40 @@ const KELVIN: f64 = 273.15;
 /// Lead-frame resistance between a half-H driver's ground pins (Ω).
 pub const HALF_H_FRAME: f64 = 1e-3;
 
+/// `(a, b, y)` pins of each gate of a 14-pin 74HC package: four NANDs
+/// (74HC00) or six inverters (74HC04/14; `b` repeats `a`).
+pub fn hc_gate_pins(nand: bool) -> Vec<(usize, usize, usize)> {
+    if nand {
+        vec![(1, 2, 3), (4, 5, 6), (9, 10, 8), (12, 13, 11)]
+    } else {
+        [(1, 2), (3, 4), (5, 6), (9, 8), (11, 10), (13, 12)]
+            .into_iter()
+            .map(|(a, y)| (a, a, y))
+            .collect()
+    }
+}
+
+/// Solver devices of an `hc_gates` placement named `name` (lower case).
+pub fn hc_gate_devices(name: &str, nand: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    for (k, (a, b, _)) in hc_gate_pins(nand).into_iter().enumerate() {
+        let g = format!("{name}.g{}", k + 1);
+        let mut tags = vec!["a", "y"];
+        if b != a {
+            tags.push("b");
+        }
+        out.push(g.clone());
+        for t in tags {
+            out.push(format!("{g}.{t}h"));
+            out.push(format!("{g}.{t}l"));
+            if t != "y" {
+                out.push(format!("{g}.{t}c"));
+            }
+        }
+    }
+    out
+}
+
 /// Solver devices of a `half_h` placement named `name` (lower case).
 pub fn half_h_devices(name: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -650,6 +684,61 @@ pub fn add_placement(
             note(&mut warnings, unknown);
             let area = r.get("area").unwrap_or(1.0);
             c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
+            name
+        }
+        "hc_gates" => {
+            // A 14-pin 74HC gate package (pins in datasheet order 1 to 14,
+            // GND 7, VCC 14): six inverters (`inputs` = 1, `schmitt` = 1 for
+            // the 74HC14) or four two-input NANDs (`inputs` = 2). Each input
+            // has its capacitance `ci` and every input and output its clamp
+            // diodes (`clamp_*`) to both rails.
+            let all = r.all(&[]);
+            let (clamp, rest): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                all.into_iter().partition(|(k, _)| k.starts_with("clamp_"));
+            let inputs = rest.get("inputs").copied().unwrap_or(1.0);
+            let schmitt = rest.get("schmitt").copied().unwrap_or(0.0) != 0.0;
+            let ci = rest.get("ci").copied().unwrap_or(0.0);
+            let rest: BTreeMap<String, f64> = rest
+                .into_iter()
+                .filter(|(k, _)| !["schmitt", "ci", "tnom"].contains(&k.as_str()))
+                .collect();
+            let kind = match (inputs as u32, schmitt) {
+                (2, _) => GateKind::Nand,
+                (_, true) => GateKind::SchmittNot,
+                _ => GateKind::Not,
+            };
+            let (gm, unknown) = CmosGateModel::from_params(kind, &rest);
+            note(&mut warnings, unknown);
+            let clamp: BTreeMap<String, f64> = clamp
+                .into_iter()
+                .map(|(k, v)| (k.trim_start_matches("clamp_").to_owned(), v))
+                .collect();
+            let (dm, unknown) = DiodeModel::from_params(&with_tnom(clamp));
+            note(
+                &mut warnings,
+                unknown.into_iter().map(|k| format!("clamp_{k}")).collect(),
+            );
+            let n = |pin: usize| nodes[pin - 1];
+            let (vcc, gnd) = (n(14), n(7));
+            for (k, (a, b, y)) in hc_gate_pins(kind == GateKind::Nand).into_iter().enumerate() {
+                let gname = format!("{name}.g{}", k + 1);
+                c.add(CmosGate::new(&gname, [n(a), n(b), n(y), vcc, gnd], gm.clone()))?;
+                let mut pins = vec![("a", a), ("y", y)];
+                if b != a {
+                    pins.push(("b", b));
+                }
+                for (tag, pin) in pins {
+                    c.add(
+                        Diode::new(&format!("{gname}.{tag}h"), n(pin), vcc, dm.clone(), 1.0, false).with_temp(temp_k),
+                    )?;
+                    c.add(
+                        Diode::new(&format!("{gname}.{tag}l"), gnd, n(pin), dm.clone(), 1.0, false).with_temp(temp_k),
+                    )?;
+                    if tag != "y" && ci > 0.0 {
+                        c.add(Capacitor::new(&format!("{gname}.{tag}c"), n(pin), gnd, ci, None))?;
+                    }
+                }
+            }
             name
         }
         "half_h" => {
@@ -1030,6 +1119,10 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
                 }
                 writeln!(cards, "D{name} {nets} m{name}\nI{name}_ph {k} {a} {iph:e}")
             }
+            "hc_gates" => writeln!(
+                cards,
+                "* {name}: 74HC gates (of-analog CmosGate, behavioural) on {nets}: no SPICE equivalent, not exported"
+            ),
             "half_h" => writeln!(
                 cards,
                 "* {name}: half-H driver (of-analog HalfH, behavioural) on {nets}: no SPICE equivalent, not exported"
