@@ -33,8 +33,20 @@ pub fn rating_warning(status: &SupplyStatus, set: &SupplySettings, rail: &[RailP
             set.volts
         ));
     }
+    // The output left the range though the set point is inside it: say
+    // why, from the mode and the side (no live reading, so the text holds
+    // still while it is latched).
     status.outside_rated.then(|| {
-        format!("PSU output is outside the rated supply of {list} (current limit or off); behaviour outside the rating is not modelled")
+        let why = match status.mode {
+            SupplyMode::Cc => format!(
+                "PSU current limit ({:.0} mA) pulled the output below",
+                set.current_limit * 1e3
+            ),
+            _ if status.volts > hi => "PSU output rose above".to_owned(),
+            SupplyMode::Off => "PSU is off: its output is below".to_owned(),
+            SupplyMode::Cv => "PSU output fell below".to_owned(),
+        };
+        format!("{why} the rated supply of {list}; behaviour outside the rating is not modelled")
     })
 }
 
@@ -49,7 +61,7 @@ pub fn mode_label(mode: SupplyMode) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{SupplySettings, SupplyStatus, rating_warning};
+    use super::{SupplyMode, SupplySettings, SupplyStatus, rating_warning};
     use of_circuit::library::RailPart;
 
     fn part(reference: &str, id: &str, min: f64, max: f64) -> RailPart {
@@ -86,7 +98,20 @@ mod tests {
             outside_rated: true,
             ..ok
         };
-        assert!(rating_warning(&sag, &set(5.0), &ne555).unwrap().contains("U2 ti.ne555"));
+        let w = rating_warning(&sag, &set(5.0), &ne555).unwrap();
+        assert!(w.contains("U2 ti.ne555") && w.contains("fell below"), "{w}");
+        // A motor's start-up inrush at the current limit: the cause is named.
+        let cc = SupplyStatus {
+            mode: SupplyMode::Cc,
+            volts: 1.27,
+            outside_rated: true,
+            ..ok
+        };
+        let w = rating_warning(&cc, &set(5.0), &ne555).unwrap();
+        assert!(
+            w.contains("current limit (") && w.contains("pulled the output below"),
+            "{w}"
+        );
         let mixed = [part("U1", "espressif.esp32-c3", 3.0, 3.6), ne555[0].clone()];
         let w = rating_warning(&ok, &set(3.3), &mixed).unwrap();
         assert!(
