@@ -733,6 +733,33 @@ mod tests {
         assert!(cap <= crate::trace::MAX_TRACE_SAMPLES);
     }
 
+    /// At 1x the LED blink demo keeps pace with the wall clock, so its
+    /// 500 ms on, 500 ms off shows as a 1 Hz blink on screen. Release
+    /// builds check the pace; debug builds only report it.
+    #[test]
+    fn blink_plays_at_wall_clock_speed() {
+        use super::Command;
+
+        let live = super::LiveSession::start(DemoKind::Blink);
+        live.send(Command::SetPlaying(true));
+        let first = wait_for(&live, |s| s.time > 0.05);
+        assert_eq!(first.error, None);
+        let (t0, w0) = (live.snapshot().time, Instant::now());
+        std::thread::sleep(Duration::from_millis(1500));
+        let snap = live.snapshot();
+        let rate = (snap.time - t0) / w0.elapsed().as_secs_f64();
+        eprintln!(
+            "blink live: {rate:.3} sim-s per wall-s (capacity {:.2}x, lagging {})",
+            snap.rt_factor, snap.lagging
+        );
+        assert!(rate > 0.0, "blink did not advance");
+        #[cfg(not(debug_assertions))]
+        {
+            assert!((0.9..1.1).contains(&rate), "blink plays at {rate:.3}x, not 1x");
+            assert!(!snap.lagging, "blink lags the wall clock at 1x");
+        }
+    }
+
     /// Wait (up to 60 s wall) for `done`, returning the last snapshot.
     fn wait_for(live: &super::LiveSession, done: impl Fn(&super::Snapshot) -> bool) -> super::Snapshot {
         let t0 = Instant::now();

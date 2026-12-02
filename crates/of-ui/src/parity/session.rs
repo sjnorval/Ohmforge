@@ -17,7 +17,7 @@ use crate::adc_pwm::{self, PwmKind};
 use crate::button::{self, ButtonKind};
 use crate::session_sim::SessionSim;
 
-const BLINKY: &[u8] = include_bytes!("../../../../firmware/esp32c3-blinky/blinky.elf");
+const BLINK: &[u8] = include_bytes!("../../../../firmware/esp32c3-blink-1hz/blink_1hz.elf");
 const R_SERIES: f64 = 330.0;
 
 pub(crate) fn parts_dir() -> std::path::PathBuf {
@@ -165,7 +165,7 @@ pub(crate) fn build(demo: Demo) -> Result<Session, String> {
     let (places, max_step) = match demo {
         Demo::Blink => {
             let mut p = led_and_psu("R1");
-            p.push(chip(Firmware::Elf(BLINKY.to_vec()), &["GPIO8"], &[]));
+            p.push(chip(Firmware::Elf(BLINK.to_vec()), &["GPIO8"], &[]));
             (p, 5e-6)
         }
         Demo::Dimmer | Demo::Fade => {

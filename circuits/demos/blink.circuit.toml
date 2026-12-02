@@ -3,17 +3,17 @@ format = 1
 [circuit]
 name = "LED blink"
 ground = "gnd"
-description = "ESP32-C3 GPIO8 blinks a red LED through 330 ohm from the bench PSU (bare-metal blinky ELF). The ESP32-C3 draws 23 mA from 3V3 (quiescent_a; datasheet v2.5 Table 5-8, CPU running at 160 MHz)."
+description = "ESP32-C3 GPIO8 blinks a red LED through 330 ohm from the bench PSU at 1 Hz: 500 ms on, 500 ms off (bare-metal blink ELF, SYSTIMER interrupt). The ESP32-C3 draws 16 mA from 3V3 (quiescent_a; datasheet v2.5 Table 5-8, CPU idle in wfi at 160 MHz)."
 
 [[component]]
 ref = "U1"
 part = "espressif.esp32-c3"
 at = [18, 49]
-params = { quiescent_a = 0.023 }
+params = { quiescent_a = 0.016 }
 
 [component.firmware]
-app = "../../firmware/esp32c3-blinky/blinky.elf"
-app_sha256 = "752c2c640097741d1f6e3236a5e76dfcbf74f2c69d881758f0ffce25ca0c59c5"
+app = "../../firmware/esp32c3-blink-1hz/blink_1hz.elf"
+app_sha256 = "b550b317b2d64ec099d8f3de4bfbf1260c34b58d20a9667fcfeda97c6ed3c79f"
 boot = "direct"
 
 [component.schematic]

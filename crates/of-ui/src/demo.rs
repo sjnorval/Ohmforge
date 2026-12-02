@@ -1783,9 +1783,19 @@ mod render_tests {
             assert!(started.elapsed().as_secs() < 60, "simulation did not run on");
             std::thread::sleep(Duration::from_millis(5));
         }
-        let text = frame(&mut app, Vec::new());
         let banner = format!("Viewing t = {at:.6} s (entry #{})", id.0);
-        assert!(text.iter().any(|s| s == &banner), "no banner {banner:?}");
+        // Pump frames until the overlay tessellates: at 1x the sim runs ahead
+        // in one slice, so the old wait loop no longer supplies extra frames.
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
+        assert!(seen, "no banner {banner:?} in {text:?}");
         let led = format!("LED {:.2} mA", stored.snap.led_ma);
         assert!(text.iter().any(|s| s == &led), "readout is not the snapshot's {led:?}");
         let psu = format!(
@@ -1808,9 +1818,17 @@ mod render_tests {
             app.snapshots.get(snap_id).is_none(),
             "the ring should have evicted the pinned snapshot"
         );
-        let text = frame(&mut app, Vec::new());
+        let mut text = Vec::new();
+        let mut seen = false;
+        for _ in 0..20 {
+            text = frame(&mut app, Vec::new());
+            if text.iter().any(|s| s == &banner || s.contains(&banner)) {
+                seen = true;
+                break;
+            }
+        }
         assert!(app.pin.is_some(), "eviction must not clear a held pin");
-        assert!(text.iter().any(|s| s == &banner), "banner vanished after eviction");
+        assert!(seen, "banner vanished after eviction; text={text:?}");
         assert!(text.iter().any(|s| s == &led), "readings changed after eviction");
 
         // Esc goes back to live.
@@ -2231,6 +2249,9 @@ mod render_tests {
             assert!(started.elapsed().as_secs() < 30, "no snapshots taken");
             std::thread::sleep(Duration::from_millis(5));
         }
+        // The finest time/div keeps the window to 50 µs, so live time clears
+        // it after a sliver of sim time, however slowly the runner simulates.
+        apply_time_div(&app.session, &mut app.time_div, TIME_DIVS[0]);
         app.log(Level::Info, Source::Ui, "Scope pin", None);
         let id = app.console.log.entries().last().map(|e| e.id).unwrap();
         frame(&mut app, Vec::new());
@@ -2244,13 +2265,16 @@ mod render_tests {
         frame(&mut app, Vec::new());
         assert!(app.pin.is_some());
 
+        // Each wait has its own budget, so a slow earlier phase on a busy CI
+        // runner cannot starve this one.
+        let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
-            if app.session.snapshot().time > pinned_t + window + 0.05 {
+            if app.session.snapshot().time > pinned_t + 2.0 * window {
                 break;
             }
             assert!(
-                started.elapsed().as_secs() < 50,
+                waited.elapsed().as_secs() < 60,
                 "live time did not move past the snapshot window"
             );
             std::thread::sleep(Duration::from_millis(5));
@@ -2333,12 +2357,21 @@ mod render_tests {
         let stored = Arc::clone(&app.snapshots.get(snap_id).expect("kept").value);
         let pinned_uart: String = stored.snap.uart.iter().map(|b| b.byte as char).collect();
         let before = stored.snap.uart.len();
+        // The firmware prints once per 100 ms gate of sim time, so judge the
+        // wait in sim time: a loaded runner can simulate at 0.002x real time.
+        // The wall-clock limit only catches a stalled simulation.
+        let waited = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
-            if app.session.snapshot().uart.len() > before {
+            let live = app.session.snapshot();
+            if live.uart.len() > before {
                 break;
             }
-            assert!(started.elapsed().as_secs() < 50, "UART did not grow past the snapshot");
+            assert!(
+                live.time - stored.snap.time < 0.5,
+                "UART did not grow within 0.5 s of sim time past the snapshot"
+            );
+            assert!(waited.elapsed().as_secs() < 300, "simulation stalled before UART grew");
             std::thread::sleep(Duration::from_millis(5));
         }
         app.console.select(id);

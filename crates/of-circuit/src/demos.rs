@@ -58,7 +58,7 @@ macro_rules! firmware {
 
 /// Firmware the demo files name, keyed by the path as written in them.
 pub const FIRMWARE: &[(&str, &[u8])] = firmware![
-    "esp32c3-blinky/blinky.elf",
+    "esp32c3-blink-1hz/blink_1hz.elf",
     "esp32c3-clock-counter/clock.elf",
     "esp32c3-esp-hal-adc-pwm/pot_dimmer.bin",
     "esp32c3-esp-hal-adc-pwm/led_fade.bin",
