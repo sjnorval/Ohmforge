@@ -83,12 +83,12 @@ fn library() -> Arc<Library> {
 /// U1 with the bench `deck` (which must drive `vcc`, `vm` and every input),
 /// plus the FA-130 between AO1 and AO2 when `motor`.
 fn session(deck: &str, motor: bool, max_step: f64) -> Session {
-    session_with(deck, motor.then(BTreeMap::new), max_step)
+    session_with(deck, motor.then(BTreeMap::new), max_step, SimTime::from_ns(100))
 }
 
 /// As [`session`], with the FA-130's parameters overridden by `motor`
-/// (`None`: no motor).
-fn session_with(deck: &str, motor: Option<BTreeMap<String, f64>>, max_step: f64) -> Session {
+/// (`None`: no motor) and a kernel `quantum`.
+fn session_with(deck: &str, motor: Option<BTreeMap<String, f64>>, max_step: f64, quantum: SimTime) -> Session {
     let lib = library();
     let mut eng = EngineBuilder::new("gnd");
     let nets = [
@@ -140,7 +140,7 @@ fn session_with(deck: &str, motor: Option<BTreeMap<String, f64>>, max_step: f64)
     eng.elaborate()
         .unwrap()
         .into_session(SessionConfig {
-            quantum: SimTime::from_ns(100),
+            quantum,
             max_step,
             ..SessionConfig::default()
         })
@@ -505,7 +505,15 @@ fn drives_the_fa_130_through_every_mode() {
         pwl("ain2", &[(0.0, false), (0.15, true), (0.3, true), (0.35, false)]),
         pwl("stby", &[(0.0, true), (0.5, false)]),
     );
-    let mut s = session_with(&deck, Some(BTreeMap::from([("j".to_owned(), J_LIGHT)])), 2e-4);
+    // Motor mechanical times are tens of milliseconds; a 50 µs kernel
+    // quantum (the session default) is plenty. The 100 ns quantum the
+    // timing benches use would take this 510 ms sweep tens of minutes.
+    let mut s = session_with(
+        &deck,
+        Some(BTreeMap::from([("j".to_owned(), J_LIGHT)])),
+        2e-4,
+        SimTime::from_us(50),
+    );
     let w = |s: &mut Session| s.value("w(m1)").unwrap();
     let mode = |s: &mut Session| s.readings("U1")[0].1;
     let w_cw = steady_speed(3.0);
