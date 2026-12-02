@@ -924,10 +924,13 @@ pub fn add_placement(
             // alone, every switch is off (standby).
             let all = r.all(&[]);
             let get = |k: &str, d: f64| all.get(k).copied().unwrap_or(d);
-            let mos: BTreeMap<String, f64> = ["kp", "vto", "lambda"]
+            // The body diodes are their own devices (`bd_*`, with RS), so
+            // the MOSFETs' own bulk junctions are off (`is` 0).
+            let mut mos: BTreeMap<String, f64> = ["kp", "vto", "lambda"]
                 .iter()
                 .filter_map(|k| all.get(*k).map(|v| ((*k).to_owned(), *v)))
                 .collect();
+            mos.insert("is".into(), 0.0);
             let (mm, unknown) = MosModel::from_params(1.0, &with_tnom(mos));
             note(&mut warnings, unknown);
             let bd: BTreeMap<String, f64> = all
@@ -937,8 +940,20 @@ pub fn add_placement(
             let (dm, unknown) = DiodeModel::from_params(&with_tnom(bd));
             note(&mut warnings, unknown.into_iter().map(|k| format!("bd_{k}")).collect());
             let known = [
-                "kp", "vto", "lambda", "vg", "rg_on", "rg_off", "cgs", "cgd", "rpd", "icc_a", "icc_b", "dead_hl",
-                "dead_lh", "tnom",
+                "kp",
+                "vto",
+                "lambda",
+                "vg",
+                "rg_on",
+                "rg_off",
+                "cgs",
+                "cgd",
+                "rpd",
+                "icc_a",
+                "icc_b",
+                "on_delay_hl",
+                "on_delay_lh",
+                "tnom",
             ];
             note(
                 &mut warnings,

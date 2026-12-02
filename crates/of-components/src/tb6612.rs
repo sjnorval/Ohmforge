@@ -386,8 +386,8 @@ impl Component for Tb6612 {
             time: SimTime::ZERO,
             analog: analog_id,
             id,
-            dead_hl: seconds(get("dead_hl", 50e-9)),
-            dead_lh: seconds(get("dead_lh", 230e-9)),
+            dead_hl: seconds(get("on_delay_hl", 50e-9)),
+            dead_lh: seconds(get("on_delay_lh", 230e-9)),
             generation: [0; 4],
             state: Arc::clone(&self.state),
         });

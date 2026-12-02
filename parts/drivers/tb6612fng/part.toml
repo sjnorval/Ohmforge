@@ -20,12 +20,16 @@
 #   5 V gate drive are assumed (not given).
 # - Regenerative (body) diodes: VF(U) = VF(L) = 1.0 V at 1 A; n 1 and
 #   rs 0.3 Ω assumed, is = 1 A / exp(0.7 V / Vt) = 1.73e-12 A.
-# - Dead time ("penetration protect time", design target): the conducting
-#   switch turns off at once and the other on 50 ns (output H to L) or
-#   230 ns (L to H) later.
+# - Dead time ("penetration protect time", design target): 50 ns output
+#   H to L, 230 ns L to H, taken as the span with both gates below vto.
+#   The engine turns the conducting switch off at once and the other on
+#   on_delay_* later; the gate discharge through rg_off eats into that, so
+#   on_delay_hl = 125.7 ns and on_delay_lh = 275.7 ns give 49.9 / 230.0 ns
+#   (fit/tb6612/fit.py).
 # - tr 24 ns, tf 41 ns (design target, no test circuit given): rg_on and
 #   rg_off fitted against cgs/cgd (assumed 200 pF / 50 pF) on a 10 Ω load
-#   to GND at VM = 5 V (fit/tb6612/).
+#   from AO1 to GND at VM = 5 V, Vcc = 3 V, 10 % to 90 %: rg_on 181.6 Ω and
+#   rg_off 225.7 Ω give tr 24.0 ns, tf 41.0 ns (fit/tb6612/fit.py).
 # - Inputs: 200 kΩ pull-downs (IIH 15 µA at 3 V); IIL 0.
 # - ICC = 0.62 mA + 0.16 mA/V · Vcc while STBY is high (1.1 mA at 3 V,
 #   1.5 mA at 5.5 V); 0 in standby (ICC(STB), IM(STB) ≤ 1 µA). UVLO:
@@ -155,8 +159,8 @@ il = { max = 1e-6, unit = "A", note = "output leakage, VM = 15 V" }
 vf = { typ = 1.0, max = 1.1, unit = "V", note = "regenerative diode, IF = 1 A, upper and lower" }
 tr = { typ = 24e-9, unit = "s", note = "design target" }
 tf = { typ = 41e-9, unit = "s", note = "design target" }
-dead_hl = { typ = 50e-9, unit = "s", note = "dead time, output H to L (design target)" }
-dead_lh = { typ = 230e-9, unit = "s", note = "dead time, output L to H (design target)" }
+dead_hl = { typ = 1.257e-07, unit = "s", note = "dead time, output H to L (design target)" }
+dead_lh = { typ = 2.757e-07, unit = "s", note = "dead time, output L to H (design target)" }
 uvld = { typ = 1.9, unit = "V", note = "low-voltage detect (design target)" }
 uvlc = { typ = 2.2, unit = "V", note = "recovery (design target)" }
 
@@ -168,8 +172,8 @@ kp = { typ = 1.185, unit = "A/V²", note = "per switch, W = L: Vsat(U+L) 0.5 V a
 vto = { typ = 1.5, unit = "V", note = "assumed" }
 lambda = { typ = 0.0, unit = "1/V" }
 vg = { typ = 5.0, unit = "V", note = "gate drive (assumed)" }
-rg_on = { typ = 20.0, unit = "Ω", note = "gate drive on resistance (tr fit)" }
-rg_off = { typ = 20.0, unit = "Ω", note = "gate drive off resistance (tf fit)" }
+rg_on = { typ = 181.589, unit = "Ω", note = "gate drive on resistance (tr fit)" }
+rg_off = { typ = 225.656, unit = "Ω", note = "gate drive off resistance (tf fit)" }
 cgs = { typ = 200e-12, unit = "F", note = "assumed" }
 cgd = { typ = 50e-12, unit = "F", note = "assumed" }
 bd_is = { typ = 1.73e-12, unit = "A", note = "VF 1.0 V at 1 A" }
@@ -178,8 +182,8 @@ bd_rs = { typ = 0.3, unit = "Ω", note = "assumed" }
 rpd = { typ = 200e3, unit = "Ω", note = "input pull-downs: IIH 15 uA at 3 V" }
 icc_a = { typ = 0.62e-3, unit = "A", note = "ICC at Vcc = 0 (line through 1.1 mA at 3 V, 1.5 mA at 5.5 V)" }
 icc_b = { typ = 0.16e-3, unit = "A/V", note = "ICC slope" }
-dead_hl = { typ = 50e-9, unit = "s" }
-dead_lh = { typ = 230e-9, unit = "s" }
+on_delay_hl = { typ = 1.257e-07, unit = "s", note = "lower turn-on after the upper turn-off command: 50 ns with both gates below vto" }
+on_delay_lh = { typ = 2.757e-07, unit = "s", note = "upper turn-on after the lower turn-off command: 230 ns with both gates below vto" }
 
 [[variant]]
 label = "TB6612FNG, SSOP24"
