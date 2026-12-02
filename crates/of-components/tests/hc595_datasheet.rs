@@ -584,3 +584,60 @@ fn supply_charge_matches_cpd() {
     let c = cpd(5.0);
     assert!(rel(c, 400e-12) < 0.05, "{:.1} pF", c * 1e12);
 }
+
+/// /SRCLR tied straight to VCC (no pull-up resistor), started from 0 V
+/// with `uic`: the supply ramps up, the part comes out of clear with it,
+/// and eight clocks shift and latch as usual. Before, /SRCLR never crossed
+/// VCC/2 for its watch and the register stayed cleared.
+#[test]
+fn srclr_tied_to_vcc_shifts_from_a_cold_start() {
+    let lib = library();
+    let mut eng = EngineBuilder::new("gnd");
+    let mut u1 = pin_map("");
+    for (pin, net) in &mut u1 {
+        if *pin == "SRCLR" {
+            *net = "vcc".into();
+        }
+    }
+    let mut nets: Vec<String> = vec!["vcc".into()];
+    for (_, n) in &u1 {
+        if !nets.contains(n) {
+            nets.push(n.clone());
+        }
+    }
+    for n in &nets {
+        eng.net(n);
+    }
+    let bits = [true, false, true, true, false, false, true, true];
+    let rises: Vec<f64> = (0..bits.len()).map(|k| 2e-6 + k as f64 * 1e-6).collect();
+    let latch = 2e-6 + bits.len() as f64 * 1e-6;
+    let deck = format!(
+        "VCC vcc 0 PWL(0 0 1u 5)\n{}{}{}VOE oe 0 DC 0\n",
+        serial(5.0, &bits, &rises, 0.5e-6),
+        pulses("srclk", 5.0, &rises, 0.25e-6),
+        pulses("rclk", 5.0, &[latch], 0.25e-6),
+    );
+    let bench = Bench::new(&nets, deck);
+    let pins: Vec<(&str, &str)> = nets.iter().map(|n| (n.as_str(), n.as_str())).collect();
+    eng.add(Box::new(bench), &pins, &[], 0).unwrap();
+    let mut pins: Vec<(&str, &str)> = u1.iter().map(|(p, n)| (*p, n.as_str())).collect();
+    pins.push(("VCC", "vcc"));
+    pins.push(("GND", "gnd"));
+    eng.add(Box::new(part(&lib, "U1")), &pins, &[], 0).unwrap();
+    let mut s = eng
+        .elaborate()
+        .unwrap()
+        .into_session(SessionConfig {
+            quantum: SimTime::from_ns(100),
+            max_step: 20e-9,
+            uic: true,
+            ..SessionConfig::default()
+        })
+        .unwrap();
+    s.run_until(SimTime::from_secs_f64(latch + 0.5e-6)).unwrap();
+    let after = outputs(&mut s, "");
+    for (k, v) in after[..8].iter().enumerate() {
+        let want = bits[7 - k];
+        assert!(if want { *v > 4.99 } else { *v < 0.01 }, "Q{k}: {after:?}");
+    }
+}

@@ -313,6 +313,13 @@ impl Component for Hc595 {
             if is_ground(&net) {
                 continue;
             }
+            // Tied straight to VCC: high whenever the part is powered. It
+            // never crosses VCC/2, so a watch would never see it rise, and
+            // under `uic` (VCC 0 V at t = 0) it would stay low for good.
+            if net == vcc_net {
+                st.inputs[k] = true;
+                continue;
+            }
             let signal = format!("v({net})");
             st.inputs[k] = cx.op_value(&signal).unwrap_or(0.0) > 0.5 * vcc;
             if is_ground(&vcc_net) {

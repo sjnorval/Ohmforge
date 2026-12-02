@@ -320,6 +320,13 @@ impl Component for Tb6612 {
             if is_ground(&net) || is_ground(&vcc_net) {
                 continue;
             }
+            // Tied straight to VCC (STBY usually is): high whenever the part
+            // is powered, and it never crosses VCC/2 for a watch to see,
+            // even from 0 V under `uic`.
+            if net == vcc_net {
+                st.inputs[k] = true;
+                continue;
+            }
             let signal = format!("v({net})");
             st.inputs[k] = v(cx, &net) > 0.5 * vcc;
             let reference = format!("v({vcc_net})");
