@@ -39,7 +39,10 @@ pub const LIBRARY_MODELS: &[&str] = &[
 /// Register the built-in models: every [`LIBRARY_MODELS`] entry and every
 /// `spice:<file>` model a `subckt` part in `lib` names (the bridge flattens
 /// its SPICE library) as a [`LibraryComponent`] from `lib`, and
-/// `rust:bench-psu` as a [`BenchPsu`].
+/// `rust:bench-psu` as a [`BenchPsu`], `rust:24lc02b` as an
+/// [`i2c::eeprom::Eeprom24lc02b`], `rust:bme280-lga` as an
+/// [`i2c::bme280::Bme280`] and `rust:bme280` (the GY-BME280 breakout) as an
+/// [`i2c::gy_bme280::GyBme280`].
 pub fn register_builtin(reg: &mut Registry, lib: Arc<Library>, corner: Corner, env: Env) {
     let spice: std::collections::BTreeSet<String> = lib
         .ids()
@@ -93,6 +96,29 @@ pub fn register_builtin(reg: &mut Registry, lib: Arc<Library>, corner: Corner, e
                 env,
             )?;
             Ok(Box::new(Tb6612::new(c)) as Box<dyn Component>)
+        }),
+    );
+    reg.register(
+        "rust:24lc02b",
+        Box::new(|spec: ComponentSpec<'_>| {
+            let c = i2c::eeprom::Eeprom24lc02b::from_params(spec.refdes, &spec.numeric_params())?;
+            Ok(Box::new(c) as Box<dyn Component>)
+        }),
+    );
+    reg.register(
+        "rust:bme280-lga",
+        Box::new(|spec: ComponentSpec<'_>| {
+            let settings = i2c::bme280::Bme280Settings::from_params(spec.refdes, spec.params)?;
+            let c = i2c::bme280::Bme280::from_settings(spec.refdes, settings);
+            Ok(Box::new(c) as Box<dyn Component>)
+        }),
+    );
+    let gy_lib = Arc::clone(&lib);
+    reg.register(
+        "rust:bme280",
+        Box::new(move |spec: ComponentSpec<'_>| {
+            let c = i2c::gy_bme280::GyBme280::from_params(spec.refdes, Arc::clone(&gy_lib), corner, env, spec.params)?;
+            Ok(Box::new(c) as Box<dyn Component>)
         }),
     );
     reg.register(

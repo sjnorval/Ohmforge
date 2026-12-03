@@ -51,6 +51,7 @@ pub mod efuse;
 pub mod engine;
 pub mod flash;
 pub mod gpio;
+pub mod i2c;
 pub mod intmatrix;
 pub mod ledc;
 pub mod map;

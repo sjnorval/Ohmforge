@@ -1,0 +1,69 @@
+# Torex XC6206P332MR 3.3 V, 200 mA CMOS LDO (SOT-23, marking 662x), the
+# regulator on GY-BME280 breakouts. Analog model: xc6206.lib (Ohmforge
+# macromodel, checked against the datasheet's typical values in
+# crates/of-components/tests/xc6206_datasheet.rs).
+#
+# Datasheet: Torex ETR03005-008b, XC6206 series. Marking rule (p. 13):
+# 1st digit 6 = XC6206, 2nd 6 = 3.1 to 6.0 V output range, 3rd 2 = 3.3 V
+# (with the 2nd), 4th = production lot. Pin-compatible copies (UMW, HXY and
+# others, also marked 662K) differ: UMW's sheet gives 6 µA quiescent and
+# 160 mV / 240 mV dropout at 50 mA and VIN up to 8 V; HXY's 3 µA or 7 µA and
+# a 380 mA limit. This pack is the Torex part.
+format = 1
+
+[part]
+id = "torex.xc6206p332mr"
+name = "XC6206P332MR 3.3 V 200 mA CMOS LDO regulator"
+category = "power/regulator/linear"
+datasheet = "https://product.torexsemi.com/system/files/series/xc6206.pdf"
+model = "spice:xc6206.lib"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.subckt", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "VSS"
+kind = "power"
+[[pin]]
+number = "2"
+name = "VOUT"
+kind = "power"
+[[pin]]
+number = "3"
+name = "VIN"
+kind = "power"
+
+[electrical]
+vout = { min = 3.234, typ = 3.3, max = 3.366, unit = "V", note = "IOUT = 30 mA, VIN = 4.3 V (±2 %)" }
+supply_current = { typ = 1.0e-6, max = 3.0e-6, unit = "A", note = "IDD, VIN = 4.3 V, no load" }
+dropout_30ma = { typ = 0.075, max = 0.35, unit = "V", note = "Vdif1, IOUT = 30 mA" }
+dropout_100ma = { typ = 0.25, max = 0.68, unit = "V", note = "Vdif2, IOUT = 100 mA" }
+load_regulation = { max = 0.06, unit = "V", note = "1 mA to 100 mA" }
+line_regulation = { typ = 0.05, max = 0.25, unit = "%/V", note = "4.3 V to 6 V, IOUT = 30 mA" }
+output_current = { min = 0.2, unit = "A", note = "IOUTMAX, VOUT >= 0.9 VOUT(E)" }
+short_circuit_current = { typ = 0.1, unit = "A", note = "ISHORT, VOUT = VSS (foldback)" }
+vin = { min = 1.8, max = 6.0, unit = "V", note = "operating; absolute maximum 7.0 V" }
+
+[analog]
+kind = "subckt"
+pins = ["VIN", "VOUT", "VSS"]
+file = "xc6206.lib"
+subckt = "xc6206"
+note = "Typical values at 25 C; no thermal model (a SOT-23 at the 200 mA rating and 1 V of headroom rises about 50 K)."
+params = { vout = 3.3 }
+
+[[variant]]
+label = "SOT-23-3"
+mpn = "XC6206P332MR-G"
+manufacturer = "Torex Semiconductor"
+footprint = "Package_TO_SOT_SMD:SOT-23"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = ""
+body = [0.0, 0.0, 80.0, 40.0]

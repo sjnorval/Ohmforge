@@ -1,0 +1,38 @@
+[package]
+name = "esp32c3-esp-hal-i2c"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Its own workspace: this is test firmware for the simulator, built for
+# riscv32imc-unknown-none-elf, not part of the Ohmforge workspace.
+[workspace]
+
+# A 24LC02B EEPROM on I2C0: SDA on GPIO4, SCL on GPIO5, 100 kHz.
+[[bin]]
+name = "i2c-eeprom"
+path = "src/bin/eeprom.rs"
+test = false
+bench = false
+
+# A BME280 on the same bus pins at 0x76.
+[[bin]]
+name = "i2c-bme280"
+path = "src/bin/bme280.rs"
+test = false
+bench = false
+
+[dependencies]
+esp-hal = { version = "=1.2.2", features = ["esp32c3", "unstable"] }
+esp-bootloader-esp-idf = { version = "=0.6.0", features = ["esp32c3"] }
+esp-println = { version = "=0.18.0", default-features = false, features = ["esp32c3", "uart"] }
+
+[profile.release]
+opt-level = "s"
+debug = false
+codegen-units = 1
+lto = "fat"
+incremental = false
+panic = "abort"

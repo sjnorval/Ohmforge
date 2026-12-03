@@ -1,0 +1,93 @@
+# Microchip 24LC02B 2 Kbit (256 × 8) I²C serial EEPROM, 8-lead PDIP.
+# Datasheet: Microchip DS21709J (24AA02/24LC02B, 2009): Table 2-1 pin
+# functions (PDIP: A0 1, A1 2, A2 3, VSS 4, SDA 5, SCL 6, WP 7, VCC 8;
+# A0 to A2 are not connected on the 24XX02), Table 1-1 DC and Table 1-2 AC
+# characteristics.
+#
+# Ohmforge's model (crates/of-components/src/i2c/eeprom.rs, model
+# `rust:24lc02b`): the protocol (addresses 0x50 to 0x57, 8-byte page
+# write, ACK polling through the write cycle, WP, current/random/
+# sequential reads, no writes below 1.5 V on VCC) and the pins:
+# - Inputs: Schmitt at 0.3 / 0.7 VCC behind the 50 ns TSP spike filter;
+#   CIN 10 pF on SDA, SCL and WP.
+# - SDA: a slope-controlled n-channel pull-down (Miller capacitor on the
+#   gate), fitted to VOL ≤ 0.40 V at 3 mA (0.38 V at 2.5 V) and TOF between
+#   20 + 0.1·Cb ns and 250 ns (31 ns at 30 pF, 77 ns at 400 pF); the
+#   transistor and gate values are not in the datasheet.
+# - TAA: an internal 300 ns (note 2's minimum, `t_aa`, up to 900 ns) after
+#   the filtered SCL fall, plus the output stage.
+# - tWC: 3 ms typical (`t_wc`, at most the 5 ms maximum).
+# A0 to A2 may be wired or left open; the model does not use them.
+# Benches: crates/of-instruments/tests/i2c_eeprom.rs and
+# crates/of-soc-esp32c3/tests/esp_hal_i2c.rs.
+format = 1
+
+[part]
+id = "microchip.24lc02b"
+name = "24LC02B 2 Kbit I²C serial EEPROM"
+category = "ic/memory"
+datasheet = "https://ww1.microchip.com/downloads/en/DeviceDoc/21709J.pdf"
+model = "rust:24lc02b"
+verification = "datasheet"
+api = 1
+capabilities = ["rust.model", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "A0"
+kind = "passive"
+[[pin]]
+number = "2"
+name = "A1"
+kind = "passive"
+[[pin]]
+number = "3"
+name = "A2"
+kind = "passive"
+[[pin]]
+number = "4"
+name = "VSS"
+kind = "ground"
+[[pin]]
+number = "5"
+name = "SDA"
+kind = "io"
+[[pin]]
+number = "6"
+name = "SCL"
+kind = "input"
+[[pin]]
+number = "7"
+name = "WP"
+kind = "input"
+[[pin]]
+number = "8"
+name = "VCC"
+kind = "power"
+
+[electrical]
+vcc = { min = 2.5, typ = 3.3, max = 5.5, unit = "V", note = "24LC02B; Table 1-1" }
+vih = { min = 0.7, unit = "VCC", note = "Table 1-1 D2" }
+vil = { max = 0.3, unit = "VCC", note = "Table 1-1 D3" }
+vol = { max = 0.40, unit = "V", note = "IOL = 3.0 mA, VCC = 2.5 V; Table 1-1 D5" }
+cin = { max = 10e-12, unit = "F", note = "Table 1-1 D7" }
+t_wc = { typ = 3e-3, max = 5e-3, unit = "s", note = "page 1; Table 1-2 parameter 15" }
+t_aa = { max = 900e-9, unit = "s", note = "2.5 V to 5.5 V; Table 1-2 parameter 11" }
+t_of = { max = 250e-9, unit = "s", note = "min 20 + 0.1·Cb ns; Table 1-2 parameter 13" }
+t_sp = { max = 50e-9, unit = "s", note = "Table 1-2 parameter 14" }
+i2c_addresses = [0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57]
+
+[[variant]]
+label = "24LC02B-I/P, PDIP-8"
+mpn = "24LC02B-I/P"
+manufacturer = "Microchip Technology"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "24LC02B"
+body = [0.0, 0.0, 80.0, 104.0]
+# A box takes its pins (and their labels) from the placement.

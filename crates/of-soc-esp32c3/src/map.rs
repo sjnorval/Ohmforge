@@ -33,6 +33,8 @@ pub const EFUSE_BASE: u32 = 0x6000_8800;
 pub const EFUSE_OFFSET: u32 = EFUSE_BASE - RTC_CNTL_BASE;
 /// IO MUX registers.
 pub const IO_MUX_BASE: u32 = 0x6000_9000;
+/// I2C controller 0 (I2C0) registers.
+pub const I2C0_BASE: u32 = 0x6001_3000;
 /// LED PWM controller (LEDC) registers.
 pub const LEDC_BASE: u32 = 0x6001_9000;
 /// Timer group 0 registers.

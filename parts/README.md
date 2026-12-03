@@ -26,7 +26,10 @@ Current parts:
 | `switches/pushbutton-6mm` | `generic.pushbutton` | Tactile push button, 6 mm, SPST-NO (ideal switch: `ron`/`roff`) |
 | `passives/bourns-ptv09a` | `bourns.ptv09a-b103` | Potentiometer, 9 mm rotary, 10 kΩ linear (two resistors split at the wiper: `position`) |
 | `regulators/ams1117` | `ams.ams1117-3.3` | AMS1117-3.3 1 A LDO, with our own macromodel (`ams1117.lib`) |
-| `sensors/bosch-bme280` | `bosch.bme280` | BME280 temperature, humidity, pressure sensor (supply load model) |
+| `regulators/torex-xc6206` | `torex.xc6206p332mr` | XC6206P332MR 3.3 V 200 mA LDO, SOT-23, with our own macromodel (`xc6206.lib`, fit to Torex ETR03005-008b) |
+| `sensors/bosch-bme280` | `bosch.bme280` | GY-BME280 breakout: BME280 with the module's XC6206 regulator, 10 kΩ pull-ups and 2N7002DW I²C level shifter (Rust model `rust:bme280`; `address`, ambient and trimming parameters) |
+| `sensors/bosch-bme280-lga` | `bosch.bme280-lga` | BME280, bare LGA, on I²C (Rust model `rust:bme280-lga`: registers, modes, timing, compensation; ambient `temperature`, `pressure`, `humidity`) |
+| `memory/microchip-24lc02b` | `microchip.24lc02b` | 24LC02B 2 Kbit I²C EEPROM, PDIP-8 (Rust model `rust:24lc02b`, fit to DS21709J) |
 | `bench/psu` | `bench.psu` | Bench power supply (instrument: CV with a current limit, no variant) |
 | `mcu/esp32-c3` | `espressif.esp32-c3` | ESP32-C3 (Rust SoC model; pins including 3V3 and GND) |
 | `discretes/2n3904` | `onsemi.2n3904` | 2N3904 NPN, 40 V 200 mA (Gummel-Poon fit to onsemi 2N3904/D) |

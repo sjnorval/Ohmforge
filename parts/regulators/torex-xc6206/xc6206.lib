@@ -1,0 +1,76 @@
+* Torex XC6206 200 mA CMOS low-dropout regulator: Ohmforge macromodel
+* (original work, not a vendor model). Licence: CC-BY-SA-4.0, like the rest
+* of parts/.
+*
+* Built from standard SPICE primitives only (R, D, M, E, F, G, H, V with
+* POLY). Targets the Torex datasheet (ETR03005-008b) typical values at
+* 25 °C for the fixed 3.3 V part (XC6206P332MR, marking 662x):
+*   output       VOUT(T) (±2 %, the typical is the nominal)
+*   supply       IDD 1.0 µA typ (3.0 max) in regulation; in dropout the
+*                error amplifier saturates and the supply current rises to
+*                about 13 µA near VIN = VOUT(T) (Fig. 5, XC6206P302)
+*   dropout      PMOS pass device, about 2.5 Ω at VGS = -VIN: Vdif1 75 mV
+*                at 30 mA, Vdif2 250 mV at 100 mA (chart E-2, E-3)
+*   line         0.05 %/V typ (0.25 max)
+*   load         a few mV from 1 to 100 mA (chart E-1: 60 mV max)
+*   limit        foldback current limiter: about 0.35 A at full output
+*                voltage falling to ISHORT 100 mA typ at VOUT = 0 (Fig. 2;
+*                IOUTMAX 200 mA min, chart E-4, E-5)
+*   body diode   from VOUT to VIN (the PMOS drain-bulk junction)
+* The control loop has one pole, at the output capacitor, so it is stable
+* with any ceramic CL of 1 µF or more (the datasheet's *7). Not modelled:
+* the temperature coefficient (±100 ppm/°C typ), ripple rejection versus
+* frequency and the turn-on transient's overshoot.
+*
+* Ports: in, out, gnd (SOT-23-3 pins 3, 2, 1). Parameter:
+*   vout  nominal output voltage (1.2 to 5.0 V)
+.subckt xc6206 in out gnd params: vout=3.3
+* Bias: a depletion NMOS current regulator, 0.5 µA from VIN above ~0.4 V,
+* and the feedback divider, 0.5 µA from VOUT at VOUT(T): IDD 1 µA.
+Mq in gnd gnd gnd xcq
+Rdiv out gnd {vout*2meg}
+* Reference (1 V at VIN = vout + 1 V, normalised) with the line
+* regulation, 0.05 %/V.
+Vref ref0 gnd {1-5e-4*(vout+1)}
+Eline ref ref0 in gnd 5e-4
+* Sense: the output scaled to the reference, drawing no current.
+Efb fb gnd out gnd {1/vout}
+* Error amplifier: gain 30000, no internal pole; clamped so the pass
+* device's gate stays between VIN and VSS.
+Gea gnd ea ref fb 1m
+Rea ea gnd 30meg
+Dclo gnd ea xcd
+Echi chi1 gnd in gnd 1
+Vchi chi1 chi 0.65
+Dchi ea dcl xcd
+Vcl dcl chi 0
+* Dropout supply current: the clamp's current, saturating at ~1 V on y,
+* draws VIN * y / 220 kΩ from VIN (Fig. 5's rise to ~13 µA).
+Fy gnd y Vcl 1
+Ry y gnd 10k
+Vycl ycl gnd 0.4
+Dy y ycl xcd
+Gdo in gnd POLY(2) in gnd y gnd 0 0 0 0 4.545e-6
+* Gate drive: V(in) - V(g) = V(ea).
+Eg in g ea gnd 1
+* PMOS pass device and its body diode (VOUT to VIN).
+Mp outi g in in xcp
+Dbody outi in xcb
+* Output current sense and the foldback limiter: the limit is
+* 0.1 A + 0.3 A * oc / vout, oc being VOUT less a small-signal diode's
+* drop (about 0.5 V) and never below 0; above it the error amplifier is
+* pulled down.
+Vs outi out 0
+Hs xs gnd Vs 1
+Eo o gnd out gnd 1
+Do o oc xcd
+Roc oc gnd 1meg
+Ed d gnd POLY(2) xs gnd oc gnd -10 100 {-30/vout}
+Dl d dl xcd
+Rdl dl gnd 1k
+Gcl ea gnd dl gnd 10m
+.model xcq nmos level=1 vto=-0.4 kp=6.25u lambda=0.01
+.model xcp pmos level=1 vto=-0.9 kp=0.167 lambda=0.01
+.model xcd d is=1e-14 n=1
+.model xcb d is=1e-12 n=1
+.ends xc6206

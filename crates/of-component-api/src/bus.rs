@@ -206,6 +206,13 @@ pub mod i2c {
         fn read_acked(&mut self, _ack: bool) {}
         /// STOP on the bus.
         fn stop(&mut self) {}
+        /// The bus time of the calls that follow: at the pin level, the
+        /// time of the edge being handled (called before every line
+        /// change). A model with internal timing, such as an EEPROM write
+        /// cycle, keeps its clock from here. The transaction-level router
+        /// has no clock of its own; it forwards a time only when its owner
+        /// sets one.
+        fn at(&mut self, _now: of_core::SimTime) {}
     }
 
     /// I²C speed modes of UM10204 Table 11.
