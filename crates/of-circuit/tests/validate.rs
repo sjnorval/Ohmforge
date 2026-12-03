@@ -387,3 +387,24 @@ fn diagnostics_are_in_file_order() {
     assert_eq!(lines, [8, 13], "{all:?}");
     assert_eq!(parse(&s).unwrap_err(), all[0]);
 }
+
+/// A no-connect pin may not also be wired, nor listed twice; a drawn
+/// no-connect pin needs no net.
+#[test]
+fn no_connect_pins_are_not_wired_and_listed_once() {
+    let wired = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"R1\"\npart = \"generic.resistor\"\nnc = [\"2\"]\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = [\"R1.1\", \"R1.2\"]\n";
+    let e = err(wired);
+    assert_eq!((e.line, e.column), (7, 7), "{e}");
+    assert!(
+        e.message.contains("R1.2 is marked no-connect but is on net 'gnd'"),
+        "{e}"
+    );
+    let twice = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"R1\"\npart = \"generic.resistor\"\nnc = [\"2\", \"2\"]\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = [\"R1.1\"]\n";
+    assert!(err(twice).message.contains("listed twice"), "{}", err(twice));
+    let drawn = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"R1\"\npart = \"generic.resistor\"\nnc = [\"2\"]\n\
+[component.schematic]\nbody = [0, 0, 48, 24]\npins = [{ pin = \"1\", at = [0, 12], dir = \"W\" }, { pin = \"2\", at = [48, 12], dir = \"E\" }]\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = [\"R1.1\"]\n";
+    assert!(diagnostics(drawn, &parse_unchecked(drawn).unwrap()).is_empty());
+}

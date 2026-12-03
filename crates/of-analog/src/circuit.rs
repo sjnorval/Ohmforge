@@ -153,6 +153,9 @@ pub struct LoadCtx<'a> {
     /// Linearising about a converged operating point for `.ac`: devices
     /// must not limit voltages or advance internal state.
     pub small_signal: bool,
+    /// Re-evaluating a point that is already solved (device currents): no
+    /// junction limiting, whatever the devices last saw.
+    pub no_limit: bool,
     /// Transient rescue: switches keep their state from the start of the
     /// step instead of re-deciding it each iteration.
     pub freeze_switches: bool,
@@ -483,6 +486,7 @@ impl Circuit {
             states,
             limited: false,
             small_signal: p.small_signal,
+            no_limit: false,
             freeze_switches: p.freeze_switches,
         };
         for d in self.devices.iter_mut() {
@@ -546,6 +550,7 @@ impl Circuit {
                     states,
                     limited: false,
                     small_signal: false,
+                    no_limit: true,
                     freeze_switches: false,
                 };
                 d.load(&mut cx);

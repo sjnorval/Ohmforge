@@ -109,7 +109,9 @@ fn pin_list(part: &PartFile) -> String {
 }
 
 /// Problems against the parts library, sorted by position: unknown part ids,
-/// and net or schematic pins that the part does not have.
+/// parts whose pack needs a capability this build cannot run (named with
+/// the ref, so the editor can mark that part and still open the file), and
+/// net or schematic pins that the part does not have.
 pub fn check_parts(src: &str, file: &CircuitFile, lib: &PartsIndex) -> Vec<CircuitError> {
     let mut out = Vec::new();
     for c in &file.components {
@@ -121,6 +123,41 @@ pub fn check_parts(src: &str, file: &CircuitFile, lib: &PartsIndex) -> Vec<Circu
                 format!("{}: unknown part '{id}' (not in the parts library)", c.reference()),
             )),
             Some(part) => {
+                let missing = part.missing_capabilities();
+                if !missing.is_empty() {
+                    out.push(CircuitError::at(
+                        src,
+                        c.part.span(),
+                        format!(
+                            "{} ({id}): needs {}, which this build cannot simulate",
+                            c.reference(),
+                            missing.join(", ")
+                        ),
+                    ));
+                }
+                for pin in &c.nc {
+                    let p = pin.get_ref();
+                    match part.pins.iter().find(|q| q.name.eq_ignore_ascii_case(p)) {
+                        None => out.push(CircuitError::at(
+                            src,
+                            pin.span(),
+                            format!(
+                                "{}: part '{id}' has no pin '{p}' (pins: {})",
+                                c.reference(),
+                                pin_list(part)
+                            ),
+                        )),
+                        Some(q) if matches!(q.kind.as_deref(), Some("power" | "ground")) => out.push(CircuitError::at(
+                            src,
+                            pin.span(),
+                            format!(
+                                "{}.{p} is a supply pin of '{id}' and cannot be left unconnected",
+                                c.reference()
+                            ),
+                        )),
+                        Some(_) => {}
+                    }
+                }
                 for sp in c.schematic.iter().flat_map(|s| &s.pins) {
                     let p = sp.pin.get_ref();
                     if pin_named(part, p).is_none() {

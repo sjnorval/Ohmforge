@@ -1,0 +1,42 @@
+# The ground mark: three bars under the net's end, the widest on top. A net
+# symbol, not a part (a circuit file places it with [[symbol]] kind =
+# "ground"), so it has no pins, model or BOM line. Two drawings: the default
+# (the NE555 file painter, about the body's centre line) and `inline`, the
+# fixed ESP32-C3 demo boards' mark, measured from the body's top-left corner.
+format = 1
+
+[symbol]
+class = "ground"
+frame = "box"
+body = [0.0, 0.0, 22.0, 10.0]
+[[symbol.shape]]
+kind = "segment"
+points = [[-11.0, 0.0, 0, -1], [11.0, 0.0, 0, -1]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-7.0, -5.0, 0, -1], [7.0, -5.0, 0, -1]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-3.0, -10.0, 0, -1], [3.0, -10.0, 0, -1]]
+stroke = { role = "wire" }
+
+[symbol.view.inline]
+frame = "box"
+[[symbol.view.inline.shape]]
+kind = "line"
+points = [[0.0, 0.0, -1], [22.0, 0.0, -1]]
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "line"
+points = [[4.0, -5.0, -1], [18.0, -5.0, -1]]
+stroke = { role = "wire" }
+[[symbol.view.inline.shape]]
+kind = "line"
+points = [[8.0, -10.0, -1], [14.0, -10.0, -1]]
+stroke = { role = "wire" }
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"

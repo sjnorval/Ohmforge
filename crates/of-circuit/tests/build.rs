@@ -223,3 +223,23 @@ fn a_non_gnd_ground_is_reported_at_the_ground_name() {
     assert_eq!(e.line, 5, "{e}");
     assert!(e.message.contains("vss"), "{e}");
 }
+
+#[test]
+fn sim_method_reaches_the_session_config() {
+    use of_circuit::build::session_config;
+    use of_engine::Method;
+
+    let f = parse(LED).unwrap();
+    assert_eq!(session_config(&f).method, Method::Trapezoidal);
+    let src = LED.replace(
+        "[circuit]\nname = \"LED\"\n",
+        "[circuit]\nname = \"LED\"\n\n[sim]\nmethod = \"gear2\"\n",
+    );
+    let f = parse(&src).unwrap();
+    assert_eq!(session_config(&f).method, Method::Gear2);
+    // And it builds and holds the operating point under Gear-2.
+    let mut b = build(&src, &f, &parts(), &registry(), &EmbeddedResolver::new()).unwrap();
+    let v0 = b.session.value("v(anode)").unwrap();
+    b.session.run_until(SimTime::from_ms(1)).unwrap();
+    assert!((b.session.value("v(anode)").unwrap() - v0).abs() < 1e-9);
+}

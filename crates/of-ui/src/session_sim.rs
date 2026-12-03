@@ -47,8 +47,8 @@ fn led_probe(kind: DemoKind) -> Result<Signal, String> {
     let probe = file
         .probes
         .iter()
-        .find(|p| p.name() == "LED current")
-        .ok_or_else(|| format!("{}: no `LED current` probe", file_stem(kind)))?;
+        .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()))
+        .ok_or_else(|| format!("{}: no `LED current` (or `Load current`) probe", file_stem(kind)))?;
     probe.signal().parse().map_err(|e| format!("{}: {e}", file_stem(kind)))
 }
 
@@ -312,11 +312,18 @@ pub(crate) struct SessionSim {
     bench: MeasurementService,
     file_scopes: Vec<FileScope>,
     file_meters: Vec<FileMeter>,
+    /// Every LED's own current on `bench` (the file boards), for its glow.
+    led_glow: Vec<(String, ChannelId)>,
 }
 
 /// The 555 demos' duty and frequency readout window (s): about 20 periods
 /// of the PWM dimmer.
 const ANALOG_PWM_WINDOW: f64 = 20e-3;
+
+/// The smallest LED-current swing (mA) that counts as switching for the
+/// duty readout: below it (an off LED's leakage noise, a lit LED's supply
+/// ripple) there is no duty. The same 50 µA the header takes as "on".
+const LED_MIN_SWING_MA: f64 = 0.05;
 
 /// Each file scope's (reference, [(probe, samples)]).
 pub(crate) type ScopeTraces = Vec<(String, Vec<(String, Vec<(f64, f64)>)>)>;
@@ -380,6 +387,26 @@ fn file_instruments(
         }
     }
     Ok((scopes, meters))
+}
+
+/// Each LED of the file (a part whose pack symbol is an LED) watched by
+/// its own current `i(REF)` on `bench`, on the file boards (the firmware
+/// demos have one LED, lit by the LED probe).
+fn led_channels(kind: DemoKind, bench: &mut MeasurementService) -> Result<Vec<(String, ChannelId)>, String> {
+    if !kind.file_bench() {
+        return Ok(Vec::new());
+    }
+    let file = parsed(kind)?;
+    file.components
+        .iter()
+        .filter(|c| crate::pack_symbol::symbol(c.part_id()).is_some_and(|s| s.class == "led"))
+        .map(|c| {
+            let signal: Signal = format!("i({})", c.reference())
+                .parse()
+                .map_err(|e| format!("{}: {e}", c.reference()))?;
+            Ok((c.reference().to_owned(), bench.watch_default(signal)))
+        })
+        .collect()
 }
 
 /// Default console baud when a `uart` instrument sets none.
@@ -485,6 +512,7 @@ impl SessionSim {
         let psu = PsuReadout::watch(&mut settled, "PSU");
         let mut bench = MeasurementService::new(SamplePlan::default());
         let (file_scopes, file_meters) = file_instruments(kind, &mut bench)?;
+        let led_glow = led_channels(kind, &mut bench)?;
         let mut d = Self {
             kind,
             s,
@@ -506,6 +534,7 @@ impl SessionSim {
             bench,
             file_scopes,
             file_meters,
+            led_glow,
         };
         if edge_log && kind.has_mcu() {
             d.cpu().start_edge_log();
@@ -646,6 +675,32 @@ impl SessionSim {
                     _ => format!("{v:.3} V"),
                 };
                 (m.reference.clone(), m.probe.clone(), text)
+            })
+            .collect()
+    }
+
+    /// Each LED's own current (refdes, mA), averaged as the file meters
+    /// are (whole periods of the LED probe, else its window), so every LED
+    /// on a board glows by what it draws, not by the probed one.
+    pub(crate) fn led_glow(&self) -> Vec<(String, f64)> {
+        let led = self.led_ma();
+        self.led_glow
+            .iter()
+            .map(|(r, id)| {
+                let pts: Vec<(f64, f64)> = self
+                    .bench
+                    .channel(*id)
+                    .map(|c| c.ring.iter().map(|(t, a)| (t, a * 1e3)).collect())
+                    .unwrap_or_default();
+                let ma = trace::average_periods(
+                    &pts,
+                    &led,
+                    self.time(),
+                    trace::PWM_EDGE_HIGH,
+                    trace::PWM_AVG_PERIODS,
+                    trace::LED_AVG_WINDOW,
+                );
+                (r.clone(), ma)
             })
             .collect()
     }
@@ -821,7 +876,13 @@ impl SessionSim {
             // flips at the kink), so a 1 ms period on the 50 us grid reads
             // to a fraction of a point.
             let ramp = self.timing_ramp();
-            return of_instruments::stats::pwm_duty_freq_ramp(&self.led_ma(), &ramp, self.time(), ANALOG_PWM_WINDOW);
+            return of_instruments::stats::pwm_duty_freq_ramp(
+                &self.led_ma(),
+                &ramp,
+                self.time(),
+                ANALOG_PWM_WINDOW,
+                LED_MIN_SWING_MA,
+            );
         }
         trace::pwm_duty_freq(&self.led_ma(), self.time(), 0.5)
     }
@@ -1406,8 +1467,9 @@ mod tests {
     #[test]
     fn the_led_probe_reads_like_the_old_v_over_r() {
         use of_instruments::{Probeable, Signal};
-        // E5b: `i(R…)` through `terminal_currents` against the hand-coded
-        // `(v(gpio8) − v(led_a)) / 330` the desktop used until now.
+        // E5b: `i(R…)` through `terminal_currents` against V/R. Under
+        // trapezoidal the raw node voltages still ring, so the drop is
+        // taken from `value_averaged`, the same readout the probe uses.
         let mut worst: f64 = 0.0;
         let mut compared = 0;
         for kind in [
@@ -1423,8 +1485,8 @@ mod tests {
             let probe: Signal = format!("i({})", sim.resistor_ref()).parse().unwrap();
             for k in 1..=400 {
                 sim.advance(k as f64 * 50e-6).unwrap();
-                let gpio = sim.s.value("v(gpio8)").unwrap();
-                let anode = sim.s.value("v(led_a)").unwrap();
+                let gpio = sim.s.value_averaged("v(gpio8)").unwrap();
+                let anode = sim.s.value_averaged("v(led_a)").unwrap();
                 let old = (gpio - anode) / R_SERIES;
                 let new = sim.s.sample(&probe).unwrap();
                 assert!(
@@ -1477,6 +1539,10 @@ mod tests {
         // Blink re-recorded for the 1 Hz demo firmware: at 16 ms the LED is
         // still in its first 500 ms on period, so the meters read the fully-on
         // drop and 3.96 mA, and the PSU is 16 mA (wfi) plus that LED current.
+        // Currents re-recorded when terminal currents became the ringing-free
+        // readout under trapezoidal (the display strings are unchanged); the
+        // Dimmer, Fade and ButtonIrq currents likewise once the ROM demos ran,
+        // where ButtonIrq's LED now reads 3.96 mA (was 3.95 mA).
         (DemoKind::Blink, "gpio8", "led_a", "", "1.306 V", 1.3057324627804305e0),
         (DemoKind::Blink, "led_a", "gpio8", "", "-1.306 V", -1.3057324627804305e0),
         (DemoKind::Blink, "gpio8", "vdd", "", "-0.119 V", -1.1870295125723533e-1),
@@ -1489,12 +1555,12 @@ mod tests {
         (DemoKind::Blink, "0", "led_a", "", "-1.874 V", -1.8735698765899473e0),
         (DemoKind::Blink, "vdd", "0", "", "3.298 V", 3.298005290627612e0),
         (DemoKind::Blink, "0", "vdd", "", "-3.298 V", -3.298005290627612e0),
-        (DemoKind::Blink, "gpio8", "led_a", "R1", "3.96 mA", 3.956765038728576e-3),
-        (DemoKind::Blink, "led_a", "gpio8", "R1", "-3.96 mA", -3.956765038728576e-3),
-        (DemoKind::Blink, "led_a", "0", "D1", "3.96 mA", 3.956765038728532e-3),
-        (DemoKind::Blink, "0", "led_a", "D1", "-3.96 mA", -3.956765038728532e-3),
-        (DemoKind::Blink, "vdd", "0", "PSU", "-19.95 mA", -1.9947093723740393e-2),
-        (DemoKind::Blink, "0", "vdd", "PSU", "19.95 mA", 1.9947093723740393e-2),
+        (DemoKind::Blink, "gpio8", "led_a", "R1", "3.96 mA", 3.956518630044871e-3),
+        (DemoKind::Blink, "led_a", "gpio8", "R1", "-3.96 mA", -3.956518630044871e-3),
+        (DemoKind::Blink, "led_a", "0", "D1", "3.96 mA", 3.956518630044828e-3),
+        (DemoKind::Blink, "0", "led_a", "D1", "-3.96 mA", -3.956518630044828e-3),
+        (DemoKind::Blink, "vdd", "0", "PSU", "-19.95 mA", -1.9946847434468867e-2),
+        (DemoKind::Blink, "0", "vdd", "PSU", "19.95 mA", 1.9946847434468867e-2),
         (DemoKind::Dimmer, "gpio8", "led_a", "", "0.848 V", 8.481949985341278e-1),
         (DemoKind::Dimmer, "led_a", "gpio8", "", "-0.848 V", -8.481949985341278e-1),
         (DemoKind::Dimmer, "gpio8", "vdd", "", "-1.231 V", -1.2312926630970307e0),
@@ -1515,12 +1581,12 @@ mod tests {
         (DemoKind::Dimmer, "gpio2", "vdd", "", "-1.649 V", -1.648710018087356e0),
         (DemoKind::Dimmer, "0", "gpio2", "", "-1.649 V", -1.648701782821991e0),
         (DemoKind::Dimmer, "gpio2", "0", "", "1.649 V", 1.648701782821991e0),
-        (DemoKind::Dimmer, "gpio8", "led_a", "R2", "2.57 mA", 2.5702878743458415e-3),
-        (DemoKind::Dimmer, "led_a", "gpio8", "R2", "-2.57 mA", -2.5702878743458415e-3),
-        (DemoKind::Dimmer, "led_a", "0", "D1", "2.57 mA", 2.5702878743458415e-3),
-        (DemoKind::Dimmer, "0", "led_a", "D1", "-2.57 mA", -2.5702878743458415e-3),
-        (DemoKind::Dimmer, "vdd", "0", "PSU", "-25.88 mA", -2.588199090653242e-2),
-        (DemoKind::Dimmer, "0", "vdd", "PSU", "25.88 mA", 2.588199090653242e-2),
+        (DemoKind::Dimmer, "gpio8", "led_a", "R2", "2.57 mA", 2.570520701566006e-3),
+        (DemoKind::Dimmer, "led_a", "gpio8", "R2", "-2.57 mA", -2.570520701566006e-3),
+        (DemoKind::Dimmer, "led_a", "0", "D1", "2.57 mA", 2.570520701566006e-3),
+        (DemoKind::Dimmer, "0", "led_a", "D1", "-2.57 mA", -2.570520701566006e-3),
+        (DemoKind::Dimmer, "vdd", "0", "PSU", "-25.88 mA", -2.5882223582274183e-2),
+        (DemoKind::Dimmer, "0", "vdd", "PSU", "25.88 mA", 2.5882223582274183e-2),
         (DemoKind::Dimmer, "vdd", "gpio2", "RV1", "0.33 mA", 3.2974200361747107e-4),
         (DemoKind::Dimmer, "gpio2", "vdd", "RV1", "-0.33 mA", -3.2974200361747107e-4),
         (DemoKind::Dimmer, "0", "gpio2", "RV1", "-0.33 mA", -3.2974035656439826e-4),
@@ -1537,12 +1603,12 @@ mod tests {
         (DemoKind::Fade, "0", "led_a", "", "-0.469 V", -4.688144203336383e-1),
         (DemoKind::Fade, "vdd", "0", "", "3.298 V", 3.2976029172791947e0),
         (DemoKind::Fade, "0", "vdd", "", "-3.298 V", -3.2976029172791947e0),
-        (DemoKind::Fade, "gpio8", "led_a", "R2", "0.99 mA", 9.875341543354997e-4),
-        (DemoKind::Fade, "led_a", "gpio8", "R2", "-0.99 mA", -9.875341543354997e-4),
-        (DemoKind::Fade, "led_a", "0", "D1", "0.99 mA", 9.875341543354997e-4),
-        (DemoKind::Fade, "0", "led_a", "D1", "-0.99 mA", -9.875341543354997e-4),
-        (DemoKind::Fade, "vdd", "0", "PSU", "-23.97 mA", -2.3970827208051357e-2),
-        (DemoKind::Fade, "0", "vdd", "PSU", "23.97 mA", 2.3970827208051357e-2),
+        (DemoKind::Fade, "gpio8", "led_a", "R2", "0.99 mA", 9.886832093935441e-4),
+        (DemoKind::Fade, "led_a", "gpio8", "R2", "-0.99 mA", -9.886832093935441e-4),
+        (DemoKind::Fade, "led_a", "0", "D1", "0.99 mA", 9.886832093935348e-4),
+        (DemoKind::Fade, "0", "led_a", "D1", "-0.99 mA", -9.886832093935348e-4),
+        (DemoKind::Fade, "vdd", "0", "PSU", "-23.97 mA", -2.3971975472674104e-2),
+        (DemoKind::Fade, "0", "vdd", "PSU", "23.97 mA", 2.3971975472674104e-2),
         (DemoKind::ButtonPoll, "gpio8", "led_a", "", "1.305 V", 1.3050330761452755e0),
         (DemoKind::ButtonPoll, "led_a", "gpio8", "", "-1.305 V", -1.3050330761452755e0),
         (DemoKind::ButtonPoll, "gpio8", "vdd", "", "-0.119 V", -1.1863937065401983e-1),
@@ -1591,12 +1657,12 @@ mod tests {
         (DemoKind::ButtonIrq, "gpio9", "vdd", "", "-3.298 V", -3.297990995641695e0),
         (DemoKind::ButtonIrq, "0", "gpio9", "", "-0.000 V", -7.328868879203033e-6),
         (DemoKind::ButtonIrq, "gpio9", "0", "", "0.000 V", 7.328868879203033e-6),
-        (DemoKind::ButtonIrq, "gpio8", "led_a", "R2", "3.95 mA", 3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "led_a", "gpio8", "R2", "-3.95 mA", -3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "led_a", "0", "D1", "3.95 mA", 3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "0", "led_a", "D1", "-3.95 mA", -3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "vdd", "0", "PSU", "-20.02 mA", -2.0016754894261343e-2),
-        (DemoKind::ButtonIrq, "0", "vdd", "PSU", "20.02 mA", 2.0016754894261343e-2),
+        (DemoKind::ButtonIrq, "gpio8", "led_a", "R2", "3.96 mA", 3.9565178932117065e-3),
+        (DemoKind::ButtonIrq, "led_a", "gpio8", "R2", "-3.96 mA", -3.9565178932117065e-3),
+        (DemoKind::ButtonIrq, "led_a", "0", "D1", "3.96 mA", 3.956517893211655e-3),
+        (DemoKind::ButtonIrq, "0", "led_a", "D1", "-3.96 mA", -3.956517893211655e-3),
+        (DemoKind::ButtonIrq, "vdd", "0", "PSU", "-20.02 mA", -2.0020099862659978e-2),
+        (DemoKind::ButtonIrq, "0", "vdd", "PSU", "20.02 mA", 2.0020099862659978e-2),
         (DemoKind::ButtonIrq, "0", "gpio9", "SW1", "-0.07 mA", -7.328868879203031e-5),
         (DemoKind::ButtonIrq, "gpio9", "0", "SW1", "0.07 mA", 7.328868879203031e-5),
     ];
@@ -1655,26 +1721,27 @@ mod tests {
     /// desktop's own sample clock), recorded on 31ff9f6: (demo, current
     /// limit if lowered, time, volts, amps, averaged amps, mode, outside
     /// rated, `average_ma`). The button demos close SW1 at 8 ms.
+    /// Blink, Dimmer, Fade and ButtonIrq `average_ma` re-recorded with the ringing-free terminal currents.
     #[rustfmt::skip]
     #[allow(clippy::type_complexity)]
     const FACES: &[(DemoKind, Option<f64>, f64, f64, f64, f64, SupplyMode, bool, f64)] = &[
         // Re-pinned on the grid-safe loop (p3-demos-555): the old loop had
         // not sampled the LED lit at 0.95 ms by 12 ms (average 22.98 mA,
         // LED 3.29e-12 mA).
-        (DemoKind::Blink, None, 1.2e-2, 3.298005278580154e0, 1.994721419845913e-2, 1.9947269883696092e-2, SupplyMode::Cv, false, 3.9569412839642055e0),
-        (DemoKind::Blink, None, 1.6e-2, 3.2980052938713795e0, 1.994706128620294e-2, 1.9947093723870588e-2, SupplyMode::Cv, false, 3.9567650387285758e0),
-        (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.5701402772434303e0),
-        (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570287874345841e0),
-        (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.894612498139179e-1),
-        (DemoKind::Fade, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.3970827208051357e-2, SupplyMode::Cv, false, 9.875341543354996e-1),
+        (DemoKind::Blink, None, 1.2e-2, 3.298005278580154e0, 1.994721419845913e-2, 1.9947269883696092e-2, SupplyMode::Cv, false, 3.9565188997482394e0),
+        (DemoKind::Blink, None, 1.6e-2, 3.2980052938713795e0, 1.994706128620294e-2, 1.9947093723870588e-2, SupplyMode::Cv, false, 3.9565186300448723e0),
+        (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.570515236671442e0),
+        (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570520701566006e0),
+        (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.886955715292215e-1),
+        (DemoKind::Fade, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.3970827208051357e-2, SupplyMode::Cv, false, 9.886832093935439e-1),
         (DemoKind::ButtonPoll, None, 1.2e-2, 3.297299090568152e0, 2.7009094318479754e-2, 2.700909431847977e-2, SupplyMode::Cv, false, 3.954645685288708e0),
         (DemoKind::ButtonPoll, None, 1.6e-2, 3.297299090568152e0, 2.7009094318479754e-2, 2.700909431847977e-2, SupplyMode::Cv, false, 3.954645685288709e0),
-        (DemoKind::ButtonIrq, None, 1.2e-2, 3.297998473867777e0, 2.0015261322230415e-2, 2.0014715136282488e-2, SupplyMode::Cv, false, 3.951130544092355e0),
-        (DemoKind::ButtonIrq, None, 1.6e-2, 3.2979982788436564e0, 2.00172115634345e-2, 2.0016754894261343e-2, SupplyMode::Cv, false, 3.953171295577258e0),
-        (DemoKind::Blink, Some(0.002), 1.2e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 7.978789479281001e-7),
-        (DemoKind::Blink, Some(0.002), 1.6e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, 7.978789479281004e-7),
-        (DemoKind::Dimmer, Some(0.005), 1.2e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 2.4933372214307668e-5),
-        (DemoKind::Dimmer, Some(0.005), 1.6e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 1.8216836455929914e-5),
+        (DemoKind::ButtonIrq, None, 1.2e-2, 3.297998473867777e0, 2.0015261322230415e-2, 2.0014715136282488e-2, SupplyMode::Cv, false, 3.9565928535927606e0),
+        (DemoKind::ButtonIrq, None, 1.6e-2, 3.2979982788436564e0, 2.00172115634345e-2, 2.0016754894261343e-2, SupplyMode::Cv, false, 3.956517893211707e0),
+        (DemoKind::Blink, Some(0.002), 1.2e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, -1.3961128028061263e-8),
+        (DemoKind::Blink, Some(0.002), 1.6e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, -1.396261549141241e-8),
+        (DemoKind::Dimmer, Some(0.005), 1.2e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, -3.0574900993602816e-7),
+        (DemoKind::Dimmer, Some(0.005), 1.6e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 9.199878867289636e-6),
     ];
 
     /// E5d: the PSU face on the measurement service and the service's grid
@@ -2048,7 +2115,9 @@ mod tests {
         s.advance(125e-6).unwrap();
         let i_r = amps_through(&mut s, "gpio8", "led_a", "R1");
         let i_d = amps_through(&mut s, "led_a", "0", "D1");
-        let analytic = (net_volts(&mut s, "gpio8") - net_volts(&mut s, "led_a")) / R_SERIES;
+        // The probe is the reported current; V/R from the averaged drop
+        // (the raw node voltages still ring under trapezoidal).
+        let analytic = (s.s.value_averaged("v(gpio8)").unwrap() - s.s.value_averaged("v(led_a)").unwrap()) / R_SERIES;
         assert!((i_r - analytic).abs() < 1e-9, "{i_r} vs {analytic}");
         assert!((i_d - analytic).abs() < 1e-9, "{i_d} vs {analytic}");
         assert!((3.0..4.5).contains(&(analytic * 1e3)), "{} mA", analytic * 1e3);
@@ -2101,6 +2170,31 @@ mod tests {
         for (net, sum) in nets {
             assert!(sum.abs() < 1e-9, "net {net}: pin currents sum to {sum} A");
         }
+    }
+
+    /// Every LED of a file board glows by its own current.
+    #[test]
+    fn each_led_glows_by_its_own_current() {
+        // The astable's LED D1 is in series with the probed R3: its own
+        // current, averaged as the meter is, matches the probe's average.
+        let Some(mut s) = start(DemoKind::Ne555Astable, StartOptions::default()) else {
+            return;
+        };
+        s.advance(0.4).unwrap();
+        let glow = s.led_glow();
+        assert_eq!(glow.len(), 1, "{glow:?}");
+        let (r, ma) = &glow[0];
+        assert_eq!(r, "D1");
+        let avg = s.average_ma();
+        assert!(
+            (ma - avg).abs() < 0.02 * avg.abs().max(0.1),
+            "D1 {ma} mA, probe {avg} mA"
+        );
+        // The firmware demos light their one LED from the probe.
+        let Some(b) = start(DemoKind::Blink, StartOptions::default()) else {
+            return;
+        };
+        assert!(b.led_glow().is_empty());
     }
 
     /// The capacitor and the NE555 have current models now, so they are in

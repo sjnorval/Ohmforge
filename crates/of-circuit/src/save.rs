@@ -68,6 +68,9 @@ fn write_sim(w: &mut String, sim: &SimSettings) {
     if sim.max_step.to_bits() != d.max_step.to_bits() {
         lines.push(format!("max_step = {}", number(sim.max_step)));
     }
+    if sim.method != d.method {
+        lines.push(format!("method = {}", string(sim.method.as_str())));
+    }
     if sim.corner != d.corner {
         lines.push(format!("corner = {}", string(sim.corner.as_str())));
     }
@@ -110,6 +113,10 @@ fn write_component(w: &mut String, c: &ComponentEntry) {
     }
     if let Some(seed) = c.seed {
         kv(w, "seed", &seed.to_string());
+    }
+    if !c.nc.is_empty() {
+        let pins: Vec<String> = c.nc.iter().map(|p| string(p.get_ref())).collect();
+        kv(w, "nc", &format!("[{}]", pins.join(", ")));
     }
     if let Some(fw) = &c.firmware {
         write_firmware(w, fw);

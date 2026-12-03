@@ -14,12 +14,12 @@ use std::collections::BTreeMap;
 
 use of_component_api::ParamValue as ApiParam;
 use of_core::SimTime;
-use of_engine::{BuiltEngine, ComponentSpec, EngineBuilder, Firmware, Registry, Session, SessionConfig};
+use of_engine::{BuiltEngine, ComponentSpec, EngineBuilder, Firmware, Method, Registry, Session, SessionConfig};
 use toml::Spanned;
 
 use crate::library::{PartsIndex, Resolver, check_firmware, check_parts, pin_named};
 use crate::validate::{RefTarget, ref_table, split_pin};
-use crate::{BootKind, CircuitError, CircuitFile, ComponentEntry, FirmwareRef, ParamValue, SimCorner};
+use crate::{BootKind, CircuitError, CircuitFile, ComponentEntry, FirmwareRef, ParamValue, SimCorner, SimMethod};
 
 /// A runnable circuit: the session and the file it came from.
 pub struct Built {
@@ -45,6 +45,10 @@ pub fn session_config(file: &CircuitFile) -> SessionConfig {
         max_step: file.sim.max_step,
         uic: file.sim.uic,
         ic: file.sim.ic.clone(),
+        method: match file.sim.method {
+            SimMethod::Trapezoidal => Method::Trapezoidal,
+            SimMethod::Gear2 => Method::Gear2,
+        },
     }
 }
 
@@ -122,11 +126,26 @@ pub fn build_engine(
     for net in &file.nets {
         eng.net(net.name());
     }
+    // No-connect pins: each on its own open net (`REF.PIN~nc`).
+    for (i, c) in file.components.iter().enumerate() {
+        let part = parts.get(c.part_id()).expect("checked by check_parts");
+        for p in &c.nc {
+            let name = pin_named(part, p.get_ref()).unwrap_or(p.get_ref());
+            let net = nc_net(c.reference(), name);
+            eng.no_connect(&net);
+            pins[i].push((name.to_owned(), net));
+        }
+    }
     for (c, pins) in file.components.iter().zip(pins) {
         add_component(src, file, c, &pins, parts, reg, res, &mut eng)?;
     }
     eng.elaborate()
         .map_err(|e| CircuitError::general(format!("the circuit does not elaborate: {e}")))
+}
+
+/// The solver node of no-connect pin `pin` of `reference`.
+pub fn nc_net(reference: &str, pin: &str) -> String {
+    format!("{reference}.{pin}~nc").to_ascii_lowercase()
 }
 
 #[allow(clippy::too_many_arguments)]

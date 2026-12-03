@@ -77,6 +77,9 @@ pub(crate) struct Snapshot {
     pub bounce: BounceSettings,
     pub led_ma: f64,
     pub led_instant: f64,
+    /// Each LED's own display current (refdes, mA) on the file boards,
+    /// averaged as the meters are: every LED glows by its own current.
+    pub led_glow: Vec<(String, f64)>,
     pub wiper_v: Option<f64>,
     pub button_v: Option<f64>,
     pub pwm_duty: Option<f64>,
@@ -129,6 +132,7 @@ impl Snapshot {
             bounce: BounceSettings::default(),
             led_ma: 0.0,
             led_instant: 0.0,
+            led_glow: Vec::new(),
             wiper_v: None,
             button_v: None,
             pwm_duty: None,
@@ -398,6 +402,7 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
             snap.led_ma = s.average_ma();
             snap.file_scopes = s.file_scope_traces();
             snap.file_meters = s.file_meter_readings();
+            snap.led_glow = s.led_glow();
         }
         DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm => {
             snap.led_instant = s.current_ma().unwrap_or(0.0);
@@ -413,6 +418,7 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
             }
             snap.file_scopes = s.file_scope_traces();
             snap.file_meters = s.file_meter_readings();
+            snap.led_glow = s.led_glow();
         }
     }
     snap.uart = s.uart_bytes().to_vec();

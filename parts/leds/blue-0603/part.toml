@@ -1,12 +1,16 @@
 # Blue 0603 LED. The diode parameters give about 3.3 V at 20 mA, the
 # datasheet's typical forward voltage (Kingbright APT1608QBC/D).
 # Datasheet: https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QBC-D.pdf
+format = 1
+
 [part]
 id = "generic.led-blue-0603"
 name = "LED, blue, 0603"
 category = "optoelectronic/led"
 model = "rust:led"
 verification = "community"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -35,3 +39,73 @@ footprint = "LED_SMD:LED_0603_1608Metric"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "led"
+frame = "pins"
+axis = ["A", "K"]
+body = [0.0, 0.0, 24.0, 24.0]
+[[symbol.anchor]]
+pin = "A"
+at = [0.0, 12.0]
+dir = "W"
+[[symbol.anchor]]
+pin = "K"
+at = [24.0, 12.0]
+dir = "E"
+# Artwork in the LED frame: u runs from the anode to the cathode, v is
+# "up" across it. Leads reach the pins on a placed board (drawn only where
+# the placement has pin ends); the glow follows the simulated LED current.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [-12.0, 0.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "segment"
+points = [[12.0, 0.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "circle"
+centre = [0.0, 0.0]
+radius = 29.0
+fill = { role = "led", alpha = [0.08, 0.22] }
+when = "lit"
+[[symbol.shape]]
+kind = "circle"
+centre = [0.0, 0.0]
+radius = 22.0
+fill = { role = "led", alpha = [0.10, 0.28] }
+when = "lit"
+[[symbol.shape]]
+kind = "line"
+points = [[-12.0, 12.0], [12.0, 0.0], [-12.0, -12.0], [-12.0, 12.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }
+[[symbol.shape]]
+kind = "line"
+points = [[12.0, 13.0], [12.0, -13.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }
+# Two emission arrows, pointing away from the diode.
+[[symbol.shape]]
+kind = "line"
+points = [[1.0, 15.0], [12.0, 26.0], [6.0, 25.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }
+[[symbol.shape]]
+kind = "line"
+points = [[11.0, 20.0], [12.0, 26.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }
+[[symbol.shape]]
+kind = "line"
+points = [[12.0, 12.0], [23.0, 23.0], [17.0, 22.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }
+[[symbol.shape]]
+kind = "line"
+points = [[22.0, 17.0], [23.0, 23.0]]
+stroke = { role = "wire" }
+lit = { role = "led", width = 2.4, alpha = [0.45, 0.55] }

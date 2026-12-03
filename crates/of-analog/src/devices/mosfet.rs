@@ -749,7 +749,7 @@ impl Device for Mosfet {
             vbs = t * (cx.v(self.b) - cx.v(self.si));
             vgs = t * (cx.v(self.g) - cx.v(self.si));
             vds = t * (cx.v(self.di) - cx.v(self.si));
-            if !cx.small_signal {
+            if !(cx.small_signal || cx.no_limit) {
                 let (vgs_o, vds_o, vbs_o) = self.old;
                 let vgd = vgs - vds;
                 let vgdo = vgs_o - vds_o;

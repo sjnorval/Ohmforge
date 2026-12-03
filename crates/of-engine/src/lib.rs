@@ -9,6 +9,7 @@ use of_component_api::{Component, DeviceRef, ElabCtx, ElabError, PinKind, Soluti
 mod registry;
 mod session;
 
+pub use of_analog::integrate::Method;
 pub use registry::{ComponentSpec, Ctor, Firmware, Registry};
 pub use session::{Session, SessionConfig};
 
@@ -30,7 +31,15 @@ struct NetInfo {
     ground: bool,
     /// Components (refdes, pin) attached to this net.
     pins: Vec<(String, String)>,
+    /// A no-connect pin's own net ([`EngineBuilder::no_connect`]): one pin,
+    /// tied to ground through [`NC_TIE_OHMS`].
+    open: bool,
 }
+
+/// The tie that keeps a no-connect pin's node solvable (1 TΩ to ground, a
+/// gmin-sized conductance): it draws 5 pA at 5 V, far below any datasheet
+/// leakage, so an open output or an NC pin behaves as unconnected.
+pub const NC_TIE_OHMS: f64 = 1e12;
 
 /// Context passed to one component during elaboration.
 struct ElabState<'a> {
@@ -131,6 +140,7 @@ impl EngineBuilder {
             NetInfo {
                 ground: true,
                 pins: Vec::new(),
+                open: false,
             },
         );
         Self {
@@ -147,7 +157,27 @@ impl EngineBuilder {
             self.nets.entry(key).or_insert_with(|| NetInfo {
                 ground: false,
                 pins: Vec::new(),
+                open: false,
             });
+        }
+        self
+    }
+
+    /// Declare the net of one no-connect pin (a real NC pin or an output
+    /// left open): unlike [`EngineBuilder::net`], it may carry a single pin,
+    /// and elaboration ties it to ground through [`NC_TIE_OHMS`] so the
+    /// solver has a DC path. Place exactly one pin on it.
+    pub fn no_connect(&mut self, name: &str) -> &mut Self {
+        let key = name.to_ascii_lowercase();
+        if key != self.ground {
+            self.nets
+                .entry(key)
+                .or_insert_with(|| NetInfo {
+                    ground: false,
+                    pins: Vec::new(),
+                    open: false,
+                })
+                .open = true;
         }
         self
     }
@@ -216,6 +246,15 @@ impl EngineBuilder {
                 }
                 continue;
             }
+            if net.open {
+                if net.pins.len() != 1 {
+                    return Err(EngineError::Invariant(format!(
+                        "no-connect net '{name}' must carry exactly one pin, not {}",
+                        net.pins.len()
+                    )));
+                }
+                continue;
+            }
             if net.pins.is_empty() {
                 return Err(EngineError::Invariant(format!("net '{name}' has no pins (floating)")));
             }
@@ -277,6 +316,22 @@ impl EngineBuilder {
                 params: p.params,
                 seed: p.seed,
             });
+        }
+
+        // No-connect pins: each its own node, tied to ground (after every
+        // component, so component device indices are unchanged).
+        for (name, net) in &self.nets {
+            if net.open {
+                let node = circuit.node(name);
+                circuit
+                    .add(of_analog::devices::Resistor::new(
+                        &format!("{name}.nc"),
+                        node,
+                        of_analog::GROUND,
+                        NC_TIE_OHMS,
+                    ))
+                    .map_err(|e| EngineError::Invariant(format!("no-connect net '{name}': {e}")))?;
+            }
         }
 
         // Device names in circuit order, so `DeviceRef(i)` names `device_names[i]`.

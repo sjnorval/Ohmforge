@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::circuit::{Circuit, LoadParams, Mode, TranSpec};
-use crate::integrate::{Integrator, States};
+use crate::integrate::{Integrator, Method, States};
 use crate::results::{TranStats, Waveforms};
 
 use super::dc::solve_op;
@@ -179,9 +179,25 @@ pub(crate) struct Stepper {
     pub quiescent: bool,
     /// Steps in a row that only [`Self::rescue`] could take.
     rescues: u32,
+    /// Every watch that crossed in the last step that ended on a crossing
+    /// ([`StepEnd::Crossing`] names the first): watches on the same node,
+    /// or on nodes that cross within `resolution` of each other, all fire.
+    pub fired: Vec<usize>,
     /// Integration coefficients of the last accepted step (none before the
     /// first), so a device's current at that point can be re-evaluated.
     last_integ: Option<Integrator>,
+    /// Those of the step before it.
+    prev_integ: Option<Integrator>,
+    /// And the one before that.
+    prev2_integ: Option<Integrator>,
+}
+
+/// Earlier steps and weights for reading currents out of a trapezoidal run.
+struct Trail {
+    /// Time, solution, history and coefficients of the points one and two
+    /// steps back.
+    steps: [(f64, Vec<f64>, States, Integrator); 2],
+    weights: [f64; 3],
 }
 
 impl std::fmt::Debug for Point {
@@ -253,7 +269,10 @@ impl Stepper {
             // conditions usually are not, so the first steps must run.
             quiescent: !req.uic,
             rescues: 0,
+            fired: Vec::new(),
             last_integ: None,
+            prev_integ: None,
+            prev2_integ: None,
         };
         st.bp = st.next_bp(ckt);
         Ok(st)
@@ -281,7 +300,75 @@ impl Stepper {
                 (p, Integrator::default())
             }
         };
-        ckt.device_currents(&self.x, &p, &integ, &mut s, keep)
+        let Some(trail) = self.trail() else {
+            return ckt.device_currents(&self.x, &p, &integ, &mut s, keep);
+        };
+        // The trapezoidal capacitor current flips sign each step once the
+        // charge stops moving (i(n) = -i(n-1) + 2 dq / h), so one step's
+        // value is not what a device carries. Report the ringing-free
+        // combination of the last three steps (see [`Trail`]), re-evaluating
+        // each device at the earlier points: the solution, history and step
+        // control are not touched, only what is read out.
+        let mut older = Vec::new();
+        for (t, x, mut st, ig) in trail.steps {
+            older.push(ckt.device_currents(&x, &load_params(Mode::Tran, t, self.tran), &ig, &mut st, keep));
+        }
+        let mut now = ckt.device_currents(&self.x, &p, &integ, &mut s, keep);
+        let [w0, w1, w2] = trail.weights;
+        for (d, (_, cur)) in now.iter_mut().enumerate() {
+            for (v, c) in cur.iter_mut().enumerate() {
+                *c = w0 * *c + w1 * older[0][d].1[v] + w2 * older[1][d].1[v];
+            }
+        }
+        now
+    }
+
+    /// The two accepted steps before the last, with the history and
+    /// coefficients each was solved with, and the weights `[w0, w1, w2]`
+    /// that turn the currents at the last three points into the reported
+    /// one, when the last step was a second-order trapezoidal one and the
+    /// history still holds four points.
+    ///
+    /// With uniform steps the weights are `0.75, 0.5, -0.25`: the mean of
+    /// two steps, `(i(n) + i(n-1)) / 2`, is exact for the rule (the sign
+    /// flip cancels) but is the current half a step ago, so it is
+    /// extrapolated back to the end of the step from the mean one step
+    /// earlier. A flipping residue `r, -r, r` gets weight zero, a steady or
+    /// linearly changing current is reproduced.
+    fn trail(&self) -> Option<Trail> {
+        let last = self.last_integ?;
+        let n = self.hist.len();
+        if last.method != Method::Trapezoidal || last.order < 2 || n < 4 {
+            return None;
+        }
+        let (i1, i2) = (self.prev_integ?, self.prev2_integ?);
+        let step = |k: usize, integ: Integrator| {
+            let (pt, p1) = (&self.hist[n - 1 - k], &self.hist[n - 2 - k]);
+            let mut s = self.states.clone();
+            s.now.clone_from(&pt.q);
+            s.prev.clone_from(&p1.q);
+            // Only Gear-2 reads two points back; the trapezoidal rule does not.
+            s.prev2.clone_from(&p1.q);
+            (pt.t, pt.x.clone(), s, integ)
+        };
+        let (t0, t1, t2) = (self.hist[n - 1].t, self.hist[n - 2].t, self.hist[n - 3].t);
+        let k = (t0 - t1) / (t0 - t2);
+        let steps = [step(1, i1), step(2, i2)];
+        Some(Trail {
+            steps,
+            weights: [(1.0 + k) / 2.0, 0.5, -k / 2.0],
+        })
+    }
+
+    /// The solutions one and two accepted steps back with the weights of
+    /// [`Self::trail`], when terminal currents are combined over them.
+    pub fn averaging_points(&self) -> Option<([&[f64]; 2], [f64; 3])> {
+        let t = self.trail()?;
+        let n = self.hist.len();
+        Some((
+            [self.hist[n - 2].x.as_slice(), self.hist[n - 3].x.as_slice()],
+            t.weights,
+        ))
     }
 
     fn next_bp(&self, ckt: &Circuit) -> f64 {
@@ -427,6 +514,17 @@ impl Stepper {
         resolution: f64,
     ) -> Result<StepEnd, AnalysisError> {
         let h_min = self.h_min;
+        if self.bp <= self.t + h_min {
+            // A hold (`hold_to`) ended on this corner without a step: treat
+            // it as reached, as a step that hit it would have, rather than
+            // stepping by zero towards it.
+            self.stats.breakpoints += 1;
+            let t = self.t;
+            self.hist.retain(|p| p.t == t);
+            self.order = 1;
+            self.bp = self.next_bp(ckt);
+            self.h = (0.1 * self.h.min(self.bp - self.t)).max(10.0 * h_min);
+        }
         let mut clip: Option<f64> = None;
         let mut redo = 0;
         let mut sw_redo = 0;
@@ -529,6 +627,7 @@ impl Stepper {
             // Threshold crossings: shorten the step to the (linearly
             // interpolated) crossing until it lands within `resolution`.
             let mut fired = None;
+            let mut all = Vec::new();
             for (k, w) in watches.iter().enumerate() {
                 if w.crossed(&self.x, &self.x_new) {
                     let s0 = w.signed(&self.x);
@@ -541,6 +640,7 @@ impl Stepper {
                         break;
                     }
                     fired.get_or_insert(k);
+                    all.push(k);
                 }
             }
             // Switch events: a switch that flipped inside the step acted
@@ -573,7 +673,13 @@ impl Stepper {
             }
 
             // Accept.
-            let quiet = fired.is_none() && !hit && {
+            // A sliver step (a slice end a few ulps past the last point) moves
+            // nothing measurable, so it cannot show the solution is flat: it
+            // keeps the verdict of the step before it. Judged on its own, a
+            // 1e-16 s step would call a spinning motor's shaft "quiet" and the
+            // engine would then hold it at that speed.
+            let sliver = t_new - t < 1e-3 * self.max_step;
+            let quiet = fired.is_none() && !hit && (!sliver || self.quiescent) && {
                 let dt = (t_new - t).max(self.h_min);
                 let mut max_dx: f64 = 0.0;
                 for (a, b) in self.x.iter().zip(self.x_new.iter()) {
@@ -582,6 +688,8 @@ impl Stepper {
                 max_dx / dt * self.max_step <= opts.vntol
             };
             self.t = t_new;
+            self.prev2_integ = self.prev_integ;
+            self.prev_integ = self.last_integ;
             self.last_integ = Some(integ);
             self.states.rotate();
             self.x.copy_from_slice(&self.x_new);
@@ -621,6 +729,7 @@ impl Stepper {
             // Second order needs three history points for its error estimate.
             self.order = if self.hist.len() >= 3 { 2 } else { 1 };
             self.h = h_next;
+            self.fired = all;
             return Ok(match fired {
                 Some(k) => StepEnd::Crossing(k),
                 None if at_target && clip.is_some_and(|c| c < target) => StepEnd::Free,

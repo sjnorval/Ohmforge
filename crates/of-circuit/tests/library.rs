@@ -159,3 +159,55 @@ fn update_hashes_rewrites_stale_and_placeholder_hashes() {
     let mut again = again;
     assert_eq!(update_hashes(&text, &mut again, &fw).unwrap(), 0);
 }
+
+/// A part whose pack needs a capability this build lacks (WASM behaviour,
+/// say) is named with its ref and part id at the part line; the rest of the
+/// file still checks.
+#[test]
+fn a_part_this_build_cannot_run_is_named_at_its_part_id() {
+    let src = include_str!("../../../parts/leds/red-0603/part.toml")
+        .replace("generic.led-red-0603", "acme.wasm-led")
+        .replace(
+            r#"capabilities = ["analog.primitive", "symbol.schematic"]"#,
+            r#"capabilities = ["analog.primitive", "symbol.schematic", "wasm.behaviour"]"#,
+        );
+    let lib = PartsIndex::new([of_parts::parse_part(&src).unwrap()]);
+    let s = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"D7\"\npart = \"acme.wasm-led\"\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = [\"D7.K\"]\n";
+    let f = parse(s).unwrap();
+    let errs = check_parts(s, &f, &lib);
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!((errs[0].line, errs[0].column), (6, 8));
+    let m = &errs[0].message;
+    assert!(m.contains("D7 (acme.wasm-led)") && m.contains("wasm.behaviour"), "{m}");
+}
+
+/// A no-connect pin must be a pin of the part, and not a supply pin.
+#[test]
+fn no_connect_pins_must_exist_and_not_be_supply_pins() {
+    let lib = library();
+    let file = |nc: &str| {
+        format!(
+            "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"U1\"\npart = \"espressif.esp32-c3\"\nnc = [{nc}]\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = []\n"
+        )
+    };
+    let s = file("\"GPIO99\"");
+    let e = check_parts(&s, &parse_unchecked(&s).unwrap(), &lib);
+    assert!(e[0].message.contains("has no pin 'GPIO99'"), "{e:?}");
+    let s = file("\"3V3\"");
+    let e = check_parts(&s, &parse_unchecked(&s).unwrap(), &lib);
+    assert!(e[0].message.contains("U1.3V3 is a supply pin"), "{e:?}");
+    let s = file("\"GPIO8\"");
+    assert!(check_parts(&s, &parse_unchecked(&s).unwrap(), &lib).is_empty());
+}
+
+/// `nc` is written back canonically (after `seed`).
+#[test]
+fn no_connect_pins_round_trip() {
+    let s = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"U1\"\npart = \"espressif.esp32-c3\"\nnc=['GPIO8','GPIO9']\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = []\n";
+    let text = save(&parse(s).unwrap());
+    assert!(text.contains("nc = [\"GPIO8\", \"GPIO9\"]\n"), "{text}");
+    assert_eq!(save(&parse(&text).unwrap()), text);
+}

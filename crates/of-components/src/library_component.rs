@@ -9,7 +9,7 @@ use of_component_api::{
 use of_core::SimTime;
 use of_parts::{Corner, PartFile};
 
-use crate::analog::{Env, Library, Placement, Pot, Switch, add_placement};
+use crate::analog::{Env, Library, Light, Photo, Placement, Pot, Switch, add_placement};
 use crate::bounce::{BounceSettings, bounce_script};
 
 /// A placed library part that elaborates through [`add_placement`].
@@ -32,6 +32,8 @@ pub struct LibraryComponent {
     pot_refs: Option<(DeviceRef, DeviceRef)>,
     /// Switch resistor device.
     switch_ref: Option<DeviceRef>,
+    /// The motor device, for the run-time `load` and `j_load`.
+    motor_ref: Option<DeviceRef>,
     /// Held switch state as last requested by the host.
     closed: bool,
     /// Contact bounce for host `closed` changes (switches only).
@@ -42,6 +44,10 @@ pub struct LibraryComponent {
     /// Subcircuit parts: `(pin index, solver device)` of every element that
     /// connects straight to a pin.
     pin_taps: Vec<(usize, String)>,
+    /// Photodiode: the photocurrent source and its device.
+    photo: Option<(Photo, Option<DeviceRef>)>,
+    /// Resolved parameters the bridge hands back for engine-driven kinds.
+    resolved: BTreeMap<String, f64>,
 }
 
 impl LibraryComponent {
@@ -82,12 +88,31 @@ impl LibraryComponent {
             pin_nets: BTreeMap::new(),
             pot_refs: None,
             switch_ref: None,
+            motor_ref: None,
             closed: false,
             bounce: BounceSettings::default(),
             pending: VecDeque::new(),
             next_code: 0,
             pin_taps: Vec::new(),
+            photo: None,
+            resolved: BTreeMap::new(),
         })
+    }
+
+    /// Solver instance name after elaboration (the root of its devices).
+    pub fn instance(&self) -> Option<&str> {
+        self.instance.as_deref()
+    }
+
+    /// Resolved part parameters for engine-driven kinds (the TB6612FNG's
+    /// gate drive and dead times), after elaboration.
+    pub fn resolved_params(&self) -> &BTreeMap<String, f64> {
+        &self.resolved
+    }
+
+    /// Pin name to net name, captured at elaboration.
+    pub fn pin_nets(&self) -> &BTreeMap<String, String> {
+        &self.pin_nets
     }
 
     /// Contact bounce used when the host changes `closed`.
@@ -199,12 +224,20 @@ impl Component for LibraryComponent {
         self.switch = added.switch;
         self.pot = added.pot;
         self.pin_taps = added.pin_taps;
+        self.resolved = added.params;
+        if let Some(ph) = added.photo {
+            let r = cx.device_ref(&ph.source);
+            self.photo = Some((ph, r));
+        }
         if let Some(p) = &self.pot {
             self.pot_refs = cx.device_ref(&p.a).zip(cx.device_ref(&p.b));
         }
         if let Some(sw) = &self.switch {
             self.switch_ref = cx.device_ref(&sw.device);
             self.closed = self.params.get("closed").copied().unwrap_or(0.0) != 0.0;
+        }
+        if self.kind == "motor" {
+            self.motor_ref = self.instance.as_deref().and_then(|n| cx.device_ref(n));
         }
         if let Some(b) = cx.param("bounce") {
             self.bounce.enabled = b != 0.0;
@@ -228,6 +261,18 @@ impl Component for LibraryComponent {
                         }
                     }
                     "closed" if self.switch.is_some() => self.host_closed(*value != 0.0, cx),
+                    "irradiance" | "wavelength" | "angle" if self.photo.is_some() => {
+                        self.params.insert(key, *value);
+                        if let Some((ph, Some(r))) = &self.photo {
+                            let _ = cx.set(*r, "dc", ph.current(Light::from_params(&self.params)));
+                        }
+                    }
+                    "load" | "j_load" if self.motor_ref.is_some() => {
+                        self.params.insert(key.clone(), *value);
+                        if let Some(r) = self.motor_ref {
+                            let _ = cx.set(r, &key, *value);
+                        }
+                    }
                     "bounce" => self.bounce.enabled = *value != 0.0,
                     // The desktop's bounce seed control; the placement seed is the default.
                     "bounce_seed" => self.bounce.seed = value.max(0.0) as u64,
@@ -251,13 +296,30 @@ impl Component for LibraryComponent {
         // The kinds `terminal_currents` models; the rest report zeros.
         matches!(
             self.kind.as_str(),
-            "resistor" | "switch" | "load" | "led" | "diode" | "potentiometer" | "capacitor" | "subckt"
+            "resistor"
+                | "switch"
+                | "load"
+                | "led"
+                | "diode"
+                | "potentiometer"
+                | "capacitor"
+                | "subckt"
+                | "nmos"
+                | "pmos"
+                | "photodiode"
+                | "motor"
+                | "half_h"
+                | "hc_gates"
+                | "hc595"
+                | "tb6612"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" => self.instance.clone(),
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" | "half_h" | "hc_gates" | "hc595" | "tb6612" => {
+                self.instance.clone()
+            }
             _ => None,
         }
     }
@@ -293,6 +355,14 @@ impl Component for LibraryComponent {
                 out[0] = i;
                 out[1] = -i;
             }
+            "motor" => {
+                // The armature current is the motor's own branch unknown.
+                let name = self.instance.as_deref().unwrap_or("");
+                if let Some(i) = view.value(&format!("i({name})")) {
+                    out[0] = i;
+                    out[1] = -i;
+                }
+            }
             "led" | "diode" => {
                 // The solver's diode current probe `i(name)` (E5c: every diode reports it).
                 let name = self.instance.as_deref().unwrap_or("");
@@ -311,6 +381,58 @@ impl Component for LibraryComponent {
                 for (k, pin) in self.info.pins.iter().take(2).enumerate() {
                     if let Some(net) = self.pin_nets.get(&pin.name) {
                         out[k] = view.device_node_current(name, net).unwrap_or(0.0);
+                    }
+                }
+            }
+            "nmos" | "pmos" | "photodiode" => {
+                // What the solver's own devices draw at each pin's net: the
+                // MOSFET with its body diode and gate-drain capacitor, or the
+                // diode plus its photocurrent source.
+                let name = self.instance.as_deref().unwrap_or("");
+                let devices = [
+                    name.to_owned(),
+                    format!("{name}.ph"),
+                    format!("{name}.bd"),
+                    format!("{name}.cgd"),
+                ];
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name) {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
+                    }
+                }
+            }
+            "hc_gates" => {
+                // Every gate, clamp diode and input capacitor at each pin's
+                // net; pins that share a net report once, on the first.
+                let name = self.instance.as_deref().unwrap_or("");
+                let nand = self.info.pins.iter().any(|p| p.name == "1B");
+                let devices = crate::analog::hc_gate_devices(name, nand);
+                let mut seen = std::collections::BTreeSet::new();
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name)
+                        && seen.insert(net.clone())
+                    {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
+                    }
+                }
+            }
+            "half_h" | "hc595" | "tb6612" => {
+                // Every channel (or output stage), clamp diode and ground tie
+                // at each pin's net. Pins that share a net (ground pins wired
+                // together) report the total on the first of them, so KCL
+                // holds.
+                let name = self.instance.as_deref().unwrap_or("");
+                let devices = match self.kind.as_str() {
+                    "hc595" => crate::analog::hc595_devices(name),
+                    "tb6612" => crate::analog::tb6612_devices(name),
+                    _ => crate::analog::half_h_devices(name),
+                };
+                let mut seen = std::collections::BTreeSet::new();
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name)
+                        && seen.insert(net.clone())
+                    {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
                     }
                 }
             }

@@ -33,6 +33,8 @@ mod meters;
 mod meters_ui;
 #[cfg(feature = "gui")]
 mod ne555;
+#[cfg(feature = "gui")]
+mod pack_symbol;
 #[cfg(all(feature = "gui", test))]
 mod parity;
 #[cfg(feature = "gui")]
@@ -46,6 +48,8 @@ mod schematic;
 mod serial;
 #[cfg(feature = "gui")]
 mod session_sim;
+#[cfg(all(feature = "gui", test))]
+mod shape_dump;
 #[cfg(feature = "gui")]
 pub mod splash;
 #[cfg(all(feature = "gui", test))]

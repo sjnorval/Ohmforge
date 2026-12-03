@@ -3,14 +3,19 @@
 # limit (one sample of lag). Placement params: `volts`, `series_r`,
 # `current_limit` and `on`. The Rust model is `BenchPsu` in of-components
 # (`model = "rust:bench-psu"`); its solver devices are named `<ref>` and
-# `<ref>_cc`. It has no variant because nothing is bought; the `bom = false`
-# flag waits for E6.
+# `<ref>_cc`. It has no variant because nothing is bought, so it is
+# `bom = false`.
+format = 1
+
 [part]
 id = "bench.psu"
 name = "Bench power supply"
 category = "instrument/power-supply"
 model = "rust:bench-psu"
 verification = "community"
+api = 1
+capabilities = ["rust.model", "symbol.schematic"]
+bom = false
 
 [[pin]]
 number = "1"
@@ -29,3 +34,87 @@ current_limit = { typ = 0.5, min = 1e-6, max = 2.0, unit = "A" }
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "supply"
+frame = "box"
+body = [0.0, 0.0, 78.0, 52.0]
+[[symbol.anchor]]
+pin = "+"
+at = [78.0, 14.0]
+dir = "E"
+[[symbol.anchor]]
+pin = "-"
+at = [78.0, 42.0]
+dir = "E"
+# The face, measured from the box's corners: the panel, its title, the
+# live readout (set point, mode and current: the `readout` slot, which the
+# painter for the `supply` class fills) and the two terminals with their
+# marks, on the right or, mirrored, on the left.
+[[symbol.shape]]
+kind = "rect"
+points = [[0.0, 0.0, -1], [0.0, 0.0, 1]]
+radius = 2.0
+outside = true
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "text"
+centre = [0.0, -11.0, 0, -1]
+text = "PSU"
+size = 12.0
+fill = { role = "muted" }
+[[symbol.shape]]
+kind = "slot"
+name = "readout"
+[[symbol.shape]]
+kind = "segment"
+points = [[-6.0, -14.0, 1, -1], [0.0, -14.0, 1, -1]]
+stroke = { role = "lit", width = 1.7 }
+when = "unmirrored"
+[[symbol.shape]]
+kind = "text"
+centre = [-9.6, -14.0, 1, -1]
+text = "+"
+size = 11.0
+align = "right-center"
+fill = { role = "lit" }
+when = "unmirrored"
+[[symbol.shape]]
+kind = "segment"
+points = [[-6.0, 10.0, 1], [0.0, 10.0, 1]]
+stroke = { role = "wire" }
+when = "unmirrored"
+[[symbol.shape]]
+kind = "text"
+centre = [-9.6, 10.0, 1]
+text = "\u2212"
+size = 11.0
+align = "right-center"
+fill = { role = "muted" }
+when = "unmirrored"
+[[symbol.shape]]
+kind = "segment"
+points = [[6.0, -14.0, -1], [0.0, -14.0, -1]]
+stroke = { role = "lit", width = 1.7 }
+when = "mirrored"
+[[symbol.shape]]
+kind = "text"
+centre = [9.6, -14.0, -1]
+text = "+"
+size = 11.0
+align = "left-center"
+fill = { role = "lit" }
+when = "mirrored"
+[[symbol.shape]]
+kind = "segment"
+points = [[6.0, 10.0, -1, 1], [0.0, 10.0, -1, 1]]
+stroke = { role = "wire" }
+when = "mirrored"
+[[symbol.shape]]
+kind = "text"
+centre = [9.6, 10.0, -1, 1]
+text = "\u2212"
+size = 11.0
+align = "left-center"
+fill = { role = "muted" }
+when = "mirrored"

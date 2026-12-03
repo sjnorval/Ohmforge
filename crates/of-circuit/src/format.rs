@@ -95,6 +95,28 @@ impl SimCorner {
     }
 }
 
+/// Analog integration method (`[sim] method`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SimMethod {
+    /// Trapezoidal rule (the SPICE default).
+    #[default]
+    Trapezoidal,
+    /// Gear second order (BDF2): damps the step-to-step ringing the
+    /// trapezoidal rule leaves after a jump, at a little numerical loss.
+    Gear2,
+}
+
+impl SimMethod {
+    /// The file spelling (`trapezoidal`, `gear2`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SimMethod::Trapezoidal => "trapezoidal",
+            SimMethod::Gear2 => "gear2",
+        }
+    }
+}
+
 /// `[sim]`; the defaults reproduce today's blink demo.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -103,6 +125,8 @@ pub struct SimSettings {
     pub quantum_us: u64,
     /// Analog max step (s).
     pub max_step: f64,
+    /// Integration method; `trapezoidal` by default.
+    pub method: SimMethod,
     /// Parameter corner.
     pub corner: SimCorner,
     /// Ambient temperature (°C); `None` keeps the solver default.
@@ -123,6 +147,7 @@ impl Default for SimSettings {
         Self {
             quantum_us: 50,
             max_step: 5e-6,
+            method: SimMethod::Trapezoidal,
             corner: SimCorner::Typ,
             temperature_c: None,
             seed: 0,
@@ -179,6 +204,11 @@ pub struct ComponentEntry {
     /// Firmware reference (MCUs only).
     #[serde(default)]
     pub firmware: Option<FirmwareRef>,
+    /// No-connect pins: pins deliberately left open (a datasheet NC pin, or
+    /// an unused output). Each sits on its own node, tied to ground through
+    /// 1 TΩ (`of_engine::NC_TIE_OHMS`), and may not also be on a net.
+    #[serde(default)]
+    pub nc: Vec<Spanned<String>>,
     /// Instance geometry (until E6 symbols).
     #[serde(default)]
     pub schematic: Option<ComponentSchematic>,
