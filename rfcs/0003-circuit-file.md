@@ -133,7 +133,7 @@ Both take `--parts DIR` (default `parts`). A directory argument means every
 | `format` | Integer schema version. The loader refuses `0` and anything newer than it knows, with "format N is not supported (this Ohmforge supports 1)". |
 | `[circuit]` | `name`; `ground` (the one reference net, default `gnd`); optional `description`. |
 | `[sim]` | `quantum_us` (default 50), `max_step` in seconds (default 5e-6), `method` (`trapezoidal` or `gear2`; default `trapezoidal`, the SPICE rule; Gear-2 damps the step-to-step ringing of capacitor currents, at a little numerical loss), `corner` (`typ`, `min` or `max`; default `typ`), optional `temperature_c`, `seed` (default 0), optional `uic` (default `false`: start from initial conditions instead of an operating point, every net at 0 V and the supplies applied at t = 0, for circuits with no DC operating point such as a 555 astable) and `ic` (net name to volts at t = 0; needs `uic = true`). The defaults reproduce today's blink demo; `format` stays 1. |
-| `[[component]]` | `ref`, library `part` id, optional schematic origin `at = [x, y]`, `params` (numbers, booleans, text or lists of names; TOML integers read as numbers), optional `seed` (defaults to `[sim] seed`), optional `[component.firmware]` and `[component.schematic]`. |
+| `[[component]]` | `ref`, library `part` id, optional schematic origin `at = [x, y]`, `params` (numbers, booleans, text or lists of names; TOML integers read as numbers), optional `seed` (defaults to `[sim] seed`), optional `nc` (no-connect pins: a datasheet NC pin or an unused output left open; not on any net, never a supply pin), optional `[component.firmware]` and `[component.schematic]`. |
 | `[component.firmware]` | `app` (ELF for `boot = "direct"`, flash image for `boot = "rom"`) and `app_sha256`; optional `partitions` with `partitions_sha256`; optional `ready_text` (boot is complete once UART0 printed it; also the pre-boot cache key). Never firmware bytes, never the ROM. |
 | `[component.schematic]` | Per-instance geometry until E6 adds `[symbol]` to `part.toml`: optional `id` (default: lower-case ref) and `label` (default: the ref), `body = [x0, y0, x1, y1]` relative to `at`, and `pins`. |
 | schematic pin | `pin` (electrical pin name), optional `id` and `name` (default: `pin`), `at` relative to the origin, `dir` (`N`, `E`, `S`, `W`), `stub = true` for a stub-only pin that connects by name (`Pin { routed: false }`), optional `slide = { to = [x, y], param = "position" }` (position `at + (to - at) * param`; the pot wiper). |
@@ -189,7 +189,7 @@ committed files are stored in canonical form (CI runs
 1. `format`, then `[circuit]` (`ground` is always written).
 2. `[sim]` with only the keys that differ from the defaults; left out when none do.
 3. Components: `ref`, `part`, `at`, `params` (one inline table, keys sorted),
-   `seed`, then `[component.firmware]` and `[component.schematic]` with one inline
+   `seed`, `nc`, then `[component.firmware]` and `[component.schematic]` with one inline
    pin table per line.
 4. Symbols, then nets (`name`, `label`, `kind`, `pins`, `waypoints`), then
    `[schematic] keepouts` one per line, then probes. One blank line between tables.
@@ -219,6 +219,9 @@ elaboration. In order:
    spelled as in `part.toml`. Its model (`part.toml` `model`) must be in the
    registry. Params pass through typed (`ParamValue`); numbers and flags also
    reach `ElabCtx::param`. The seed is the component's, or `[sim] seed`.
+   Each `nc` pin gets its own node (`REF.PIN~nc`, `EngineBuilder::no_connect`),
+   tied to ground through 1 TΩ (`of_engine::NC_TIE_OHMS`, about 5 pA at 5 V) so
+   the solver has a DC path: an open output or an NC pin, with no terminator.
 4. Firmware: `direct` passes the ELF; `rom` first asks the resolver for a
    pre-booted chip (`Resolver::booted(part, app_sha256, ready_text)`, the
    desktop's pre-boot cache), then reads the app and partition table and asks

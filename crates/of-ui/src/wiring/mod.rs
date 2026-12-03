@@ -12,7 +12,6 @@ mod hops;
 mod invariants;
 mod model;
 mod router;
-mod symbols;
 
 pub use model::{
     CLEARANCE, Component, Direction, FixtureStroke, GRID, Hop, Net, NetKind, Pin, PinRef, Point, Rect, Route,
@@ -29,7 +28,6 @@ pub use golden::serialize;
 pub use hops::poly_with_hops;
 pub use invariants::check;
 pub use router::route;
-pub use symbols::r1_zigzag;
 
 #[cfg(test)]
 mod tests {
@@ -100,10 +98,15 @@ mod tests {
         assert_eq!(a, b);
     }
 
+    /// The resistor pack's inline zigzag (spliced into the GPIO wire by the
+    /// painter) is not a routed net segment.
+    #[cfg(feature = "gui")]
     #[test]
     fn r1_zigzag_is_not_a_net_route() {
         let board = blink_board();
-        let zigzag = super::r1_zigzag();
+        let r1 = board.components.iter().find(|c| c.reference == "R1").expect("R1");
+        let zigzag = crate::schematic::inline_zigzag(r1.body);
+        assert_eq!(zigzag.len(), 8, "pin, six peaks, pin");
         for net in &board.nets {
             let Some(route) = &net.route else { continue };
             for poly in &route.polylines {

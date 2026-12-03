@@ -114,6 +114,10 @@ fn write_component(w: &mut String, c: &ComponentEntry) {
     if let Some(seed) = c.seed {
         kv(w, "seed", &seed.to_string());
     }
+    if !c.nc.is_empty() {
+        let pins: Vec<String> = c.nc.iter().map(|p| string(p.get_ref())).collect();
+        kv(w, "nc", &format!("[{}]", pins.join(", ")));
+    }
     if let Some(fw) = &c.firmware {
         write_firmware(w, fw);
     }

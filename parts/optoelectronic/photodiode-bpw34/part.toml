@@ -3,13 +3,18 @@
 # 25 °C. Modelled as a junction diode with a photocurrent source from the
 # cathode to the anode inside the part:
 #   Iph = sensitivity x irradiance x S(wavelength) / S(950 nm)
-#         x A(angle) x (1 + tk_iph (T - 25 °C)),
+#         x A(angle) x (1 + tk_iph (T - 25 °C))
+#         x (1 + bias_a ((1 + VR / vj)^m - 1)),
 # where `irradiance` (W/m²; 1 mW/cm² = 10 W/m²), `wavelength` (nm, 950 by
 # default) and `angle` (degrees off normal, 0 by default) are placement
 # parameters set like a pot's `position` (irradiance 0, dark, by default).
 # Fit:
 # * `sensitivity` from the short-circuit current (Ik = 47 µA at 1 mW/cm²,
 #   950 nm); `tk_iph` = TKIk, 0.1 %/K (Figure 2);
+# * `bias_a` from Figure 5: reverse bias widens the depletion region as
+#   (1 + VR/vj)^m, the capacitance fit's law, and collects more light. A
+#   least-squares fit to 96 points traced from the 1 mW/cm² curve (0.1 to
+#   52 V) gives 0.01703, within 0.7 %: +4.1 % at 5 V, +13.6 % at 50 V;
 # * `is` = the reverse dark current (2 nA typ at VR = 10 V) and `n` so the
 #   open-circuit voltage is 350 mV typ at 1 mW/cm²;
 # * `eg` 1.05 eV with `xti` 0 (least squares) follows Figure 1's dark current from 25 to
@@ -60,7 +65,7 @@ phi_half = { typ = 65.0, unit = "deg", note = "angle of half sensitivity, ±65°
 [analog]
 kind = "photodiode"
 pins = ["A", "K"]
-params = { is = { typ = 2e-9, unit = "A" }, n = 1.3535, tnom = 25.0, eg = 1.05, xti = 0.0, cjo = { typ = 70.62e-12, unit = "F" }, vj = 0.306, m = 0.430, bv = { typ = 60.0, unit = "V", note = "the absolute maximum; no breakdown figure is given" }, ibv = { typ = 100e-6, unit = "A" }, sensitivity = { typ = 4.7e-6, unit = "A/(W/m^2)", note = "Ik / Ee at 950 nm" }, sensitivity_nm = 950.0, tk_iph = { typ = 0.001, unit = "1/K", note = "TKIk" } }
+params = { is = { typ = 2e-9, unit = "A" }, n = 1.3535, tnom = 25.0, eg = 1.05, xti = 0.0, cjo = { typ = 70.62e-12, unit = "F" }, vj = 0.306, m = 0.430, bv = { typ = 60.0, unit = "V", note = "the absolute maximum; no breakdown figure is given" }, ibv = { typ = 100e-6, unit = "A" }, sensitivity = { typ = 4.7e-6, unit = "A/(W/m^2)", note = "Ik / Ee at 950 nm" }, sensitivity_nm = 950.0, tk_iph = { typ = 0.001, unit = "1/K", note = "TKIk" }, bias_a = { typ = 0.01703, note = "Figure 5 photocurrent rise with reverse bias" } }
 note = "Ohmforge photodiode fit to the Vishay datasheet typicals and figures; not a vendor model."
 
 # Figure 7, relative spectral sensitivity (1.0 at 920 nm).

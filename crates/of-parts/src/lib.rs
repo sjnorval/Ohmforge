@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 pub mod pack;
 pub use pack::{
     API, Anchor, CAPABILITIES, End, Expect, FORMAT, PackTest, Paint, SUPPORTED_CAPABILITIES, SYMBOL_CLASSES, Symbol,
-    SymbolPoint, SymbolShape,
+    SymbolFile, SymbolPoint, SymbolShape, SymbolView, VIEWS, parse_symbol,
 };
 
 /// A min/typ/max electrical parameter with a unit.
@@ -227,6 +227,11 @@ pub const ANALOG_KINDS: &[&str] = &[
     "nmos",
     "pmos",
     "photodiode",
+    "motor",
+    "half_h",
+    "hc_gates",
+    "hc595",
+    "tb6612",
     "load",
     "switch",
     "potentiometer",
@@ -363,6 +368,12 @@ pub struct PartFile {
 }
 
 impl PartFile {
+    /// An LED's peak emission wavelength (m), its `[analog] params`
+    /// `wavelength`: the colour its symbol and glow are drawn in.
+    pub fn led_wavelength(&self) -> Option<f64> {
+        self.analog.as_ref()?.params.get("wavelength")?.spec().typ
+    }
+
     /// The pin with this number or (case-insensitive) name.
     pub fn pin(&self, key: &str) -> Option<&Pin> {
         self.pins
@@ -386,6 +397,10 @@ impl PartFile {
             }
             let want = match a.kind.as_str() {
                 "npn" | "pnp" | "nmos" | "pmos" | "potentiometer" => Some(3),
+                "half_h" => Some(16),
+                "hc_gates" => Some(14),
+                "hc595" => Some(16),
+                "tb6612" => Some(24),
                 "subckt" => None,
                 _ => Some(2),
             };
@@ -541,6 +556,23 @@ mod tests {
         let problems = p.check();
         assert!(problems.iter().any(|m| m.contains("nope")), "{problems:?}");
         assert!(problems.iter().any(|m| m.contains("flux-capacitor")), "{problems:?}");
+    }
+
+    /// Each LED pack carries its colour (peak wavelength), and a pack with
+    /// an LED symbol but no wavelength is refused.
+    #[test]
+    fn an_led_pack_needs_its_wavelength() {
+        for (src, nm) in [
+            (include_str!("../../../parts/leds/red-0603/part.toml"), 625.0),
+            (include_str!("../../../parts/leds/green-0603/part.toml"), 568.0),
+            (include_str!("../../../parts/leds/blue-0603/part.toml"), 465.0),
+        ] {
+            let mut p = parse_part(src).unwrap();
+            assert_eq!(p.led_wavelength().map(|w| (w * 1e9).round()), Some(nm));
+            assert!(p.check().is_empty(), "{:?}", p.check());
+            p.analog.as_mut().unwrap().params.remove("wavelength");
+            assert!(p.check().iter().any(|m| m.contains("wavelength")), "{:?}", p.check());
+        }
     }
 
     #[test]

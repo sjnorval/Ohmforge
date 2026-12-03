@@ -166,22 +166,23 @@ pub fn pwm_duty_freq(samples: &[(f64, f64)], now: f64, high: f64) -> (Option<f64
 /// between its two samples, so rises and falls carry the same bias and a
 /// high time keeps its length. Duty is the high time between the first and
 /// last rise over their span, and frequency the rises between them over it.
-/// `(None, None)` without two rises.
-pub fn pwm_duty_freq_periods(samples: &[(f64, f64)], now: f64, window: f64) -> (Option<f64>, Option<f64>) {
+/// `(None, None)` without two rises, or when the window swings less than
+/// `min_swing` (a steady or off trace whose noise or ripple would
+/// otherwise read as edges).
+pub fn pwm_duty_freq_periods(
+    samples: &[(f64, f64)],
+    now: f64,
+    window: f64,
+    min_swing: f64,
+) -> (Option<f64>, Option<f64>) {
     let w: Vec<(f64, f64)> = samples
         .iter()
         .copied()
         .filter(|(t, _)| *t >= now - window && *t <= now + 1e-15)
         .collect();
-    let Some((lo, hi)) = w.iter().fold(None, |acc: Option<(f64, f64)>, &(_, v)| {
-        Some(acc.map_or((v, v), |(a, b)| (a.min(v), b.max(v))))
-    }) else {
+    let Some(mid) = mid_level(&w, min_swing) else {
         return (None, None);
     };
-    if hi - lo <= 0.0 {
-        return (None, None);
-    }
-    let mid = 0.5 * (lo + hi);
     // Interpolated crossings: (t, rising).
     let mut edges = Vec::new();
     for p in w.windows(2) {
@@ -217,12 +218,14 @@ pub fn pwm_duty_freq_periods(samples: &[(f64, f64)], now: f64, window: f64) -> (
 /// ramp turns, so an edge between samples k-1 and k sits where the line
 /// through ramp samples k-2, k-1 meets the line through k, k+1 (clamped
 /// to the sample interval). Edges without both lines, or a `ramp` not
-/// sampled with `level`, fall back to the interpolated crossing.
+/// sampled with `level`, fall back to the interpolated crossing. A `level`
+/// that swings less than `min_swing` has no edges.
 pub fn pwm_duty_freq_ramp(
     level: &[(f64, f64)],
     ramp: &[(f64, f64)],
     now: f64,
     window: f64,
+    min_swing: f64,
 ) -> (Option<f64>, Option<f64>) {
     let inside = |pts: &[(f64, f64)]| -> Vec<(f64, f64)> {
         pts.iter()
@@ -232,7 +235,7 @@ pub fn pwm_duty_freq_ramp(
     };
     let (w, r) = (inside(level), inside(ramp));
     let paired = w.len() == r.len() && w.iter().zip(&r).all(|(a, b)| (a.0 - b.0).abs() <= 1e-12);
-    let Some(mid) = mid_level(&w) else {
+    let Some(mid) = mid_level(&w, min_swing) else {
         return (None, None);
     };
     let mut edges = Vec::new();
@@ -259,12 +262,14 @@ pub fn pwm_duty_freq_ramp(
     duty_freq_from_edges(&edges)
 }
 
-/// The mid level of `w` (None for a flat or empty trace).
-fn mid_level(w: &[(f64, f64)]) -> Option<f64> {
+/// The mid level of `w`: None for an empty trace or one that swings less
+/// than `min_swing` (and never for a flat one), so noise on an off or
+/// steady signal is not read as edges.
+fn mid_level(w: &[(f64, f64)], min_swing: f64) -> Option<f64> {
     let (lo, hi) = w.iter().fold(None, |acc: Option<(f64, f64)>, &(_, v)| {
         Some(acc.map_or((v, v), |(a, b)| (a.min(v), b.max(v))))
     })?;
-    (hi - lo > 0.0).then_some(0.5 * (lo + hi))
+    (hi - lo > min_swing.max(0.0)).then_some(0.5 * (lo + hi))
 }
 
 /// Duty (%) and frequency (Hz) between the first and last rise of `edges`
@@ -345,12 +350,12 @@ mod tests {
             .collect();
         let level: Vec<(f64, f64)> = pts.iter().map(|&(t, v, _)| (t, v)).collect();
         let ramp: Vec<(f64, f64)> = pts.iter().map(|&(t, _, c)| (t, c)).collect();
-        let (d, f) = pwm_duty_freq_ramp(&level, &ramp, 20e-3, 20e-3);
+        let (d, f) = pwm_duty_freq_ramp(&level, &ramp, 20e-3, 20e-3, 0.0);
         let (d, f) = (d.unwrap(), f.unwrap());
         assert!((d - duty * 100.0).abs() < 0.05, "duty {d}");
         assert!((f * period - 1.0).abs() < 1e-3, "freq {f}");
         // The plain crossing reads it about a point off.
-        let (p, _) = pwm_duty_freq_periods(&level, 20e-3, 20e-3);
+        let (p, _) = pwm_duty_freq_periods(&level, 20e-3, 20e-3, 0.0);
         assert!((p.unwrap() - duty * 100.0).abs() > 0.3, "{p:?}");
     }
 
@@ -366,12 +371,45 @@ mod tests {
                 (t, if on { 9.47 } else { 0.0 })
             })
             .collect();
-        let (d, f) = pwm_duty_freq_periods(&pts, 20e-3, 20e-3);
+        let (d, f) = pwm_duty_freq_periods(&pts, 20e-3, 20e-3, 0.0);
         let (d, f) = (d.unwrap(), f.unwrap());
         assert!((d - duty * 100.0).abs() < 0.5, "duty {d}");
         assert!((f * period - 1.0).abs() < 0.01, "freq {f}");
         // A flat trace or one period has no reading.
-        assert_eq!(pwm_duty_freq_periods(&[(0.0, 1.0), (1.0, 1.0)], 1.0, 2.0), (None, None));
+        assert_eq!(
+            pwm_duty_freq_periods(&[(0.0, 1.0), (1.0, 1.0)], 1.0, 2.0, 0.0),
+            (None, None)
+        );
+    }
+
+    /// An off LED's nA noise and a lit LED's µA ripple are not a PWM: with
+    /// a minimum swing neither reads a duty (the 74HC595 counter read an
+    /// off QH LED as 'on 97.4 %' from its noise). A real PWM still does.
+    #[test]
+    fn noise_and_ripple_below_the_minimum_swing_have_no_duty() {
+        let wobble = |base: f64, amp: f64| -> Vec<(f64, f64)> {
+            (0..=400)
+                .map(|k| {
+                    let t = f64::from(k) * 50e-6;
+                    (t, base + amp * (f64::from(k) * 1.7).sin())
+                })
+                .collect()
+        };
+        let ramp = wobble(2.5, 0.0);
+        for trace in [wobble(1e-6, 1e-6), wobble(8.64, 0.004)] {
+            assert_eq!(pwm_duty_freq_ramp(&trace, &ramp, 20e-3, 20e-3, 0.05), (None, None));
+            assert_eq!(pwm_duty_freq_periods(&trace, 20e-3, 20e-3, 0.05), (None, None));
+            // Without the floor the noise reads as edges.
+            assert!(pwm_duty_freq_periods(&trace, 20e-3, 20e-3, 0.0).0.is_some());
+        }
+        let pwm: Vec<(f64, f64)> = (0..=400)
+            .map(|k| {
+                let t = f64::from(k) * 50e-6;
+                (t, if (t / 1e-3).fract() < 0.3 { 9.0 } else { 0.0 })
+            })
+            .collect();
+        let (d, _) = pwm_duty_freq_periods(&pwm, 20e-3, 20e-3, 0.05);
+        assert!((d.unwrap() - 30.0).abs() < 2.0, "{d:?}");
     }
 
     use super::*;

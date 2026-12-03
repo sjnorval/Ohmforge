@@ -282,6 +282,98 @@ impl Device for CurrentSource {
     }
 }
 
+/// A photocurrent whose collection grows with reverse bias: the depletion
+/// region widens as `(1 + v⁺/vj)^m`, the same law as the junction's
+/// capacitance, and collects a fraction `a` more per unit of that growth,
+/// so the current is `dc · (1 + a · ((1 + v⁺/vj)^m − 1))` from `p` to `n`.
+/// `v = V(p) − V(n)` and `v⁺ = (v + √(v² + ε²)) / 2` is a smooth
+/// `max(v, 0)` with ε = 10 mV, so forward bias keeps `dc`. `dc` is set like
+/// a current source's.
+#[derive(Debug, Clone)]
+pub struct BiasedCurrentSource {
+    name: String,
+    p: Var,
+    n: Var,
+    /// Current at zero bias (A).
+    pub dc: f64,
+    /// Fractional rise per unit of depletion-width growth.
+    pub a: f64,
+    /// Junction potential (V).
+    pub vj: f64,
+    /// Grading exponent.
+    pub m: f64,
+    s: [Slot; 4],
+}
+
+impl BiasedCurrentSource {
+    /// From `p` to `n`.
+    pub fn new(name: &str, p: Var, n: Var, dc: f64, a: f64, vj: f64, m: f64) -> Self {
+        Self {
+            name: name.into(),
+            p,
+            n,
+            dc,
+            a,
+            vj: vj.max(1e-6),
+            m,
+            s: [Slot::NONE; 4],
+        }
+    }
+
+    /// Current and its slope at `v = V(p) − V(n)`.
+    pub fn at(&self, v: f64) -> (f64, f64) {
+        const EPS: f64 = 0.01;
+        let r = (v * v + EPS * EPS).sqrt();
+        let vp = 0.5 * (v + r);
+        let dvp = 0.5 * (1.0 + v / r);
+        let w = 1.0 + vp / self.vj;
+        let f = 1.0 + self.a * (w.powf(self.m) - 1.0);
+        let df = self.a * self.m / self.vj * w.powf(self.m - 1.0) * dvp;
+        (self.dc * f, self.dc * df)
+    }
+}
+
+impl Device for BiasedCurrentSource {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn is_nonlinear(&self) -> bool {
+        true
+    }
+    fn setup(&mut self, s: &mut Setup<'_>) {
+        self.s = s.slots2(self.p, self.n);
+    }
+    fn load(&mut self, cx: &mut LoadCtx<'_>) {
+        let v = cx.v(self.p) - cx.v(self.n);
+        let (i, g) = self.at(v);
+        cx.conductance(&self.s, g);
+        cx.current(self.p, self.n, i - g * v);
+    }
+    fn set_dc(&mut self, value: f64) -> bool {
+        self.dc = value;
+        true
+    }
+    fn set_param(&mut self, name: &str, value: f64) -> bool {
+        match name {
+            "dc" => self.dc = value,
+            "a" => self.a = value,
+            "vj" => self.vj = value.max(1e-6),
+            "m" => self.m = value,
+            _ => return false,
+        }
+        true
+    }
+    fn get_param(&self, name: &str) -> Option<f64> {
+        match name {
+            "dc" => Some(self.dc),
+            "a" => Some(self.a),
+            "vj" => Some(self.vj),
+            "m" => Some(self.m),
+            _ => None,
+        }
+    }
+}
+
 /// Which linear controlled source.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Control {

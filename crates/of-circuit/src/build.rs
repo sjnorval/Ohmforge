@@ -126,11 +126,26 @@ pub fn build_engine(
     for net in &file.nets {
         eng.net(net.name());
     }
+    // No-connect pins: each on its own open net (`REF.PIN~nc`).
+    for (i, c) in file.components.iter().enumerate() {
+        let part = parts.get(c.part_id()).expect("checked by check_parts");
+        for p in &c.nc {
+            let name = pin_named(part, p.get_ref()).unwrap_or(p.get_ref());
+            let net = nc_net(c.reference(), name);
+            eng.no_connect(&net);
+            pins[i].push((name.to_owned(), net));
+        }
+    }
     for (c, pins) in file.components.iter().zip(pins) {
         add_component(src, file, c, &pins, parts, reg, res, &mut eng)?;
     }
     eng.elaborate()
         .map_err(|e| CircuitError::general(format!("the circuit does not elaborate: {e}")))
+}
+
+/// The solver node of no-connect pin `pin` of `reference`.
+pub fn nc_net(reference: &str, pin: &str) -> String {
+    format!("{reference}.{pin}~nc").to_ascii_lowercase()
 }
 
 #[allow(clippy::too_many_arguments)]

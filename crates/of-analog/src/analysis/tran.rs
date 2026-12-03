@@ -179,6 +179,10 @@ pub(crate) struct Stepper {
     pub quiescent: bool,
     /// Steps in a row that only [`Self::rescue`] could take.
     rescues: u32,
+    /// Every watch that crossed in the last step that ended on a crossing
+    /// ([`StepEnd::Crossing`] names the first): watches on the same node,
+    /// or on nodes that cross within `resolution` of each other, all fire.
+    pub fired: Vec<usize>,
     /// Integration coefficients of the last accepted step (none before the
     /// first), so a device's current at that point can be re-evaluated.
     last_integ: Option<Integrator>,
@@ -265,6 +269,7 @@ impl Stepper {
             // conditions usually are not, so the first steps must run.
             quiescent: !req.uic,
             rescues: 0,
+            fired: Vec::new(),
             last_integ: None,
             prev_integ: None,
             prev2_integ: None,
@@ -509,6 +514,17 @@ impl Stepper {
         resolution: f64,
     ) -> Result<StepEnd, AnalysisError> {
         let h_min = self.h_min;
+        if self.bp <= self.t + h_min {
+            // A hold (`hold_to`) ended on this corner without a step: treat
+            // it as reached, as a step that hit it would have, rather than
+            // stepping by zero towards it.
+            self.stats.breakpoints += 1;
+            let t = self.t;
+            self.hist.retain(|p| p.t == t);
+            self.order = 1;
+            self.bp = self.next_bp(ckt);
+            self.h = (0.1 * self.h.min(self.bp - self.t)).max(10.0 * h_min);
+        }
         let mut clip: Option<f64> = None;
         let mut redo = 0;
         let mut sw_redo = 0;
@@ -611,6 +627,7 @@ impl Stepper {
             // Threshold crossings: shorten the step to the (linearly
             // interpolated) crossing until it lands within `resolution`.
             let mut fired = None;
+            let mut all = Vec::new();
             for (k, w) in watches.iter().enumerate() {
                 if w.crossed(&self.x, &self.x_new) {
                     let s0 = w.signed(&self.x);
@@ -623,6 +640,7 @@ impl Stepper {
                         break;
                     }
                     fired.get_or_insert(k);
+                    all.push(k);
                 }
             }
             // Switch events: a switch that flipped inside the step acted
@@ -655,7 +673,13 @@ impl Stepper {
             }
 
             // Accept.
-            let quiet = fired.is_none() && !hit && {
+            // A sliver step (a slice end a few ulps past the last point) moves
+            // nothing measurable, so it cannot show the solution is flat: it
+            // keeps the verdict of the step before it. Judged on its own, a
+            // 1e-16 s step would call a spinning motor's shaft "quiet" and the
+            // engine would then hold it at that speed.
+            let sliver = t_new - t < 1e-3 * self.max_step;
+            let quiet = fired.is_none() && !hit && (!sliver || self.quiescent) && {
                 let dt = (t_new - t).max(self.h_min);
                 let mut max_dx: f64 = 0.0;
                 for (a, b) in self.x.iter().zip(self.x_new.iter()) {
@@ -705,6 +729,7 @@ impl Stepper {
             // Second order needs three history points for its error estimate.
             self.order = if self.hist.len() >= 3 { 2 } else { 1 };
             self.h = h_next;
+            self.fired = all;
             return Ok(match fired {
                 Some(k) => StepEnd::Crossing(k),
                 None if at_target && clip.is_some_and(|c| c < target) => StepEnd::Free,

@@ -47,8 +47,8 @@ fn led_probe(kind: DemoKind) -> Result<Signal, String> {
     let probe = file
         .probes
         .iter()
-        .find(|p| p.name() == "LED current")
-        .ok_or_else(|| format!("{}: no `LED current` probe", file_stem(kind)))?;
+        .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()))
+        .ok_or_else(|| format!("{}: no `LED current` (or `Load current`) probe", file_stem(kind)))?;
     probe.signal().parse().map_err(|e| format!("{}: {e}", file_stem(kind)))
 }
 
@@ -312,11 +312,18 @@ pub(crate) struct SessionSim {
     bench: MeasurementService,
     file_scopes: Vec<FileScope>,
     file_meters: Vec<FileMeter>,
+    /// Every LED's own current on `bench` (the file boards), for its glow.
+    led_glow: Vec<(String, ChannelId)>,
 }
 
 /// The 555 demos' duty and frequency readout window (s): about 20 periods
 /// of the PWM dimmer.
 const ANALOG_PWM_WINDOW: f64 = 20e-3;
+
+/// The smallest LED-current swing (mA) that counts as switching for the
+/// duty readout: below it (an off LED's leakage noise, a lit LED's supply
+/// ripple) there is no duty. The same 50 µA the header takes as "on".
+const LED_MIN_SWING_MA: f64 = 0.05;
 
 /// Each file scope's (reference, [(probe, samples)]).
 pub(crate) type ScopeTraces = Vec<(String, Vec<(String, Vec<(f64, f64)>)>)>;
@@ -380,6 +387,26 @@ fn file_instruments(
         }
     }
     Ok((scopes, meters))
+}
+
+/// Each LED of the file (a part whose pack symbol is an LED) watched by
+/// its own current `i(REF)` on `bench`, on the file boards (the firmware
+/// demos have one LED, lit by the LED probe).
+fn led_channels(kind: DemoKind, bench: &mut MeasurementService) -> Result<Vec<(String, ChannelId)>, String> {
+    if !kind.file_bench() {
+        return Ok(Vec::new());
+    }
+    let file = parsed(kind)?;
+    file.components
+        .iter()
+        .filter(|c| crate::pack_symbol::symbol(c.part_id()).is_some_and(|s| s.class == "led"))
+        .map(|c| {
+            let signal: Signal = format!("i({})", c.reference())
+                .parse()
+                .map_err(|e| format!("{}: {e}", c.reference()))?;
+            Ok((c.reference().to_owned(), bench.watch_default(signal)))
+        })
+        .collect()
 }
 
 /// Default console baud when a `uart` instrument sets none.
@@ -485,6 +512,7 @@ impl SessionSim {
         let psu = PsuReadout::watch(&mut settled, "PSU");
         let mut bench = MeasurementService::new(SamplePlan::default());
         let (file_scopes, file_meters) = file_instruments(kind, &mut bench)?;
+        let led_glow = led_channels(kind, &mut bench)?;
         let mut d = Self {
             kind,
             s,
@@ -506,6 +534,7 @@ impl SessionSim {
             bench,
             file_scopes,
             file_meters,
+            led_glow,
         };
         if edge_log && kind.has_mcu() {
             d.cpu().start_edge_log();
@@ -646,6 +675,32 @@ impl SessionSim {
                     _ => format!("{v:.3} V"),
                 };
                 (m.reference.clone(), m.probe.clone(), text)
+            })
+            .collect()
+    }
+
+    /// Each LED's own current (refdes, mA), averaged as the file meters
+    /// are (whole periods of the LED probe, else its window), so every LED
+    /// on a board glows by what it draws, not by the probed one.
+    pub(crate) fn led_glow(&self) -> Vec<(String, f64)> {
+        let led = self.led_ma();
+        self.led_glow
+            .iter()
+            .map(|(r, id)| {
+                let pts: Vec<(f64, f64)> = self
+                    .bench
+                    .channel(*id)
+                    .map(|c| c.ring.iter().map(|(t, a)| (t, a * 1e3)).collect())
+                    .unwrap_or_default();
+                let ma = trace::average_periods(
+                    &pts,
+                    &led,
+                    self.time(),
+                    trace::PWM_EDGE_HIGH,
+                    trace::PWM_AVG_PERIODS,
+                    trace::LED_AVG_WINDOW,
+                );
+                (r.clone(), ma)
             })
             .collect()
     }
@@ -821,7 +876,13 @@ impl SessionSim {
             // flips at the kink), so a 1 ms period on the 50 us grid reads
             // to a fraction of a point.
             let ramp = self.timing_ramp();
-            return of_instruments::stats::pwm_duty_freq_ramp(&self.led_ma(), &ramp, self.time(), ANALOG_PWM_WINDOW);
+            return of_instruments::stats::pwm_duty_freq_ramp(
+                &self.led_ma(),
+                &ramp,
+                self.time(),
+                ANALOG_PWM_WINDOW,
+                LED_MIN_SWING_MA,
+            );
         }
         trace::pwm_duty_freq(&self.led_ma(), self.time(), 0.5)
     }
@@ -2109,6 +2170,31 @@ mod tests {
         for (net, sum) in nets {
             assert!(sum.abs() < 1e-9, "net {net}: pin currents sum to {sum} A");
         }
+    }
+
+    /// Every LED of a file board glows by its own current.
+    #[test]
+    fn each_led_glows_by_its_own_current() {
+        // The astable's LED D1 is in series with the probed R3: its own
+        // current, averaged as the meter is, matches the probe's average.
+        let Some(mut s) = start(DemoKind::Ne555Astable, StartOptions::default()) else {
+            return;
+        };
+        s.advance(0.4).unwrap();
+        let glow = s.led_glow();
+        assert_eq!(glow.len(), 1, "{glow:?}");
+        let (r, ma) = &glow[0];
+        assert_eq!(r, "D1");
+        let avg = s.average_ma();
+        assert!(
+            (ma - avg).abs() < 0.02 * avg.abs().max(0.1),
+            "D1 {ma} mA, probe {avg} mA"
+        );
+        // The firmware demos light their one LED from the probe.
+        let Some(b) = start(DemoKind::Blink, StartOptions::default()) else {
+            return;
+        };
+        assert!(b.led_glow().is_empty());
     }
 
     /// The capacitor and the NE555 have current models now, so they are in

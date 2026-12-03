@@ -4,14 +4,15 @@
 //! photocurrent: `sensitivity` x irradiance at 950 nm, scaled by the
 //! pack's `spectral` curve (Figure 7) at the placement's `wavelength`,
 //! by its `angular` curve (Figure 8) at `angle`, and by `tk_iph` (TKIk)
-//! with temperature. Each test states its tolerance. Curve points were
+//! with temperature, and by the depletion-width law `bias_a` (Figure 5)
+//! with reverse bias. Each test states its tolerance. Curve points were
 //! read off the figures at 300 dpi (about ±2 % reading error).
 
 mod common;
 
 use of_analog::netlist::{BuildEnv, add_deck};
 use of_analog::{Circuit, Options, analysis};
-use of_components::analog::{Board, Env, Placement, build};
+use of_components::analog::{Board, Env, Placement, build, to_spice};
 
 /// D1 (anode `a`, cathode `k`) with `params` at `temp_c`, plus `stimulus`.
 fn diode(params: &[(&str, f64)], stimulus: &str, temp_c: f64) -> Circuit {
@@ -104,11 +105,33 @@ fn open_circuit_voltage_and_its_tempco() {
 
 #[test]
 fn reverse_light_current() {
-    // Table: Ee = 1 mW/cm², 950 nm, VR = 5 V: min 40, typ 50 µA. The model
-    // has no bias dependence of the photocurrent (Figure 5: +6 % from 0 to
-    // 5 V, +14 % to 50 V), so it reads Ik, 6 % under the typical.
+    // Table: Ee = 1 mW/cm², 950 nm, VR = 5 V: min 40, typ 50 µA. Figure 5's
+    // 1 mW/cm² curve reads 48.7 µA there, so the typical is met to 3 %.
     let i = -op(10.0, "VK k 0 5\nVA a 0 0", "i(vk)");
-    assert!(i >= 40e-6 && rel(i, 50e-6) < 0.07, "{i}");
+    assert!(i >= 40e-6 && rel(i, 50e-6) < 0.03, "{i}");
+    assert!(rel(i, 48.7e-6) < 0.01, "{i}");
+}
+
+#[test]
+fn photocurrent_rises_with_reverse_bias() {
+    // Figure 5, the 1 mW/cm² curve traced from the PDF and taken relative to
+    // its zero-bias extrapolation (46.85 µA, the table's Ik of 47 µA): the depletion
+    // region widening collects more light, +4 % at 5 V and +14 % at 50 V.
+    // Tolerance 0.7 %, the trace's scatter around the fit.
+    let at = |vr: f64| -op(10.0, &format!("VK k 0 {vr}\nVA a 0 0"), "i(vk)");
+    let i0 = at(0.0);
+    for (vr, want) in [
+        (0.1, 1.0015),
+        (1.0, 1.016),
+        (5.0, 1.040),
+        (10.0, 1.059),
+        (20.0, 1.087),
+        (43.0, 1.131),
+        (50.0, 1.14),
+    ] {
+        let got = at(vr) / i0;
+        assert!((got - want).abs() < 0.007, "{vr} V: {got} vs {want}");
+    }
 }
 
 #[test]
@@ -224,4 +247,27 @@ fn report() {
         );
     }
     println!();
+}
+
+#[test]
+fn spice_export_keeps_the_zero_bias_photocurrent_and_notes_the_bias_law() {
+    // Ohmforge's SPICE reader has no B source, so the deck carries the
+    // zero-bias photocurrent and the bias law for ngspice as a comment, and
+    // reads back with Ik unchanged.
+    let lib = common::library();
+    let board = Board {
+        placements: vec![Placement::new("D1", "vishay.bpw34", &[("A", "a"), ("K", "k")]).with("irradiance", 10.0)],
+        ..Board::default()
+    };
+    let deck = to_spice(&lib, &board).unwrap();
+    assert!(
+        deck.contains("*(1+1.703e-2*(pwr(1+max(V(k,a),0)/3.06e-1,4.3e-1)-1))"),
+        "{deck}"
+    );
+    assert!(deck.contains("\nId1_ph k a "), "{deck}");
+    let text = format!("export\n{deck}VK k 0 0\nVA a 0 0\n.op\n.end\n");
+    let parsed = of_netlist::spice::parse_str(&text).unwrap();
+    let mut b = of_analog::netlist::build(&parsed).unwrap();
+    let a = analysis::operating_point(&mut b.circuit, &b.options).unwrap();
+    assert!(rel(a.get("i(va)").unwrap(), 47e-6) < 0.01);
 }

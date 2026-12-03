@@ -181,3 +181,33 @@ fn a_part_this_build_cannot_run_is_named_at_its_part_id() {
     let m = &errs[0].message;
     assert!(m.contains("D7 (acme.wasm-led)") && m.contains("wasm.behaviour"), "{m}");
 }
+
+/// A no-connect pin must be a pin of the part, and not a supply pin.
+#[test]
+fn no_connect_pins_must_exist_and_not_be_supply_pins() {
+    let lib = library();
+    let file = |nc: &str| {
+        format!(
+            "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"U1\"\npart = \"espressif.esp32-c3\"\nnc = [{nc}]\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = []\n"
+        )
+    };
+    let s = file("\"GPIO99\"");
+    let e = check_parts(&s, &parse_unchecked(&s).unwrap(), &lib);
+    assert!(e[0].message.contains("has no pin 'GPIO99'"), "{e:?}");
+    let s = file("\"3V3\"");
+    let e = check_parts(&s, &parse_unchecked(&s).unwrap(), &lib);
+    assert!(e[0].message.contains("U1.3V3 is a supply pin"), "{e:?}");
+    let s = file("\"GPIO8\"");
+    assert!(check_parts(&s, &parse_unchecked(&s).unwrap(), &lib).is_empty());
+}
+
+/// `nc` is written back canonically (after `seed`).
+#[test]
+fn no_connect_pins_round_trip() {
+    let s = "format = 1\n[circuit]\nname = \"x\"\n[[component]]\nref = \"U1\"\npart = \"espressif.esp32-c3\"\nnc=['GPIO8','GPIO9']\n\
+[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = []\n";
+    let text = save(&parse(s).unwrap());
+    assert!(text.contains("nc = [\"GPIO8\", \"GPIO9\"]\n"), "{text}");
+    assert_eq!(save(&parse(&text).unwrap()), text);
+}

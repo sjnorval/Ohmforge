@@ -33,6 +33,15 @@ pub const CAPABILITIES: &[&str] = &[
     "analog.subckt",
     // A MOSFET device (levels 1 and 3 in of-analog).
     "analog.mosfet",
+    // A brushed DC motor: armature circuit plus a shaft speed unknown.
+    "analog.motor",
+    // A behavioural bipolar half-H driver (of-analog `HalfH`, L293D class).
+    "analog.driver",
+    // Behavioural CMOS logic gates with analog I/O (of-analog `CmosGate`).
+    "analog.logic",
+    // Sequential logic in a kernel engine with analog I/O (the 74HC595:
+    // of-analog `CmosOutput` stages set by the of-components engine).
+    "logic.sequential",
     // An in-tree Rust model (`model = "rust:..."`, no `[analog]`).
     "rust.model",
     // `[symbol]`: a schematic symbol drawn from the pack.
@@ -54,6 +63,10 @@ pub const SUPPORTED_CAPABILITIES: &[&str] = &[
     "analog.primitive",
     "analog.subckt",
     "analog.mosfet",
+    "analog.motor",
+    "analog.driver",
+    "analog.logic",
+    "logic.sequential",
     "rust.model",
     "symbol.schematic",
     "currents.terminals",
@@ -74,21 +87,53 @@ pub const SYMBOL_CLASSES: &[&str] = &[
     "photodiode",
     "nmos",
     "pmos",
+    "npn",
+    "pnp",
+    "motor",
     "switch",
     "supply",
+    "ground",
 ];
 
 /// Shape kinds of a [`SymbolShape`].
-pub const SHAPE_KINDS: &[&str] = &["line", "segment", "polygon", "circle", "zigzag"];
+pub const SHAPE_KINDS: &[&str] = &["line", "segment", "polygon", "circle", "zigzag", "rect", "text", "slot"];
 
 /// Stroke and fill roles: the painter maps each to the theme.
 pub const PAINT_ROLES: &[&str] = &["wire", "lit", "led", "muted", "text"];
 
 /// Conditions a shape may be drawn under.
-pub const CONDITIONS: &[&str] = &["lit", "unlit", "closed", "open", "vertical", "horizontal"];
+pub const CONDITIONS: &[&str] = &[
+    "lit",
+    "unlit",
+    "closed",
+    "open",
+    "vertical",
+    "horizontal",
+    "mirrored",
+    "unmirrored",
+];
+
+/// Named alternative drawings of a symbol (`[symbol.view.<name>]`). The
+/// `inline` view is the symbol drawn in line with routed wires on the fixed
+/// ESP32-C3 demo boards: the resistor zigzag spliced into the signal wire,
+/// the tactile switch lying along its wire, the chip and pot bodies.
+pub const VIEWS: &[&str] = &["inline"];
+
+/// Text alignments of a `text` shape.
+pub const ALIGNS: &[&str] = &[
+    "left-top",
+    "left-center",
+    "left-bottom",
+    "center-top",
+    "center-center",
+    "center-bottom",
+    "right-top",
+    "right-center",
+    "right-bottom",
+];
 
 /// How symbol coordinates map onto the placement.
-pub const FRAMES: &[&str] = &["body", "body-y", "pins"];
+pub const FRAMES: &[&str] = &["body", "body-y", "pins", "box"];
 
 /// The schematic symbol of a pack.
 ///
@@ -99,7 +144,16 @@ pub const FRAMES: &[&str] = &["body", "body-y", "pins"];
 /// `[u, v, end]` about the start end (`-1`) or the far end (`1`) of the
 /// axis, so leads reach the pins of a stretched body. The frame is the
 /// longer side of the body (`body`), always top to bottom (`body-y`) or
-/// from the first to the second pin of `axis` (`pins`).
+/// from the first to the second pin of `axis` (`pins`). The `box` frame
+/// runs left to right across the body with its start end at the top-left
+/// corner and its far end at the bottom-right one (so `v` is up the
+/// screen), for artwork laid out on the body like a panel.
+///
+/// A point may also be `[u, v, eu, ev]`, measuring `u` from end `eu` and
+/// `v` from end `ev` (on axis-aligned frames, `x` from one and `y` from the
+/// other), and either coordinate may be a pair `[a, b]`, added in turn
+/// (`a` then `b`), so artwork that offsets one point from another lands
+/// on exactly the same float the hand-written arithmetic did.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Symbol {
@@ -125,6 +179,89 @@ pub struct Symbol {
     /// Artwork, painted in order.
     #[serde(default, rename = "shape")]
     pub shapes: Vec<SymbolShape>,
+    /// Alternative drawings by name (one of [`VIEWS`]).
+    #[serde(default, rename = "view")]
+    pub views: std::collections::BTreeMap<String, SymbolView>,
+}
+
+/// An alternative drawing of a [`Symbol`], in its own frame.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SymbolView {
+    /// One of [`FRAMES`].
+    pub frame: String,
+    /// The two pins the `pins` frame runs between.
+    #[serde(default)]
+    pub axis: Option<[String; 2]>,
+    /// Artwork, painted in order.
+    #[serde(default, rename = "shape")]
+    pub shapes: Vec<SymbolShape>,
+}
+
+impl Symbol {
+    /// The shapes of view `name` (`None`: the default drawing).
+    pub fn view_shapes(&self, name: Option<&str>) -> Option<&[SymbolShape]> {
+        match name {
+            None => Some(&self.shapes),
+            Some(n) => self.views.get(n).map(|v| v.shapes.as_slice()),
+        }
+    }
+}
+
+/// A symbol with no part: the artwork of a circuit-file net symbol (the
+/// ground mark), in its own `symbol.toml`.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SymbolFile {
+    /// Schema generation, as in `part.toml`.
+    pub format: u32,
+    /// The artwork.
+    pub symbol: Symbol,
+    /// Licence of the artwork.
+    #[serde(default)]
+    pub license: Option<crate::PartLicense>,
+}
+
+/// Parse a net symbol's `symbol.toml` and check its shapes.
+pub fn parse_symbol(src: &str) -> Result<SymbolFile, String> {
+    let f: SymbolFile = toml::from_str(src).map_err(|e| e.to_string())?;
+    if f.format > FORMAT {
+        return Err(format!(
+            "symbol.toml is format {}; this build reads up to format {FORMAT}",
+            f.format
+        ));
+    }
+    let mut out = Vec::new();
+    check_artwork(&f.symbol, &mut out);
+    if out.is_empty() { Ok(f) } else { Err(out.join("; ")) }
+}
+
+/// One coordinate of a point: a number, or `[a, b]` added in turn.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum Coord {
+    /// A single offset.
+    One(f32),
+    /// Two offsets, added in order.
+    Two([f32; 2]),
+}
+
+impl Coord {
+    fn split(self) -> (f32, Option<f32>) {
+        match self {
+            Self::One(a) => (a, None),
+            Self::Two([a, b]) => (a, Some(b)),
+        }
+    }
+
+    fn as_end(self) -> Option<End> {
+        match self {
+            Self::One(0.0) => Some(End::Centre),
+            Self::One(-1.0) => Some(End::Start),
+            Self::One(1.0) => Some(End::Far),
+            _ => None,
+        }
+    }
 }
 
 fn iec() -> String {
@@ -168,13 +305,33 @@ pub struct SymbolShape {
     pub kind: String,
     /// Points, see [`Symbol`].
     #[serde(default, rename = "points")]
-    pub raw_points: Vec<Vec<f32>>,
-    /// Circle centre, a point like those in `points`.
+    pub raw_points: Vec<Vec<Coord>>,
+    /// Circle centre (or a `text` anchor), a point like those in `points`.
     #[serde(default)]
-    pub centre: Option<Vec<f32>>,
-    /// Circle radius.
+    pub centre: Option<Vec<Coord>>,
+    /// Circle radius, or a `rect`'s corner radius.
     #[serde(default)]
     pub radius: Option<f32>,
+    /// A `text` shape's text.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// A `text` shape's monospace font size (points).
+    #[serde(default)]
+    pub size: Option<f32>,
+    /// A `text` shape's anchor, one of [`ALIGNS`].
+    #[serde(default)]
+    pub align: Option<String>,
+    /// A `rect` stroked outside its edges (inside when false).
+    #[serde(default)]
+    pub outside: bool,
+    /// A `line` the caller splices into the wire through the symbol's pins
+    /// (painted with the wire's stroke, in one polyline) rather than paints.
+    #[serde(default)]
+    pub join: bool,
+    /// A `slot`'s name: where the class painter draws live content (the
+    /// supply's readout) in the shape order.
+    #[serde(default)]
+    pub name: Option<String>,
     /// Zigzag peaks.
     #[serde(default)]
     pub segments: Option<u32>,
@@ -216,21 +373,47 @@ pub struct SymbolPoint {
     pub u: f32,
     /// Across the axis.
     pub v: f32,
-    /// What it is measured from.
+    /// What `u` (and, unless [`Self::end_v`] says otherwise, `v`) is
+    /// measured from.
     pub end: End,
+    /// A second offset along the axis, added after `u`.
+    pub u2: Option<f32>,
+    /// A second offset across the axis, added after `v`.
+    pub v2: Option<f32>,
+    /// What `v` is measured from, when not [`Self::end`].
+    pub end_v: Option<End>,
 }
 
-fn point(raw: &[f32]) -> Option<SymbolPoint> {
-    let end = match raw.get(2).copied() {
-        None | Some(0.0) => End::Centre,
-        Some(-1.0) => End::Start,
-        Some(1.0) => End::Far,
-        Some(_) => return None,
-    };
-    match raw {
-        [u, v] | [u, v, _] => Some(SymbolPoint { u: *u, v: *v, end }),
-        _ => None,
+impl SymbolPoint {
+    /// `[u, v]` from `end`, with no second offsets.
+    pub fn at(u: f32, v: f32, end: End) -> Self {
+        Self {
+            u,
+            v,
+            end,
+            u2: None,
+            v2: None,
+            end_v: None,
+        }
     }
+}
+
+fn point(raw: &[Coord]) -> Option<SymbolPoint> {
+    let (u, v, end, end_v) = match raw {
+        [u, v] => (*u, *v, End::Centre, None),
+        [u, v, e] => (*u, *v, e.as_end()?, None),
+        [u, v, eu, ev] => (*u, *v, eu.as_end()?, Some(ev.as_end()?)),
+        _ => return None,
+    };
+    let ((u, u2), (v, v2)) = (u.split(), v.split());
+    Some(SymbolPoint {
+        u,
+        v,
+        end,
+        u2,
+        v2,
+        end_v,
+    })
 }
 
 impl SymbolShape {
@@ -370,6 +553,11 @@ impl PartFile {
         match self.analog.as_ref().map(|a| a.kind.as_str()) {
             Some("subckt") => need.push("analog.subckt"),
             Some("nmos" | "pmos") => need.push("analog.mosfet"),
+            Some("motor") => need.push("analog.motor"),
+            Some("half_h") => need.push("analog.driver"),
+            Some("hc_gates") => need.push("analog.logic"),
+            Some("hc595") => need.extend(["analog.logic", "logic.sequential"]),
+            Some("tb6612") => need.extend(["analog.driver", "logic.sequential"]),
             Some(_) => need.push("analog.primitive"),
             None if self.part.model.starts_with("rust:") => need.push("rust.model"),
             None => {}
@@ -428,9 +616,6 @@ impl PartFile {
     }
 
     fn check_symbol(&self, s: &Symbol, out: &mut Vec<String>) {
-        if !SYMBOL_CLASSES.contains(&s.class.as_str()) {
-            out.push(format!("unknown symbol class '{}'", s.class));
-        }
         if !matches!(s.standard.as_str(), "iec" | "ansi") {
             out.push(format!("unknown symbol standard '{}'", s.standard));
         }
@@ -456,57 +641,111 @@ impl PartFile {
                 }
             }
         }
-        match s.frame.as_deref() {
-            None if !s.shapes.is_empty() => out.push("symbol shapes need a 'frame'".into()),
-            Some(f) if !FRAMES.contains(&f) => out.push(format!("unknown symbol frame '{f}'")),
-            Some("pins") if s.axis.is_none() => out.push("symbol frame 'pins' needs an 'axis'".into()),
-            _ => {}
-        }
-        for p in s.axis.iter().flatten() {
+        for p in s
+            .axis
+            .iter()
+            .flatten()
+            .chain(s.views.values().flat_map(|v| v.axis.iter().flatten()))
+        {
             if self.pin(p).is_none() {
                 out.push(format!("symbol axis pin '{p}' is not a pin of the part"));
             }
         }
-        for (i, sh) in s.shapes.iter().enumerate() {
-            let n = i + 1;
-            if !SHAPE_KINDS.contains(&sh.kind.as_str()) {
-                out.push(format!("symbol shape {n} has unknown kind '{}'", sh.kind));
+        // An LED is drawn and glows in its own colour, never a stock red.
+        if s.class == "led" && self.led_wavelength().is_none() {
+            out.push(
+                "an LED symbol needs the LED's colour: add its peak `wavelength` (m) to the [analog] params".to_owned(),
+            );
+        }
+        check_artwork(s, out);
+    }
+}
+
+/// The checks on a symbol's frames and shapes (default and views).
+fn check_artwork(s: &Symbol, out: &mut Vec<String>) {
+    if !SYMBOL_CLASSES.contains(&s.class.as_str()) {
+        out.push(format!("unknown symbol class '{}'", s.class));
+    }
+    check_frame(
+        s.frame.as_deref(),
+        s.axis.is_some(),
+        !s.shapes.is_empty(),
+        "symbol",
+        out,
+    );
+    check_shapes(&s.shapes, "symbol shape", out);
+    for (name, v) in &s.views {
+        if !VIEWS.contains(&name.as_str()) {
+            out.push(format!("unknown symbol view '{name}'"));
+        }
+        let what = format!("symbol view '{name}'");
+        check_frame(Some(&v.frame), v.axis.is_some(), true, &what, out);
+        check_shapes(&v.shapes, &format!("{what} shape"), out);
+    }
+}
+
+fn check_frame(frame: Option<&str>, axis: bool, shapes: bool, what: &str, out: &mut Vec<String>) {
+    match frame {
+        None if shapes => out.push(format!("{what} shapes need a 'frame'")),
+        Some(f) if !FRAMES.contains(&f) => out.push(format!("unknown {what} frame '{f}'")),
+        Some("pins") if !axis => out.push(format!("{what} frame 'pins' needs an 'axis'")),
+        _ => {}
+    }
+}
+
+fn check_shapes(shapes: &[SymbolShape], what: &str, out: &mut Vec<String>) {
+    for (i, sh) in shapes.iter().enumerate() {
+        let n = i + 1;
+        if !SHAPE_KINDS.contains(&sh.kind.as_str()) {
+            out.push(format!("{what} {n} has unknown kind '{}'", sh.kind));
+        }
+        for (j, p) in sh.raw_points.iter().enumerate() {
+            if point(p).is_none() {
+                out.push(format!(
+                    "{what} {n} point {} is not [u, v], [u, v, -1|0|1] or [u, v, -1|0|1, -1|0|1]",
+                    j + 1
+                ));
             }
-            for (j, p) in sh.raw_points.iter().enumerate() {
-                if point(p).is_none() {
-                    out.push(format!(
-                        "symbol shape {n} point {} is not [u, v] or [u, v, -1|0|1]",
-                        j + 1
-                    ));
-                }
+        }
+        let points = sh.raw_points.len();
+        let bad_count = match sh.kind.as_str() {
+            "line" => points < 2,
+            "segment" => points != 2,
+            "polygon" => points < 3,
+            "rect" => points != 2,
+            _ => false,
+        };
+        if bad_count {
+            out.push(format!("{what} {n} ({}) has {points} points", sh.kind));
+        }
+        if sh.kind == "circle" && (sh.centre().is_none() || sh.radius.is_none()) {
+            out.push(format!("{what} {n} (circle) needs 'centre' and 'radius'"));
+        }
+        if sh.kind == "zigzag" && (sh.segments.unwrap_or(0) == 0 || sh.amplitude.is_none()) {
+            out.push(format!("{what} {n} (zigzag) needs 'segments' and 'amplitude'"));
+        }
+        if sh.kind == "text" && (sh.text.is_none() || sh.centre().is_none()) {
+            out.push(format!("{what} {n} (text) needs 'text' and 'centre'"));
+        }
+        if let Some(a) = sh.align.as_deref().filter(|a| !ALIGNS.contains(a)) {
+            out.push(format!("{what} {n} has unknown align '{a}'"));
+        }
+        if sh.kind == "slot" && sh.name.is_none() {
+            out.push(format!("{what} {n} (slot) needs a 'name'"));
+        }
+        if sh.join && sh.kind != "line" {
+            out.push(format!("{what} {n}: only a line can join a wire"));
+        }
+        if sh.stroke.is_none() && sh.fill.is_none() && sh.kind != "slot" {
+            out.push(format!("{what} {n} has neither 'stroke' nor 'fill'"));
+        }
+        for paint in [&sh.stroke, &sh.lit, &sh.fill].into_iter().flatten() {
+            if !PAINT_ROLES.contains(&paint.role.as_str()) {
+                out.push(format!("{what} {n} has unknown paint role '{}'", paint.role));
             }
-            let points = sh.raw_points.len();
-            let bad_count = match sh.kind.as_str() {
-                "line" => points < 2,
-                "segment" => points != 2,
-                "polygon" => points < 3,
-                _ => false,
-            };
-            if bad_count {
-                out.push(format!("symbol shape {n} ({}) has {points} points", sh.kind));
-            }
-            if sh.kind == "circle" && (sh.centre().is_none() || sh.radius.is_none()) {
-                out.push(format!("symbol shape {n} (circle) needs 'centre' and 'radius'"));
-            }
-            if sh.kind == "zigzag" && (sh.segments.unwrap_or(0) == 0 || sh.amplitude.is_none()) {
-                out.push(format!("symbol shape {n} (zigzag) needs 'segments' and 'amplitude'"));
-            }
-            if sh.stroke.is_none() && sh.fill.is_none() {
-                out.push(format!("symbol shape {n} has neither 'stroke' nor 'fill'"));
-            }
-            for paint in [&sh.stroke, &sh.lit, &sh.fill].into_iter().flatten() {
-                if !PAINT_ROLES.contains(&paint.role.as_str()) {
-                    out.push(format!("symbol shape {n} has unknown paint role '{}'", paint.role));
-                }
-            }
-            if let Some(w) = sh.when.as_deref().filter(|w| !CONDITIONS.contains(w)) {
-                out.push(format!("symbol shape {n} has unknown condition '{w}'"));
-            }
+        }
+        if let Some(w) = sh.when.as_deref().filter(|w| !CONDITIONS.contains(w)) {
+            out.push(format!("{what} {n} has unknown condition '{w}'"));
         }
     }
 }

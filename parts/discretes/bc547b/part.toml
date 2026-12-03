@@ -1,0 +1,133 @@
+# onsemi BC547B NPN amplifier transistor, 45 V, 100 mA, TO-92.
+# Datasheet: onsemi BC546/D Rev. 8 (August 2021); the table's BC547B
+# typicals and the BC547/BC548 curves (page 3, which onsemi stamps as
+# obsolete). Pinout from its case drawing (TO-92 case 29, style 17):
+# 1 collector, 2 base, 3 emitter (CBE).
+# Ohmforge's own SPICE Gummel-Poon fit, not a vendor model:
+# - DC by least squares on the table's typicals (hFE 150 at 10 µA, 290 at
+#   2 mA, 180 at 100 mA, VCE = 5 V; VCE(sat) 0.09 V at 10 mA/0.5 mA and
+#   0.2 V at 100 mA/5 mA; VBE(sat) 0.7 V at 10 mA/0.5 mA) and Figure 1's
+#   normalised hFE shape (VCE = 10 V), Figure 2's VBE(on), VBE(sat) and
+#   VCE(sat) (IC/IB = 10), traced at 600 dpi. The table and Figure 2
+#   disagree on saturation (VBE(sat) 0.70 V at IC/IB = 20 against 0.79 V at
+#   10; VCE(sat) 0.2 V at 100 mA/5 mA against 0.45 V at 10): the fit sits
+#   between them.
+# - VAF 63 V is assumed (the sheet gives no output admittance).
+# - CJE/VJE/MJE fit Cib of Figure 5 jointly with fT, CJC/VJC/MJC fit Cob.
+#   Figure 5 reads 6.3 pF at 0.5 V; the table's Cibo is 10 pF typ.
+# - TF, XTF, ITF, VTF fit fT over 0.5 to 40 mA at 10 V (Figure 6, 232 MHz
+#   peak at 11 mA) within 4 %; the table's 300 MHz typ at 10 mA, 5 V is
+#   above the figure, and the model gives 221 MHz there (150 MHz min).
+# - EG 1.19 eV (XTI 3) fits -2.2 mV/K at 1 mA (Figure 4); XTB 1.5 is
+#   assumed. There is no switching data, so TR is not set (no inverse
+#   charge storage).
+# Benches: crates/of-components/tests/bjt_datasheet.rs.
+format = 1
+
+[part]
+id = "onsemi.bc547b"
+name = "BC547B NPN transistor, 45 V, 100 mA, TO-92"
+category = "discrete/bjt"
+datasheet = "https://www.onsemi.com/download/data-sheet/pdf/bc546-d.pdf"
+model = "rust:bjt"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "C"
+kind = "passive"
+[[pin]]
+number = "2"
+name = "B"
+kind = "input"
+[[pin]]
+number = "3"
+name = "E"
+kind = "passive"
+
+[electrical]
+vceo = { max = 45.0, unit = "V", note = "collector-emitter, absolute maximum" }
+vcbo = { max = 50.0, unit = "V" }
+vebo = { max = 6.0, unit = "V" }
+ic = { max = 0.1, unit = "A", note = "continuous collector current" }
+pd = { max = 0.625, unit = "W", note = "TA = 25 °C" }
+hfe_2ma = { min = 200.0, typ = 290.0, max = 450.0, note = "IC = 2 mA, VCE = 5 V" }
+hfe_10ua = { typ = 150.0, note = "IC = 10 µA, VCE = 5 V" }
+hfe_100ma = { typ = 180.0, note = "IC = 100 mA, VCE = 5 V" }
+vce_sat_10ma = { typ = 0.09, max = 0.25, unit = "V", note = "IC = 10 mA, IB = 0.5 mA" }
+vce_sat_100ma = { typ = 0.2, max = 0.6, unit = "V", note = "IC = 100 mA, IB = 5 mA" }
+vbe_sat = { typ = 0.7, unit = "V", note = "IC = 10 mA, IB = 0.5 mA" }
+vbe_on = { min = 0.55, max = 0.7, unit = "V", note = "IC = 2 mA, VCE = 5 V" }
+ft = { min = 150e6, typ = 300e6, unit = "Hz", note = "IC = 10 mA, VCE = 5 V" }
+cobo = { typ = 1.7e-12, max = 4.5e-12, unit = "F", note = "VCB = 10 V" }
+cibo = { typ = 10e-12, unit = "F", note = "VEB = 0.5 V" }
+
+[analog]
+kind = "npn"
+pins = ["C", "B", "E"]
+params = { is = { typ = 2.3656e-14, unit = "A" }, nf = 1.03, bf = { typ = 2000.0, note = "the ideal ceiling; hFE peaks near 300" }, ikf = { typ = 0.042311, unit = "A" }, ise = { typ = 7.2149e-15, unit = "A" }, ne = 1.2626, vaf = { typ = 63.0, unit = "V", note = "assumed; not in the datasheet" }, br = { typ = 4.0, note = "held; no reverse-mode data" }, nr = 1.0019, isc = { typ = 1e-08, unit = "A" }, nc = 3.781, rb = { typ = 24.141, unit = "ohm" }, re = { typ = 1.4045, unit = "ohm" }, rc = { typ = 0.02, unit = "ohm" }, cje = { typ = 8.8859e-12, unit = "F" }, vje = { typ = 0.3, unit = "V" }, mje = 0.34971, cjc = { typ = 3.822e-12, unit = "F" }, vjc = { typ = 1.5, unit = "V" }, mjc = 0.37828, tf = { typ = 6.1598e-10, unit = "s" }, xtf = 21.166, itf = { typ = 0.54056, unit = "A" }, vtf = { typ = 24.415, unit = "V" }, eg = { typ = 1.1867, unit = "eV" }, xti = 3.0, xtb = { typ = 1.5, note = "assumed" }, tnom = 25.0 }
+note = "Ohmforge Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
+
+[[variant]]
+label = "BC547BTA, TO-92"
+mpn = "BC547BTA"
+manufacturer = "onsemi"
+footprint = "Package_TO_SOT_THT:TO-92_Inline"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "npn"
+frame = "pins"
+axis = ["C", "E"]
+body = [0.0, 0.0, 40.0, 48.0]
+[[symbol.anchor]]
+pin = "C"
+at = [28.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "E"
+at = [28.0, 48.0]
+dir = "S"
+[[symbol.anchor]]
+pin = "B"
+at = [0.0, 24.0]
+dir = "W"
+# u runs from the collector down to the emitter, v to the right of it. The
+# base bar sits left of the pins' line with the base lead out to the left;
+# the collector and emitter leave the bar on diagonals, and the emitter's
+# arrow points out of the transistor (NPN). The envelope circle is the IEC
+# outline of a discrete transistor.
+[[symbol.shape]]
+kind = "circle"
+centre = [0.0, 2.0]
+radius = 15.0
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-9.0, -5.0], [9.0, -5.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, -5.0], [0.0, -20.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[-4.0, -5.0], [-12.0, 8.0], [0.0, 0.0, -1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[4.0, -5.0], [12.0, 8.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "polygon"
+points = [[11.0, 6.4], [6.4, 3.3], [10.2, 1.0]]
+stroke = { role = "wire" }
+fill = { role = "wire" }

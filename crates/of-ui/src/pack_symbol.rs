@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, pos2, vec2};
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 use of_parts::{End, Paint, PartFile, Symbol, SymbolPoint, SymbolShape};
 
 use crate::schematic::LED_ON;
@@ -35,6 +35,12 @@ pub(crate) fn symbol(id: &str) -> Option<&'static Symbol> {
     part(id).and_then(|p| p.symbol.as_ref())
 }
 
+/// The colour library LED `id` is drawn in, from its pack's `wavelength`
+/// (`None` for a part that is not an LED pack with one).
+pub(crate) fn led_colour(id: &str) -> Option<Color32> {
+    part(id)?.led_wavelength().map(crate::theme::led_colour)
+}
+
 /// The LED symbol every demo draws (the red 0603 pack's).
 pub(crate) fn led() -> &'static Symbol {
     symbol("generic.led-red-0603").expect("the red LED pack has a [symbol]")
@@ -48,6 +54,9 @@ pub(crate) struct Frame {
     pub dir: Vec2,
     pub ends: Option<(Pos2, Pos2)>,
     pub vertical: bool,
+    /// Added to every point last: a frame laid out in design points,
+    /// painted at `origin + design` the way the fixed demo boards are.
+    pub origin: Option<Vec2>,
 }
 
 impl Frame {
@@ -60,6 +69,27 @@ impl Frame {
             dir,
             ends: None,
             vertical: dir.y.abs() >= dir.x.abs(),
+            origin: None,
+        }
+    }
+
+    /// The `box` frame: left to right across the body, from its top-left
+    /// corner (start) to its bottom-right one (far).
+    pub fn boxed(min: Pos2, max: Pos2) -> Self {
+        Self {
+            centre: pos2((min.x + max.x) * 0.5, (min.y + max.y) * 0.5),
+            dir: vec2(1.0, 0.0),
+            ends: Some((min, max)),
+            vertical: false,
+            origin: None,
+        }
+    }
+
+    /// This frame in design points, painted at `origin + design`.
+    pub fn at_origin(self, origin: Pos2) -> Self {
+        Self {
+            origin: Some(origin.to_vec2()),
+            ..self
         }
     }
 
@@ -79,6 +109,7 @@ impl Frame {
             dir,
             ends: Some((a, z)),
             vertical,
+            origin: None,
         }
     }
 
@@ -90,6 +121,7 @@ impl Frame {
             dir,
             ends: Some((a, z)),
             vertical: dir.y.abs() >= dir.x.abs(),
+            origin: None,
         }
     }
 
@@ -103,6 +135,7 @@ impl Frame {
                 Some(Self::pins(centre, pin(a)?, pin(z)?))
             }
             Some("body-y") => Some(Self::body(min, max, true)),
+            Some("box") => Some(Self::boxed(min, max)),
             _ => Some(Self::body(min, max, false)),
         }
     }
@@ -111,15 +144,43 @@ impl Frame {
         vec2(self.dir.y, -self.dir.x)
     }
 
-    /// Where a symbol point lands; `None` for an end the frame lacks.
+    fn end(&self, end: End) -> Option<Pos2> {
+        match (end, self.ends) {
+            (End::Centre, _) => Some(self.centre),
+            (End::Start, Some((a, _))) => Some(a),
+            (End::Far, Some((_, z))) => Some(z),
+            _ => None,
+        }
+    }
+
+    /// Where a symbol point lands; `None` for an end the frame lacks. The
+    /// offsets are added one at a time (`u`, then `u2`, `v`, `v2`), then
+    /// the origin, so a point matches the hand-written sums it replaces.
     fn point(&self, p: SymbolPoint) -> Option<Pos2> {
-        let base = match (p.end, self.ends) {
-            (End::Centre, _) => self.centre,
-            (End::Start, Some((a, _))) => a,
-            (End::Far, Some((_, z))) => z,
-            _ => return None,
-        };
-        Some(base + self.dir * p.u + self.up() * p.v)
+        let mut base = self.end(p.end)?;
+        if let Some(ev) = p.end_v {
+            let bv = self.end(ev)?;
+            let up = self.up();
+            base = if self.dir.y == 0.0 {
+                pos2(base.x, bv.y)
+            } else if self.dir.x == 0.0 {
+                pos2(bv.x, base.y)
+            } else {
+                base + up * (bv - base).dot(up)
+            };
+        }
+        let mut q = base + self.dir * p.u;
+        if let Some(u2) = p.u2 {
+            q += self.dir * u2;
+        }
+        q += self.up() * p.v;
+        if let Some(v2) = p.v2 {
+            q += self.up() * v2;
+        }
+        Some(match self.origin {
+            Some(o) => pos2(o.x + q.x, o.y + q.y),
+            None => q,
+        })
     }
 }
 
@@ -130,6 +191,11 @@ pub(crate) struct State {
     pub brightness: f32,
     /// A switch is closed.
     pub closed: bool,
+    /// Drawn mirrored (the supply with its terminals on the left).
+    pub mirrored: bool,
+    /// An LED's own colour (from its pack's wavelength, see
+    /// [`led_colour`]); `None` draws the theme's LED red.
+    pub led: Option<Color32>,
 }
 
 /// The theme's strokes and colours for the paint roles.
@@ -141,10 +207,10 @@ pub(crate) struct Style {
     pub text: Color32,
 }
 
-fn colour(paint: &Paint, style: &Style, brightness: f32) -> (Color32, f32) {
+fn colour(paint: &Paint, style: &Style, brightness: f32, led: Color32) -> (Color32, f32) {
     let (c, w) = match paint.role.as_str() {
         "lit" => (style.lit.color, style.lit.width),
-        "led" => (LED_RED, style.wire.width),
+        "led" => (led, style.wire.width),
         "muted" => (style.muted, style.wire.width),
         "text" => (style.text, style.wire.width),
         _ => (style.wire.color, style.wire.width),
@@ -156,20 +222,22 @@ fn colour(paint: &Paint, style: &Style, brightness: f32) -> (Color32, f32) {
     (c, paint.width.unwrap_or(w))
 }
 
-fn stroke(paint: &Paint, style: &Style, brightness: f32) -> Stroke {
-    let (c, w) = colour(paint, style, brightness);
+fn stroke(paint: &Paint, style: &Style, brightness: f32, led: Color32) -> Stroke {
+    let (c, w) = colour(paint, style, brightness, led);
     Stroke::new(w, c)
 }
 
-fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, closed: bool) -> bool {
-    if shape.lead && frame.ends.is_none() {
+fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, state: State) -> bool {
+    if shape.lead && frame.ends.is_none() || shape.join {
         return false;
     }
     match shape.when.as_deref() {
         Some("lit") => lit,
         Some("unlit") => !lit,
-        Some("closed") => closed,
-        Some("open") => !closed,
+        Some("closed") => state.closed,
+        Some("open") => !state.closed,
+        Some("mirrored") => state.mirrored,
+        Some("unmirrored") => !state.mirrored,
         Some("vertical") => frame.vertical,
         Some("horizontal") => !frame.vertical,
         _ => true,
@@ -178,18 +246,67 @@ fn drawn(shape: &SymbolShape, frame: &Frame, lit: bool, closed: bool) -> bool {
 
 /// Paint `symbol` in `frame`, in shape order.
 pub(crate) fn paint(painter: &Painter, symbol: &Symbol, frame: &Frame, state: State, style: &Style) {
+    paint_shapes(painter, &symbol.shapes, frame, state, style, &mut |_, _| {});
+}
+
+/// Paint view `view` of `symbol` (nothing when the pack has no such view),
+/// calling `slot` with each `slot` shape's name where it falls in the order.
+pub(crate) fn paint_view(
+    painter: &Painter,
+    symbol: &Symbol,
+    view: Option<&str>,
+    frame: &Frame,
+    state: State,
+    style: &Style,
+    slot: &mut dyn FnMut(&str, &Frame),
+) {
+    if let Some(shapes) = symbol.view_shapes(view) {
+        paint_shapes(painter, shapes, frame, state, style, slot);
+    }
+}
+
+/// The points of view `view`'s wire-joining `line` (`join = true`), for the
+/// caller to splice into the wire through the symbol's pins.
+pub(crate) fn joined(symbol: &Symbol, view: Option<&str>, frame: &Frame) -> Option<Vec<Pos2>> {
+    let shape = symbol.view_shapes(view)?.iter().find(|s| s.join)?;
+    shape.points().into_iter().map(|p| frame.point(p)).collect()
+}
+
+fn align(name: Option<&str>) -> Align2 {
+    match name {
+        Some("left-top") => Align2::LEFT_TOP,
+        Some("left-center") => Align2::LEFT_CENTER,
+        Some("left-bottom") => Align2::LEFT_BOTTOM,
+        Some("center-top") => Align2::CENTER_TOP,
+        Some("center-bottom") => Align2::CENTER_BOTTOM,
+        Some("right-top") => Align2::RIGHT_TOP,
+        Some("right-center") => Align2::RIGHT_CENTER,
+        Some("right-bottom") => Align2::RIGHT_BOTTOM,
+        _ => Align2::CENTER_CENTER,
+    }
+}
+
+fn paint_shapes(
+    painter: &Painter,
+    shapes: &[SymbolShape],
+    frame: &Frame,
+    state: State,
+    style: &Style,
+    slot: &mut dyn FnMut(&str, &Frame),
+) {
     let brightness = state.brightness.clamp(0.0, 1.0);
     let lit = brightness > LED_ON;
-    for shape in &symbol.shapes {
-        if !drawn(shape, frame, lit, state.closed) {
+    let led = state.led.unwrap_or(LED_RED);
+    for shape in shapes {
+        if !drawn(shape, frame, lit, state) {
             continue;
         }
         let outline = match (&shape.lit, &shape.stroke) {
-            (Some(p), _) if lit => Some(stroke(p, style, brightness)),
-            (_, Some(p)) => Some(stroke(p, style, brightness)),
+            (Some(p), _) if lit => Some(stroke(p, style, brightness, led)),
+            (_, Some(p)) => Some(stroke(p, style, brightness, led)),
             _ => None,
         };
-        let fill = shape.fill.as_ref().map(|p| colour(p, style, brightness).0);
+        let fill = shape.fill.as_ref().map(|p| colour(p, style, brightness, led).0);
         let points: Option<Vec<Pos2>> = shape.points().into_iter().map(|p| frame.point(p)).collect();
         let Some(points) = points else { continue };
         match shape.kind.as_str() {
@@ -221,6 +338,50 @@ pub(crate) fn paint(painter: &Painter, symbol: &Symbol, frame: &Frame, state: St
                         painter.circle(c, r, f, s);
                     }
                     (None, None) => {}
+                }
+            }
+            "rect" if points.len() == 2 => {
+                let r = Rect::from_min_max(points[0], points[1]);
+                let radius = shape.radius.unwrap_or(0.0);
+                let kind = if shape.outside {
+                    StrokeKind::Outside
+                } else {
+                    StrokeKind::Inside
+                };
+                match (fill, outline) {
+                    (Some(f), None) => {
+                        painter.rect_filled(r, radius, f);
+                    }
+                    (None, Some(s)) => {
+                        painter.rect_stroke(r, radius, s, kind);
+                    }
+                    (Some(f), Some(s)) => {
+                        painter.rect(r, radius, f, s, kind);
+                    }
+                    (None, None) => {}
+                }
+            }
+            "text" => {
+                let (Some(at), Some(text)) = (shape.centre().and_then(|c| frame.point(c)), shape.text.as_deref())
+                else {
+                    continue;
+                };
+                let colour = shape
+                    .fill
+                    .as_ref()
+                    .or(shape.stroke.as_ref())
+                    .map_or(style.text, |p| colour(p, style, brightness, led).0);
+                painter.text(
+                    at,
+                    align(shape.align.as_deref()),
+                    text,
+                    FontId::monospace(shape.size.unwrap_or(12.0)),
+                    colour,
+                );
+            }
+            "slot" => {
+                if let Some(name) = shape.name.as_deref() {
+                    slot(name, frame);
                 }
             }
             "zigzag" => {
@@ -338,6 +499,8 @@ mod tests {
                         State {
                             brightness: b,
                             closed: false,
+                            mirrored: false,
+                            led: None,
                         },
                         &s,
                     );
@@ -345,6 +508,41 @@ mod tests {
                 assert_eq!(old, new, "dir {dir:?} brightness {b}");
             }
         }
+    }
+
+    /// An LED draws in its own colour: a green one's lit symbol and glow
+    /// carry no red, and the red pack's own colour is the theme red, so
+    /// the red LEDs draw exactly as before.
+    #[test]
+    fn an_led_paints_in_its_own_colour() {
+        let s = style();
+        let c = pos2(279.0, 82.0);
+        let paint_in = |led: Option<Color32>| {
+            format!(
+                "{:?}",
+                shapes(|p| {
+                    paint(
+                        p,
+                        super::led(),
+                        &Frame::at(c, vec2(1.0, 0.0)),
+                        State {
+                            brightness: 1.0,
+                            led,
+                            ..State::default()
+                        },
+                        &s,
+                    );
+                })
+            )
+        };
+        let red = paint_in(None);
+        assert_eq!(paint_in(super::led_colour("generic.led-red-0603")), red);
+        let green = crate::theme::led_colour(568e-9);
+        let g = paint_in(Some(green));
+        assert_ne!(g, red);
+        let hex = |c: Color32| format!("{:?}", c.gamma_multiply(1.0));
+        assert!(!g.contains(&hex(LED_RED)), "a green LED painted the stock red");
+        assert!(red.contains(&hex(LED_RED)));
     }
 
     /// Bodies the old 555 painter drew, in several shapes.
@@ -444,6 +642,8 @@ mod tests {
                         State {
                             brightness: 0.0,
                             closed,
+                            mirrored: false,
+                            led: None,
                         },
                         &s,
                     )
@@ -499,6 +699,8 @@ mod tests {
                     let st = State {
                         brightness: b,
                         closed: false,
+                        mirrored: false,
+                        led: None,
                     };
                     paint(p, led(), &Frame::pins(centre, an, ka), st, &s);
                 });
@@ -562,6 +764,69 @@ mod tests {
             });
             assert_eq!(photo[..diode.len()], diode[..], "the BPW34 starts as the diode");
             assert!(photo.len() > diode.len(), "and adds its arrows");
+        }
+    }
+
+    /// The NPN packs share one artwork between collector and emitter in every
+    /// orientation: envelope, base bar and lead, the two diagonals and the
+    /// emitter arrow, which sits on the emitter side.
+    #[test]
+    fn the_bjt_packs_paint_between_collector_and_emitter() {
+        let s = style();
+        let parse = |t: &str| of_parts::parse_part(t).unwrap();
+        let packs = [
+            parse(include_str!("../../../parts/discretes/2n3904/part.toml")),
+            parse(include_str!("../../../parts/discretes/p2n2222a/part.toml")),
+            parse(include_str!("../../../parts/discretes/bc547b/part.toml")),
+        ];
+        let centre = pos2(50.0, 50.0);
+        for (c, e) in [
+            (pos2(58.0, 26.0), pos2(58.0, 74.0)),
+            (pos2(58.0, 74.0), pos2(58.0, 26.0)),
+            (pos2(26.0, 42.0), pos2(74.0, 42.0)),
+        ] {
+            let frame = Frame::pins(centre, c, e);
+            let draw = |p: &of_parts::PartFile| {
+                shapes(|pt| paint(pt, p.symbol.as_ref().unwrap(), &frame, State::default(), &s))
+            };
+            let first = draw(&packs[0]);
+            assert_eq!(first.len(), 6, "circle, bar, base lead, two diagonals, arrow");
+            for p in &packs[1..] {
+                assert_eq!(draw(p), first, "{} draws the shared NPN symbol", p.part.id);
+            }
+            let egui::Shape::Path(arrow) = &first[5].shape else {
+                panic!("the arrow is a filled path: {:?}", first[5].shape)
+            };
+            let mid = arrow.points.iter().fold(Vec2::ZERO, |a, p| a + p.to_vec2()) / arrow.points.len() as f32;
+            let mid = mid.to_pos2();
+            assert!(
+                (mid - e).length() < (mid - c).length(),
+                "the arrow is on the emitter side"
+            );
+        }
+    }
+
+    /// The motor pack paints its circle, M and + mark between the pins in
+    /// every orientation, with the + mark nearer the + pin.
+    #[test]
+    fn the_motor_pack_paints_between_its_pins() {
+        let s = style();
+        let m = of_parts::parse_part(include_str!("../../../parts/motors/mabuchi-fa-130ra/part.toml")).unwrap();
+        let sym = m.symbol.as_ref().unwrap();
+        let centre = pos2(50.0, 50.0);
+        for (a, z) in [
+            (pos2(50.0, 26.0), pos2(50.0, 74.0)),
+            (pos2(50.0, 74.0), pos2(50.0, 26.0)),
+            (pos2(26.0, 50.0), pos2(74.0, 50.0)),
+        ] {
+            let frame = Frame::pins(centre, a, z);
+            let drawn = shapes(|pt| paint(pt, sym, &frame, State::default(), &s));
+            assert_eq!(drawn.len(), 6, "two leads, circle, M, and the + mark");
+            let egui::Shape::LineSegment { points, .. } = &drawn[4].shape else {
+                panic!("the + mark is a segment: {:?}", drawn[4].shape)
+            };
+            let mid = ((points[0].to_vec2() + points[1].to_vec2()) / 2.0).to_pos2();
+            assert!((mid - a).length() < (mid - z).length(), "the + mark is by the + pin");
         }
     }
 }

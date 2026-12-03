@@ -1,0 +1,178 @@
+# TI L293DNE quadruple half-H driver with output clamp diodes (PDIP-16).
+# Datasheet: TI SLRS008D (September 1986, revised January 2016), "L293x
+# Quadruple Half-H Drivers": section 5 pin functions, 6.3 recommended
+# operating conditions, 6.5 electrical characteristics, 6.6 switching
+# characteristics (VCC1 = 5 V, VCC2 = 24 V, CL = 30 pF, L293DNE column) and
+# Table 1 (function table). Pin names follow section 5; the four
+# "heat sink and ground" pins carry their pin number (GND4, GND5, GND12,
+# GND13) because the bridge maps pins by name; inside the part they are one
+# lead frame (1 mΩ ties).
+#
+# Ohmforge's own fit of the behavioural channel (of-analog HalfH, see
+# crates/of-analog/src/devices/halfh.rs): every number below either is a
+# datasheet typical or is solved from one, except where marked "assumed".
+# - VOH = VCC2 − 1.4 V at IOH = −0.6 A: the pseudo-Darlington source is two
+#   base-emitter junctions in series (2·Vt per e-fold) behind the 1.2 A
+#   drive limit, so is_h = 1.2 A / (exp(1.4 / (2 Vt)) − 1) = 2.114e-12 A.
+# - VOL = 1.2 V at IOL = 0.6 A: the Darlington sink is one junction
+#   (is_l = 1e-12 A, assumed: the datasheet gives a single point) plus
+#   rl = (1.2 − Vt·ln(1 + 1.2 / is_l)) / 0.6 = 0.801 Ω.
+# - Clamp diodes: VOKH − VCC2 = VOKL = 1.3 V at 0.6 A; is 1e-12 A (assumed)
+#   and rs = 0.998 Ω.
+# - Inputs: VIL max 1.5 V, VIH min 2.3 V; the threshold is assumed at the
+#   midpoint, 1.9 V, with a 50 mV comparator width (the datasheet gives no
+#   typical threshold). Input currents IIL −3 µA (A), −2 µA (EN, shared by
+#   two channels), IIH 0.2 µA.
+# - Timing (L293DNE): tPLH 800 ns, tPHL 400 ns, tTLH = tTHL = 300 ns. The
+#   edge node's time constant for 300 ns, 300 ns / ln 9 (10 % to
+#   90 %) would be 136.5 ns for a bare ramp; the followers' junction drops
+#   stretch the rising edge and shorten the falling one, so tt (114 ns), td_up
+#   (1.001 us) and td_dn (0.441 us) are fitted by simulating the Figure 2 test
+#   circuit: 798 / 395 / 321 / 281 ns against 800 / 400 / 300 / 300 ns.
+#   Enable timing is not specified; the enable follows with tt (assumed).
+# - Supply currents, IO = 0, per channel (the table's four-channel figures
+#   divided by four): ICC1 2 mA disabled, 3.25 mA high, 8.75 mA low; ICC2
+#   0.5 mA disabled or low, 3.5 mA high.
+# - Drive limit ipk 1.2 A: the L293D peak output current per channel
+#   (100 µs, nonrepetitive); a shorted output sources or sinks at most this.
+# - Dead time: the datasheet gives none. The push-pull follower has a dead
+#   band between its source and sink, so a channel cannot shoot through;
+#   in a full H-bridge, the fast tPHL against the slow tPLH turns one side
+#   off about 400 ns before the other turns on.
+# Benches: crates/of-components/tests/l293d_datasheet.rs.
+format = 1
+
+[part]
+id = "ti.l293dne"
+name = "L293DNE quadruple half-H driver with clamp diodes"
+category = "ic/driver"
+datasheet = "https://www.ti.com/lit/ds/symlink/l293.pdf"
+model = "rust:half-h"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.driver", "symbol.schematic"]
+[[pin]]
+number = "1"
+name = "1,2EN"
+kind = "input"
+[[pin]]
+number = "2"
+name = "1A"
+kind = "input"
+[[pin]]
+number = "3"
+name = "1Y"
+kind = "output"
+[[pin]]
+number = "4"
+name = "GND4"
+kind = "power"
+[[pin]]
+number = "5"
+name = "GND5"
+kind = "power"
+[[pin]]
+number = "6"
+name = "2Y"
+kind = "output"
+[[pin]]
+number = "7"
+name = "2A"
+kind = "input"
+[[pin]]
+number = "8"
+name = "VCC2"
+kind = "power"
+[[pin]]
+number = "9"
+name = "3,4EN"
+kind = "input"
+[[pin]]
+number = "10"
+name = "3A"
+kind = "input"
+[[pin]]
+number = "11"
+name = "3Y"
+kind = "output"
+[[pin]]
+number = "12"
+name = "GND12"
+kind = "power"
+[[pin]]
+number = "13"
+name = "GND13"
+kind = "power"
+[[pin]]
+number = "14"
+name = "4Y"
+kind = "output"
+[[pin]]
+number = "15"
+name = "4A"
+kind = "input"
+[[pin]]
+number = "16"
+name = "VCC1"
+kind = "power"
+
+[electrical]
+vcc1 = { min = 4.5, max = 7.0, unit = "V", note = "logic supply; 6.3" }
+vcc2 = { min = 4.5, max = 36.0, unit = "V", note = "output supply, at least VCC1; 6.3" }
+io = { max = 0.6, unit = "A", note = "continuous per channel (1.2 A peak, 100 us); 1" }
+voh_drop = { typ = 1.4, max = 1.8, unit = "V", note = "VCC2 - VOH at IOH = -0.6 A; 6.5" }
+vol = { typ = 1.2, max = 1.8, unit = "V", note = "IOL = 0.6 A; 6.5" }
+vok = { typ = 1.3, unit = "V", note = "clamp diode at 0.6 A, above VCC2 or below ground; 6.5" }
+vih = { min = 2.3, unit = "V", note = "6.3" }
+vil = { max = 1.5, unit = "V", note = "6.3" }
+tplh = { typ = 800e-9, unit = "s", note = "L293DNE, VCC2 = 24 V, CL = 30 pF; 6.6" }
+tphl = { typ = 400e-9, unit = "s", note = "L293DNE; 6.6" }
+ttlh = { typ = 300e-9, unit = "s", note = "L293DNE; 6.6" }
+tthl = { typ = 300e-9, unit = "s", note = "L293DNE; 6.6" }
+icc1_high = { typ = 13e-3, max = 22e-3, unit = "A", note = "all outputs high, IO = 0; 6.5" }
+icc1_low = { typ = 35e-3, max = 60e-3, unit = "A", note = "all outputs low; 6.5" }
+icc1_z = { typ = 8e-3, max = 24e-3, unit = "A", note = "all outputs high impedance; 6.5" }
+icc2_high = { typ = 14e-3, max = 24e-3, unit = "A", note = "6.5" }
+icc2_low = { typ = 2e-3, max = 6e-3, unit = "A", note = "6.5" }
+icc2_z = { typ = 2e-3, max = 4e-3, unit = "A", note = "6.5" }
+
+[analog]
+kind = "half_h"
+pins = ["1,2EN", "1A", "1Y", "GND4", "GND5", "2Y", "2A", "VCC2", "3,4EN", "3A", "3Y", "GND12", "GND13", "4Y", "4A", "VCC1"]
+[analog.params]
+vth = { typ = 1.9, unit = "V", note = "assumed: midpoint of VIL max and VIH min" }
+vw = { typ = 0.05, unit = "V", note = "comparator width" }
+td_up = { typ = 1.001e-6, unit = "s", note = "delay node, input rising (tPLH fit)" }
+td_dn = { typ = 0.441e-6, unit = "s", note = "delay node, input falling (tPHL fit)" }
+tt = { typ = 114e-9, unit = "s", note = "edge (tTLH, tTHL fit)" }
+is_h = { typ = 2.114e-12, unit = "A", note = "source, two junctions: VOH drop 1.4 V at 0.6 A" }
+is_l = { typ = 1e-12, unit = "A", note = "sink junction (assumed)" }
+rl = { typ = 0.801, unit = "Ω", note = "sink series resistance: VOL 1.2 V at 0.6 A" }
+ipk = { typ = 1.2, unit = "A", note = "drive limit: peak output current" }
+iil = { typ = 3e-6, unit = "A", note = "A input, out of the pin at 0 V" }
+iih = { typ = 0.2e-6, unit = "A", note = "A input at 7 V" }
+iil_en = { typ = 1e-6, unit = "A", note = "half the EN IIL of 2 uA (two channels share EN)" }
+iih_en = { typ = 0.1e-6, unit = "A", note = "half the EN IIH" }
+icc1_z = { typ = 2e-3, unit = "A" }
+icc1_h = { typ = 1.25e-3, unit = "A", note = "added when high: 3.25 mA total" }
+icc1_l = { typ = 6.75e-3, unit = "A", note = "added when low: 8.75 mA total" }
+icc2_z = { typ = 0.5e-3, unit = "A" }
+icc2_h = { typ = 3.0e-3, unit = "A", note = "added when high: 3.5 mA total" }
+clamp_is = { typ = 1e-12, unit = "A", note = "assumed" }
+clamp_rs = { typ = 0.998, unit = "Ω", note = "VOK 1.3 V at 0.6 A" }
+
+[[variant]]
+label = "L293DNE, PDIP-16"
+mpn = "L293DNE"
+manufacturer = "Texas Instruments"
+package = "PDIP-16"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "L293D"
+body = [0.0, 0.0, 104.0, 208.0]
+# A box takes its pins (and their labels) from the placement.

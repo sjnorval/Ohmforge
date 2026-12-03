@@ -8,6 +8,12 @@ use crate::console::log::Source;
 /// How long a message stays listed after its condition last held (s).
 pub const LATCH_S: f64 = 1.5;
 
+/// A latched message whose condition has not held for this long (s) is
+/// shown as cleared, so a past event (a supply dip at start-up) does not
+/// read as the present state. Longer than a slow PWM period, so a
+/// condition that flickers with the PWM never shows as cleared.
+pub const HOLD_S: f64 = 0.25;
+
 /// How serious a message is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -61,6 +67,7 @@ struct Entry {
 #[derive(Clone, Debug, Default)]
 pub struct StatusLog {
     entries: Vec<Entry>,
+    now: f64,
 }
 
 impl StatusLog {
@@ -69,6 +76,7 @@ impl StatusLog {
     /// The changes go to the log console, once each (not per frame).
     pub fn update(&mut self, now: f64, current: &[Message]) -> Changes {
         let mut changes = Changes::default();
+        self.now = now;
         for m in current {
             match self.entries.iter_mut().find(|e| e.msg == *m) {
                 Some(e) => e.seen = now,
@@ -102,6 +110,14 @@ impl StatusLog {
         let mut v: Vec<&Entry> = self.entries.iter().collect();
         v.sort_by(|a, b| b.msg.level.cmp(&a.msg.level).then(a.first.total_cmp(&b.first)));
         v.into_iter().map(|e| &e.msg).collect()
+    }
+
+    /// Whether `msg`'s condition still holds (it was seen within
+    /// [`HOLD_S`]); a latched message that has cleared reads `false`.
+    pub fn holding(&self, msg: &Message) -> bool {
+        self.entries
+            .iter()
+            .any(|e| e.msg == *msg && self.now - e.seen <= HOLD_S)
     }
 
     /// (warnings, errors).
@@ -175,11 +191,18 @@ pub fn strip(ui: &mut egui::Ui, log: &StatusLog) -> bool {
         }
     }
     if let Some(m) = log.headline() {
+        // A latched message whose condition has cleared is muted and says
+        // so, so it does not read as the present state.
+        let (text, c) = if log.holding(m) {
+            (m.text.clone(), colour(m.level))
+        } else {
+            (format!("Cleared: {}", m.text), muted)
+        };
         let mut job = LayoutJob::single_section(
-            m.text.clone(),
+            text,
             TextFormat {
                 font_id: FontId::proportional(13.0),
-                color: colour(m.level),
+                color: c,
                 ..Default::default()
             },
         );
@@ -190,7 +213,7 @@ pub fn strip(ui: &mut egui::Ui, log: &StatusLog) -> bool {
             overflow_character: Some('\u{2026}'),
         };
         let g = painter.layout_job(job);
-        painter.galley(egui::pos2(x, y - g.size().y * 0.5), g, colour(m.level));
+        painter.galley(egui::pos2(x, y - g.size().y * 0.5), g, c);
     }
     let all = log.messages();
     response
@@ -206,7 +229,7 @@ pub fn strip(ui: &mut egui::Ui, log: &StatusLog) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{LATCH_S, Level, Message, StatusLog};
+    use super::{HOLD_S, LATCH_S, Level, Message, StatusLog};
     use crate::console::log::Source;
 
     /// A message stays for the latch time after its condition clears, a
@@ -234,6 +257,26 @@ mod tests {
         log.update(1.0 + LATCH_S + 0.01, &[]);
         assert_eq!(log.counts(), (0, 0));
         assert!(log.headline().is_none());
+    }
+
+    /// A message that stopped holding reads as cleared while it is still
+    /// latched; one that flickers with a PWM keeps holding.
+    #[test]
+    fn a_latched_message_reads_cleared_once_its_condition_stops() {
+        let mut log = StatusLog::default();
+        let w = Message::warning(Source::Psu, "PSU dip");
+        log.update(0.0, std::slice::from_ref(&w));
+        assert!(log.holding(&w));
+        for k in 1..30 {
+            let cur = if k % 2 == 0 { vec![w.clone()] } else { vec![] };
+            log.update(f64::from(k) / 60.0, &cur);
+            assert!(log.holding(&w), "frame {k}");
+        }
+        log.update(0.5 + HOLD_S + 0.01, &[]);
+        assert!(!log.holding(&w));
+        assert_eq!(log.counts(), (1, 0), "still latched");
+        log.update(0.6 + HOLD_S, std::slice::from_ref(&w));
+        assert!(log.holding(&w), "it came back");
     }
 
     /// Each message reaches the log once when it appears and once when it

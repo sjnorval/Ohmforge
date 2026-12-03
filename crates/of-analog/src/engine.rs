@@ -438,10 +438,14 @@ impl Engine for AnalogEngine {
             if let Some(w) = self.rec.as_mut() {
                 w.push(&self.ckt, self.st.t, &self.st.x);
             }
-            if let StepEnd::Crossing(k) = end {
+            if let StepEnd::Crossing(_) = end {
                 let at = SimTime::from_secs_f64(self.st.t).clamp(SimTime(cx.now().0 + 1), limit);
-                let w = &self.watches[self.active_watches[k].0];
-                cx.schedule(at, w.target, w.code);
+                // Every watch that crossed in this step, in registration
+                // order (two parts watching one clock net both see it).
+                for &k in &self.st.fired {
+                    let w = &self.watches[self.active_watches[k].0];
+                    cx.schedule(at, w.target, w.code);
+                }
                 self.time = at;
                 return Ok(at);
             }
@@ -492,6 +496,72 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn two_watches_on_one_node_both_fire() {
+        // One clock net watched twice (two parts, or two pins tied
+        // together): both events arrive at the crossing.
+        let mut ckt = Circuit::new();
+        let a = ckt.node("a");
+        let w = crate::waveform::Wave::Pwl(vec![(0.0, 0.0), (100e-9, 0.0), (106e-9, 5.0)]);
+        ckt.add(VoltageSource::new("v1", a, GROUND, SourceValue::wave(w)))
+            .unwrap();
+        ckt.add(Resistor::new("r1", a, GROUND, 1e3)).unwrap();
+        let mut eng = AnalogEngine::new(
+            "analog",
+            ckt,
+            Options::default(),
+            EngineConfig {
+                max_step: 20e-9,
+                record: false,
+                ..EngineConfig::default()
+            },
+        )
+        .unwrap();
+        eng.watch("v(a)", 2.5, crate::engine::Edge::Rising, of_core::HOST, 1)
+            .unwrap();
+        eng.watch("v(a)", 2.5, crate::engine::Edge::Rising, of_core::HOST, 2)
+            .unwrap();
+        let mut k = Kernel::new(SimTime::from_ns(50));
+        k.add_engine(Box::new(eng));
+        let mut codes = Vec::new();
+        while let of_core::Stop::Host(ev) = k.run_until(SimTime::from_ns(300)).unwrap() {
+            assert!((ev.at.as_secs_f64() - 103e-9).abs() < 0.2e-9, "{ev:?}");
+            codes.push(ev.code);
+        }
+        assert_eq!(codes, [1, 2]);
+    }
+
+    #[test]
+    fn a_hold_that_ends_on_a_source_corner_steps_on_from_it() {
+        // An RC settled at DC until a PWL corner at 500 ns: the quiet slices
+        // hold up to the corner, and the next step must start from there
+        // (a stale breakpoint at the current time once gave h = 0).
+        let mut ckt = Circuit::new();
+        let a = ckt.node("a");
+        let b = ckt.node("b");
+        let w = crate::waveform::Wave::Pwl(vec![(0.0, 0.0), (500e-9, 0.0), (506e-9, 5.0)]);
+        ckt.add(VoltageSource::new("v1", a, GROUND, SourceValue::wave(w)))
+            .unwrap();
+        ckt.add(Resistor::new("r1", a, b, 1e3)).unwrap();
+        ckt.add(Capacitor::new("c1", b, GROUND, 10e-12, None)).unwrap();
+        let eng = AnalogEngine::new(
+            "analog",
+            ckt,
+            Options::default(),
+            EngineConfig {
+                max_step: 20e-9,
+                record: false,
+                ..EngineConfig::default()
+            },
+        )
+        .unwrap();
+        let mut k = Kernel::new(SimTime::from_ns(100));
+        let id = k.add_engine(Box::new(eng));
+        k.run_until(SimTime::from_ns(1000)).unwrap();
+        let v = k.engine_as::<AnalogEngine>(id).unwrap().value("v(b)").unwrap();
+        assert!((v - 5.0).abs() < 1e-3, "{v}");
     }
 
     #[test]

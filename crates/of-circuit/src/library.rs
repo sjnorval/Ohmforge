@@ -135,6 +135,29 @@ pub fn check_parts(src: &str, file: &CircuitFile, lib: &PartsIndex) -> Vec<Circu
                         ),
                     ));
                 }
+                for pin in &c.nc {
+                    let p = pin.get_ref();
+                    match part.pins.iter().find(|q| q.name.eq_ignore_ascii_case(p)) {
+                        None => out.push(CircuitError::at(
+                            src,
+                            pin.span(),
+                            format!(
+                                "{}: part '{id}' has no pin '{p}' (pins: {})",
+                                c.reference(),
+                                pin_list(part)
+                            ),
+                        )),
+                        Some(q) if matches!(q.kind.as_deref(), Some("power" | "ground")) => out.push(CircuitError::at(
+                            src,
+                            pin.span(),
+                            format!(
+                                "{}.{p} is a supply pin of '{id}' and cannot be left unconnected",
+                                c.reference()
+                            ),
+                        )),
+                        Some(_) => {}
+                    }
+                }
                 for sp in c.schematic.iter().flat_map(|s| &s.pins) {
                     let p = sp.pin.get_ref();
                     if pin_named(part, p).is_none() {

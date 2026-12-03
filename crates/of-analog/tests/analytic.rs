@@ -520,3 +520,171 @@ fn junction_capacitor_follows_its_depletion_law() {
         assert!((i - want).abs() < 2e-3 * want, "at {t}: {i} vs {want}");
     }
 }
+
+/// A bias-collected photocurrent: `dc · (1 + a((1 + v⁺/vj)^m − 1))` from
+/// `p` to `n`, with `v = V(p) − V(n)` and a smooth `v⁺ = max(v, 0)` (10 mV
+/// knee). It is flat in forward bias, set like a source's `dc`, and its
+/// small-signal conductance is the law's slope.
+#[test]
+fn biased_current_source_follows_its_collection_law() {
+    use of_analog::Circuit;
+    use of_analog::devices::BiasedCurrentSource;
+    let (i0, a, vj, m) = (47e-6, 0.017, 0.306, 0.43);
+    let law = |v: f64| i0 * (1.0 + a * ((1.0 + v.max(0.0) / vj).powf(m) - 1.0));
+    let with = |src: &str| {
+        let mut c = Circuit::new();
+        let p = c.node("p");
+        c.add(BiasedCurrentSource::new(
+            "ib",
+            p,
+            of_analog::circuit::GROUND,
+            i0,
+            a,
+            vj,
+            m,
+        ))
+        .unwrap();
+        let deck = parse_str(&format!("t\n{src}\n.end\n")).unwrap();
+        netlist::add_deck(&mut c, &deck, &netlist::BuildEnv::default(), &mut Vec::new()).unwrap();
+        c
+    };
+    let opts = of_analog::Options::default();
+    for v in [-0.5f64, 0.0, 0.5, 5.0, 50.0] {
+        let mut c = with(&format!("V1 p 0 DC {v}"));
+        let op = analysis::operating_point(&mut c, &opts).unwrap();
+        // The source pulls `law(v)` out of `p`, so V1 delivers it.
+        let i = -op.get("i(v1)").unwrap();
+        // The knee rounds the law within ~10 mV of zero.
+        let tol = if v.abs() < 0.1 { 2e-3 } else { 1e-5 };
+        assert!((i - law(v)).abs() < tol * law(v), "{v} V: {i} vs {}", law(v));
+    }
+    // Into a resistor it drives `p` negative (forward, so flat), and with a
+    // 10 V bias behind the resistor it settles where the law and Ohm's law
+    // cross.
+    let mut c = with("R1 p 0 1meg");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    let v = op.get("v(p)").unwrap();
+    assert!((-v / 1e6 - law(v)).abs() < 1e-5 * i0, "{v}");
+    let mut c = with("V1 b 0 DC 10\nR1 b p 100k");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    let v = op.get("v(p)").unwrap();
+    assert!(((10.0 - v) / 1e5 - law(v)).abs() < 1e-6 * i0, "{v}");
+    // Small-signal: the law's slope at 5 V.
+    let mut c = with("V1 p 0 DC 5 AC 1");
+    let ac = analysis::ac_analysis(&mut c, &opts, &[1e3]).unwrap();
+    let g = ac.mag("i(v1)").unwrap()[0];
+    let slope = i0 * a * m / vj * (1.0 + 5.0 / vj).powf(m - 1.0);
+    assert!((g - slope).abs() < 1e-3 * slope, "{g} vs {slope}");
+}
+
+/// A motor `m1` on `V1 p 0` (plus `extra` deck lines), built by hand.
+fn motor_circuit(model: of_analog::devices::DcMotorModel, load: f64, v: &str) -> of_analog::Circuit {
+    use of_analog::Circuit;
+    use of_analog::devices::DcMotor;
+    let mut c = Circuit::new();
+    let p = c.node("p");
+    let mut m = DcMotor::new("m1", p, of_analog::circuit::GROUND, model);
+    m.load = load;
+    c.add(m).unwrap();
+    let deck = parse_str(&format!("t\nV1 p 0 {v}\n.end\n")).unwrap();
+    netlist::add_deck(&mut c, &deck, &netlist::BuildEnv::default(), &mut Vec::new()).unwrap();
+    c
+}
+
+#[test]
+fn dc_motor_steady_state_and_time_constants() {
+    use of_analog::devices::DcMotorModel;
+    let opts = of_analog::Options::default();
+    // Linear motor (no brush drop, no dry friction): V = R i + K w and
+    // K i = B w + T, so i and w are closed-form.
+    let (r, k, b, j) = (2.0, 0.01, 1e-6, 2e-6);
+    let lin = DcMotorModel {
+        r,
+        l: 1e-6,
+        ke: k,
+        vb: 0.0,
+        tc: 0.0,
+        b,
+        j,
+    };
+    for (v, t) in [(6.0, 0.0), (6.0, 2e-3), (-3.0, 1e-3)] {
+        let mut c = motor_circuit(lin.clone(), t, &format!("DC {v}"));
+        let op = analysis::operating_point(&mut c, &opts).unwrap();
+        let w = (k * v - r * t) / (r * b + k * k);
+        let i = (b * w + t) / k;
+        let (gw, gi) = (op.get("w(m1)").unwrap(), op.get("i(m1)").unwrap());
+        // Within the gmin the solver puts on every node, the speed node too.
+        assert!((gw - w).abs() < 1e-6 * w.abs().max(1.0), "{v} V {t}: w {gw} vs {w}");
+        assert!((gi - i).abs() < 1e-6 * i.abs().max(1e-3), "{v} V {t}: i {gi} vs {i}");
+        let rpm = op.get("rpm(m1)").unwrap();
+        assert!((rpm - gw * 30.0 / std::f64::consts::PI).abs() < 1e-9 * rpm.abs().max(1.0));
+        assert!((op.get("torque(m1)").unwrap() - k * gi).abs() < 1e-12);
+    }
+    // A step from rest: w rises with tau_m = J R / (K² + R B).
+    let tau = j * r / (k * k + r * b);
+    let w_inf = k * 6.0 / (r * b + k * k);
+    let mut c = motor_circuit(lin.clone(), 0.0, "PULSE(0 6 0 1n 1n 1 2)");
+    let req = analysis::TranRequest {
+        tstep: tau / 50.0,
+        tstop: 4.0 * tau,
+        tmax: tau / 200.0,
+        ..Default::default()
+    };
+    let wv = analysis::transient(&mut c, &opts, &req).unwrap();
+    let ws = wv.signal("w(m1)").unwrap();
+    for (k_, &t) in wv.x.iter().enumerate().filter(|(_, t)| **t > 0.2 * tau) {
+        let want = w_inf * (1.0 - (-(t - 1e-9) / tau).exp());
+        assert!((ws[k_] - want).abs() < 2e-3 * w_inf, "t {t}: {} vs {want}", ws[k_]);
+    }
+    // Locked (a huge inertia): the current rises with L / R.
+    let locked = DcMotorModel { l: 1e-3, j: 1e6, ..lin };
+    let tau_e = 1e-3 / r;
+    let mut c = motor_circuit(locked, 0.0, "PULSE(0 6 0 1n 1n 1 2)");
+    let req = analysis::TranRequest {
+        tstep: tau_e / 50.0,
+        tstop: 4.0 * tau_e,
+        tmax: tau_e / 200.0,
+        ..Default::default()
+    };
+    let wv = analysis::transient(&mut c, &opts, &req).unwrap();
+    let is = wv.signal("i(m1)").unwrap();
+    for (k_, &t) in wv.x.iter().enumerate().filter(|(_, t)| **t > 0.2 * tau_e) {
+        let want = 3.0 * (1.0 - (-(t - 1e-9) / tau_e).exp());
+        assert!((is[k_] - want).abs() < 2e-3 * 3.0, "t {t}: {} vs {want}", is[k_]);
+    }
+}
+
+#[test]
+fn dc_motor_brush_drop_and_dry_friction_reverse_with_direction() {
+    use of_analog::devices::DcMotorModel;
+    let opts = of_analog::Options::default();
+    // With dry friction only, the no-load current is Tc / K whatever the
+    // voltage, and the speed is (V - R i - Vb) / K; both flip with V.
+    let (r, k, vb, tc) = (0.6, 1.3e-3, 0.16, 0.26e-3);
+    let m = DcMotorModel {
+        r,
+        l: 1e-4,
+        ke: k,
+        vb,
+        tc,
+        b: 0.0,
+        j: 1e-7,
+    };
+    for v in [1.5, 3.0, -1.5] {
+        let mut c = motor_circuit(m.clone(), 0.0, &format!("DC {v}"));
+        let op = analysis::operating_point(&mut c, &opts).unwrap();
+        let s = f64::signum(v);
+        let i = s * tc / k;
+        let w = (v - r * i - s * vb) / k;
+        let (gw, gi) = (op.get("w(m1)").unwrap(), op.get("i(m1)").unwrap());
+        // The smooth signs are within 1e-5 of +-1 at these speeds and currents.
+        assert!((gi - i).abs() < 1e-3 * i.abs(), "{v} V: i {gi} vs {i}");
+        assert!((gw - w).abs() < 1e-3 * w.abs(), "{v} V: w {gw} vs {w}");
+    }
+    // Stalled by a load beyond the motor's torque at 0.2 V: below the dry
+    // friction the shaft holds near rest instead of turning backwards.
+    let mut c = motor_circuit(m, 0.0, "DC 0.2");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    let i = op.get("i(m1)").unwrap();
+    assert!(i > 0.0 && i < 0.2 / r, "{i}");
+}

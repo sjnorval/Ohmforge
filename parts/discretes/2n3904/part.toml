@@ -1,0 +1,129 @@
+# onsemi 2N3904 NPN general-purpose transistor, 40 V, 200 mA, TO-92.
+# Datasheet: onsemi 2N3904/D Rev. 3 (October 2024), 25 °C typical
+# performance characteristics. Pinout from its marking diagram: 1 emitter,
+# 2 base, 3 collector (EBC), the same in onsemi 2N3903/D Rev. 9.
+# Ohmforge's own SPICE Gummel-Poon fit, not a vendor model:
+# - DC (IS NF BF IKF ISE NE BR NR ISC NC RB RE RC) by least squares on
+#   Figure 1 (hFE at VCE = 5 V), Figure 4 (VBE(on)), Figure 2 (VCE(sat),
+#   IC/IB = 10) and Figure 3 (VBE(sat)), traced from the PDF at 600 dpi.
+#   BR is held at 4 (the data do not see it; left free it runs off to 20).
+# - VAF 105 V from the output admittance hoe = 8.7 µS at 1 mA, 10 V
+#   (Figure 16).
+# - CJE/VJE/MJE and CJC/VJC/MJC fit Cibo and Cobo of Figure 6.
+# - TF 246 ps gives fT = 600 MHz at 10 mA, 40 V: Figure 9's |hfe| line
+#   falls at 20 dB/decade through 15.7 dB at 100 MHz and 1.3 dB at 500 MHz.
+# - TR 58 ns gives the 116 ns storage time of Figure 13 at 10 mA,
+#   IB1 = IB2 = 1 mA in the Figure 20 circuit (the solid curve; its legend
+#   reads 125 °C, but storage time rises with temperature, onsemi 2N3903/D
+#   Figure 7 labels the same curve 25 °C, and it sits under the 200 ns max).
+# - EG 1.106 eV (XTI 3) and XTB 1.66 fit the -40 °C and 125 °C curves of
+#   Figures 1 and 4.
+# Benches: crates/of-components/tests/bjt_datasheet.rs.
+format = 1
+
+[part]
+id = "onsemi.2n3904"
+name = "2N3904 NPN transistor, 40 V, 200 mA, TO-92"
+category = "discrete/bjt"
+datasheet = "https://www.onsemi.com/download/data-sheet/pdf/2n3904-d.pdf"
+model = "rust:bjt"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "E"
+kind = "passive"
+[[pin]]
+number = "2"
+name = "B"
+kind = "input"
+[[pin]]
+number = "3"
+name = "C"
+kind = "passive"
+
+[electrical]
+vceo = { max = 40.0, unit = "V", note = "collector-emitter, absolute maximum" }
+vcbo = { max = 60.0, unit = "V" }
+vebo = { max = 6.0, unit = "V" }
+ic = { max = 0.2, unit = "A", note = "continuous collector current" }
+pd = { max = 0.625, unit = "W", note = "TA = 25 °C" }
+hfe_10ma = { min = 100.0, max = 300.0, note = "IC = 10 mA, VCE = 1 V" }
+vce_sat_10ma = { max = 0.2, unit = "V", note = "IC = 10 mA, IB = 1 mA" }
+vce_sat_50ma = { max = 0.3, unit = "V", note = "IC = 50 mA, IB = 5 mA" }
+vbe_sat_10ma = { min = 0.65, max = 0.85, unit = "V", note = "IC = 10 mA, IB = 1 mA" }
+vbe_sat_50ma = { max = 0.95, unit = "V", note = "IC = 50 mA, IB = 5 mA" }
+ft = { min = 300e6, unit = "Hz", note = "IC = 10 mA, VCE = 20 V" }
+cobo = { max = 4e-12, unit = "F", note = "VCB = 5 V" }
+cibo = { max = 8e-12, unit = "F", note = "VEB = 0.5 V" }
+ts = { max = 200e-9, unit = "s", note = "IC = 10 mA, IB1 = IB2 = 1 mA" }
+
+[analog]
+kind = "npn"
+pins = ["C", "B", "E"]
+params = { is = { typ = 1.0688e-14, unit = "A" }, nf = 1.0292, bf = 225.96, ikf = { typ = 0.22877, unit = "A" }, ise = { typ = 9.0564e-18, unit = "A" }, ne = 1.1331, vaf = { typ = 105.0, unit = "V", note = "Figure 16 hoe at 1 mA" }, br = { typ = 4.0, note = "held; no reverse-mode data" }, nr = 1.0344, isc = { typ = 2.2342e-10, unit = "A" }, nc = 1.9705, rb = { typ = 9.3073, unit = "ohm" }, re = { typ = 0.05, unit = "ohm" }, rc = { typ = 0.84272, unit = "ohm" }, cje = { typ = 4.4485e-12, unit = "F" }, vje = { typ = 0.95183, unit = "V" }, mje = 0.26233, cjc = { typ = 3.7018e-12, unit = "F" }, vjc = { typ = 0.47325, unit = "V" }, mjc = 0.24537, tf = { typ = 2.4638e-10, unit = "s" }, tr = { typ = 5.825e-08, unit = "s", note = "Figure 13 storage time" }, eg = { typ = 1.1057, unit = "eV" }, xti = 3.0, xtb = 1.6624, tnom = 25.0 }
+note = "Ohmforge Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
+
+[[variant]]
+label = "2N3904BU, TO-92"
+mpn = "2N3904BU"
+manufacturer = "onsemi"
+footprint = "Package_TO_SOT_THT:TO-92_Inline"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "npn"
+frame = "pins"
+axis = ["C", "E"]
+body = [0.0, 0.0, 40.0, 48.0]
+[[symbol.anchor]]
+pin = "C"
+at = [28.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "E"
+at = [28.0, 48.0]
+dir = "S"
+[[symbol.anchor]]
+pin = "B"
+at = [0.0, 24.0]
+dir = "W"
+# u runs from the collector down to the emitter, v to the right of it. The
+# base bar sits left of the pins' line with the base lead out to the left;
+# the collector and emitter leave the bar on diagonals, and the emitter's
+# arrow points out of the transistor (NPN). The envelope circle is the IEC
+# outline of a discrete transistor.
+[[symbol.shape]]
+kind = "circle"
+centre = [0.0, 2.0]
+radius = 15.0
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-9.0, -5.0], [9.0, -5.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, -5.0], [0.0, -20.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[-4.0, -5.0], [-12.0, 8.0], [0.0, 0.0, -1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[4.0, -5.0], [12.0, 8.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "polygon"
+points = [[11.0, 6.4], [6.4, 3.3], [10.2, 1.0]]
+stroke = { role = "wire" }
+fill = { role = "wire" }

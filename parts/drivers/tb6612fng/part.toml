@@ -1,0 +1,202 @@
+# Toshiba TB6612FNG dual DC-motor driver (SSOP24, 0.65 mm pitch).
+# Datasheet: Toshiba TB6612FNG (2012-11-01): pin assignment (page 2),
+# H-SW control function and operating description (page 4), electrical
+# characteristics (page 5: Ta = 25 °C, Vcc = 3 V, VM = 5 V unless stated)
+# and the typical application diagram (page 7: VM1 feeds channel A,
+# VM2/VM3 channel B). Doubled pins carry their pin number (AO1_1, AO1_2,
+# PGND1_3, ...) because the bridge maps pins by name; inside the part they
+# are tied (1 mΩ), as are VM2 and VM3.
+#
+# Ohmforge's model (crates/of-components/src/tb6612.rs, the "Mixed-signal
+# boundary" in docs/design/component-packs.md): the control logic is a
+# kernel engine clocked by Vcc/2 crossings of the inputs (VIH 0.7·Vcc and
+# VIL 0.3·Vcc bound it); each output is a half bridge of two N-channel
+# DMOS (level-1, W = L, so beta = kp) driven by gate drivers referred to
+# their own sources (the upper gate is bootstrapped from a charge pump in
+# the real part).
+# - Ron: Vsat(U+L) 0.5 V at 1 A, Vcc = VM = 5 V, is 0.25 V per switch:
+#   with vg − vto = 3.5 V, kp = 1 / (3.5·0.25 − 0.25²/2) = 1.185 A/V²,
+#   which gives 0.145 V at 0.3 A (datasheet 0.15 V). vto 1.5 V and the
+#   5 V gate drive are assumed (not given).
+# - Regenerative (body) diodes: VF(U) = VF(L) = 1.0 V at 1 A; n 1 and
+#   rs 0.3 Ω assumed, is = 1 A / exp(0.7 V / Vt) = 1.73e-12 A.
+# - Dead time ("penetration protect time", design target): 50 ns output
+#   H to L, 230 ns L to H, taken as the span with both gates below vto.
+#   The engine turns the conducting switch off at once and the other on
+#   on_delay_* later; the gate discharge through rg_off eats into that, so
+#   on_delay_hl = 125.7 ns and on_delay_lh = 275.7 ns give 49.9 / 230.0 ns
+#   (fit/tb6612/fit.py).
+# - tr 24 ns, tf 41 ns (design target, no test circuit given): rg_on and
+#   rg_off fitted against cgs/cgd (assumed 200 pF / 50 pF) on a 10 Ω load
+#   from AO1 to GND at VM = 5 V, Vcc = 3 V, 10 % to 90 %: rg_on 181.6 Ω and
+#   rg_off 225.7 Ω give tr 24.0 ns, tf 41.0 ns (fit/tb6612/fit.py).
+# - Inputs: 200 kΩ pull-downs (IIH 15 µA at 3 V); IIL 0.
+# - ICC = 0.62 mA + 0.16 mA/V · Vcc while STBY is high (1.1 mA at 3 V,
+#   1.5 mA at 5.5 V); 0 in standby (ICC(STB), IM(STB) ≤ 1 µA). UVLO:
+#   outputs held off when Vcc at start is below the 2.2 V recovery level.
+# - Not modelled: thermal shutdown (175 °C), the UVLO's run-time trip.
+# Benches: crates/of-components/tests/tb6612_datasheet.rs.
+format = 1
+
+[part]
+id = "toshiba.tb6612fng"
+name = "TB6612FNG dual DC-motor driver"
+category = "ic/driver"
+datasheet = "https://toshiba.semicon-storage.com/info/docget.jsp?did=10660&prodName=TB6612FNG"
+model = "rust:tb6612"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.driver", "logic.sequential", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "AO1_1"
+kind = "output"
+[[pin]]
+number = "2"
+name = "AO1_2"
+kind = "output"
+[[pin]]
+number = "3"
+name = "PGND1_3"
+kind = "power"
+[[pin]]
+number = "4"
+name = "PGND1_4"
+kind = "power"
+[[pin]]
+number = "5"
+name = "AO2_5"
+kind = "output"
+[[pin]]
+number = "6"
+name = "AO2_6"
+kind = "output"
+[[pin]]
+number = "7"
+name = "BO2_7"
+kind = "output"
+[[pin]]
+number = "8"
+name = "BO2_8"
+kind = "output"
+[[pin]]
+number = "9"
+name = "PGND2_9"
+kind = "power"
+[[pin]]
+number = "10"
+name = "PGND2_10"
+kind = "power"
+[[pin]]
+number = "11"
+name = "BO1_11"
+kind = "output"
+[[pin]]
+number = "12"
+name = "BO1_12"
+kind = "output"
+[[pin]]
+number = "13"
+name = "VM2"
+kind = "power"
+[[pin]]
+number = "14"
+name = "VM3"
+kind = "power"
+[[pin]]
+number = "15"
+name = "PWMB"
+kind = "input"
+[[pin]]
+number = "16"
+name = "BIN2"
+kind = "input"
+[[pin]]
+number = "17"
+name = "BIN1"
+kind = "input"
+[[pin]]
+number = "18"
+name = "GND"
+kind = "power"
+[[pin]]
+number = "19"
+name = "STBY"
+kind = "input"
+[[pin]]
+number = "20"
+name = "VCC"
+kind = "power"
+[[pin]]
+number = "21"
+name = "AIN1"
+kind = "input"
+[[pin]]
+number = "22"
+name = "AIN2"
+kind = "input"
+[[pin]]
+number = "23"
+name = "PWMA"
+kind = "input"
+[[pin]]
+number = "24"
+name = "VM1"
+kind = "power"
+
+[electrical]
+vcc = { min = 2.7, typ = 3.0, max = 5.5, unit = "V", note = "operating range" }
+vm = { min = 2.5, typ = 5.0, max = 13.5, unit = "V", note = "operating range" }
+iout = { max = 1.0, unit = "A", note = "average per channel (3.2 A peak)" }
+icc = { typ = 1.1e-3, max = 1.8e-3, unit = "A", note = "STBY = Vcc = 3 V, VM = 5 V (1.5 mA typ at 5.5 V)" }
+icc_stb = { max = 1e-6, unit = "A", note = "STBY = 0 V; IM(STB) the same" }
+vih = { min = 2.1, unit = "V", note = "0.7·Vcc at 3 V" }
+vil = { max = 0.9, unit = "V", note = "0.3·Vcc at 3 V" }
+iih = { min = 5e-6, typ = 15e-6, max = 25e-6, unit = "A", note = "VIN = 3 V" }
+vsat = { typ = 0.5, max = 0.7, unit = "V", note = "Vsat(U+L), IO = 1 A, Vcc = VM = 5 V (0.15 V typ at 0.3 A)" }
+il = { max = 1e-6, unit = "A", note = "output leakage, VM = 15 V" }
+vf = { typ = 1.0, max = 1.1, unit = "V", note = "regenerative diode, IF = 1 A, upper and lower" }
+tr = { typ = 24e-9, unit = "s", note = "design target" }
+tf = { typ = 41e-9, unit = "s", note = "design target" }
+dead_hl = { typ = 1.257e-07, unit = "s", note = "dead time, output H to L (design target)" }
+dead_lh = { typ = 2.757e-07, unit = "s", note = "dead time, output L to H (design target)" }
+uvld = { typ = 1.9, unit = "V", note = "low-voltage detect (design target)" }
+uvlc = { typ = 2.2, unit = "V", note = "recovery (design target)" }
+
+[analog]
+kind = "tb6612"
+pins = ["AO1_1", "AO1_2", "PGND1_3", "PGND1_4", "AO2_5", "AO2_6", "BO2_7", "BO2_8", "PGND2_9", "PGND2_10", "BO1_11", "BO1_12", "VM2", "VM3", "PWMB", "BIN2", "BIN1", "GND", "STBY", "VCC", "AIN1", "AIN2", "PWMA", "VM1"]
+[analog.params]
+kp = { typ = 1.185, unit = "A/V²", note = "per switch, W = L: Vsat(U+L) 0.5 V at 1 A" }
+vto = { typ = 1.5, unit = "V", note = "assumed" }
+lambda = { typ = 0.0, unit = "1/V" }
+vg = { typ = 5.0, unit = "V", note = "gate drive (assumed)" }
+rg_on = { typ = 181.589, unit = "Ω", note = "gate drive on resistance (tr fit)" }
+rg_off = { typ = 225.656, unit = "Ω", note = "gate drive off resistance (tf fit)" }
+cgs = { typ = 200e-12, unit = "F", note = "assumed" }
+cgd = { typ = 50e-12, unit = "F", note = "assumed" }
+bd_is = { typ = 1.73e-12, unit = "A", note = "VF 1.0 V at 1 A" }
+bd_n = { typ = 1.0, note = "assumed" }
+bd_rs = { typ = 0.3, unit = "Ω", note = "assumed" }
+rpd = { typ = 200e3, unit = "Ω", note = "input pull-downs: IIH 15 uA at 3 V" }
+icc_a = { typ = 0.62e-3, unit = "A", note = "ICC at Vcc = 0 (line through 1.1 mA at 3 V, 1.5 mA at 5.5 V)" }
+icc_b = { typ = 0.16e-3, unit = "A/V", note = "ICC slope" }
+on_delay_hl = { typ = 1.257e-07, unit = "s", note = "lower turn-on after the upper turn-off command: 50 ns with both gates below vto" }
+on_delay_lh = { typ = 2.757e-07, unit = "s", note = "upper turn-on after the lower turn-off command: 230 ns with both gates below vto" }
+
+[[variant]]
+label = "TB6612FNG, SSOP24"
+mpn = "TB6612FNG"
+manufacturer = "Toshiba"
+package = "SSOP24"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "TB6612FNG"
+body = [0.0, 0.0, 120.0, 264.0]
+# A box takes its pins (and their labels) from the placement.

@@ -46,7 +46,8 @@ impl PsuReadout {
     /// `settings` are the user's set points (for the rating warning). A
     /// missing reading reads 0 (mode: off).
     pub fn status<P: Probeable + ?Sized>(&self, src: &mut P, settings: SupplySettings) -> SupplyStatus {
-        let volts = self.reading(src, "volts").unwrap_or(0.0);
+        let reading = self.reading(src, "volts");
+        let volts = reading.unwrap_or(0.0);
         let amps = self.reading(src, "regulated_amps").unwrap_or(0.0);
         let mode = match self.reading(src, "mode").map(|v| v as i64) {
             Some(1) => SupplyMode::Cv,
@@ -59,10 +60,12 @@ impl PsuReadout {
             (Some(lo), Some(hi)) => Some((lo, hi)),
             _ => settings.rated,
         };
+        // The output is judged only from a real reading: before the first
+        // commit there is none, and a 0 V stand-in is no supply dip.
         let outside_rated = rated.is_some_and(|(lo, hi)| {
             let rated = lo..=hi;
             if settings.on {
-                !rated.contains(&settings.volts) || !rated.contains(&volts)
+                !rated.contains(&settings.volts) || reading.is_some_and(|v| !rated.contains(&v))
             } else {
                 !rated.contains(&volts) && volts > 0.05
             }
@@ -160,6 +163,31 @@ mod tests {
         };
         let st = psu.status(&mut b, off);
         assert_eq!((st.mode, st.outside_rated), (SupplyMode::Off, false));
+    }
+
+    /// No reading yet (before the first commit): no dip is reported.
+    #[test]
+    fn no_reading_is_no_supply_dip() {
+        struct Empty;
+        impl Probeable for Empty {
+            fn now_secs(&self) -> f64 {
+                0.0
+            }
+            fn sample(&mut self, signal: &Signal) -> Result<f64, ProbeError> {
+                Err(ProbeError::Unresolved(signal.clone()))
+            }
+        }
+        let mut svc = MeasurementService::new(SamplePlan::default());
+        let psu = PsuReadout::watch(&mut svc, "PSU");
+        let set = SupplySettings {
+            volts: 5.0,
+            rated: Some((2.7, 5.5)),
+            ..SupplySettings::default()
+        };
+        let st = psu.status(&mut Empty, set);
+        assert!(!st.outside_rated);
+        let low = SupplySettings { volts: 2.0, ..set };
+        assert!(psu.status(&mut Empty, low).outside_rated, "the set point still counts");
     }
 
     #[test]

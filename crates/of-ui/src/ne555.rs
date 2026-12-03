@@ -28,6 +28,10 @@ pub(crate) enum Symbol {
     Diode,
     /// An n- or p-channel MOSFET, drawn from its pins like the diode.
     Mos,
+    /// An NPN or PNP bipolar transistor, drawn from its pins like the MOSFET.
+    Bjt,
+    /// A brushed DC motor, drawn from its pins.
+    Motor,
     /// A photodiode: the diode with its light arrows.
     Photodiode,
     Switch,
@@ -77,9 +81,12 @@ fn class_symbol(class: Option<&str>) -> Symbol {
         Some("led") => Symbol::Led,
         Some("diode") => Symbol::Diode,
         Some("nmos" | "pmos") => Symbol::Mos,
+        Some("npn" | "pnp") => Symbol::Bjt,
+        Some("motor") => Symbol::Motor,
         Some("photodiode") => Symbol::Photodiode,
         Some("switch") => Symbol::Switch,
         Some("supply") => Symbol::Supply,
+        Some("ground") => Symbol::Ground,
         _ => Symbol::Unknown,
     }
 }
@@ -98,6 +105,7 @@ pub(crate) fn show(
     current_ma: f64,
     brightness: f32,
     led: LedState,
+    glows: &[(String, f64)],
     closed: bool,
     supply: SupplyStatus,
     meters: &MeterView<'_>,
@@ -110,11 +118,11 @@ pub(crate) fn show(
         .map(|c| c.reference.clone());
     crate::kit::framed(ui, |ui| {
         crate::wire_flow::title(ui, meters.wires);
-        let (probe, pressed) = draw(ui, file, board, brightness, closed, supply, meters);
+        let (probe, pressed) = draw(ui, file, board, brightness, glows, closed, supply, meters);
         hit.probe = probe;
         hit.button = pressed;
         ui.horizontal(|ui| {
-            ui.label(RichText::new(led_label(led)).strong());
+            ui.label(RichText::new(led_label(led, load_noun(file))).strong());
             ui.separator();
             let current = if current_ma.abs() < 0.005 { 0.0 } else { current_ma };
             ui.monospace(format!("{current:.2} mA avg"));
@@ -141,15 +149,63 @@ pub(crate) struct LedState {
     pub instant_ma: f64,
 }
 
-/// The footer's LED label: the duty when the output switches (the same
-/// number as the PWM readout), else on/off. Never the averaged current
-/// scaled to a fake brightness.
-pub(crate) fn led_label(led: LedState) -> String {
+/// The footer's load label: the duty when the output switches (the same
+/// number as the PWM readout), else on/off, for `load` (the part the file's
+/// load-current probe measures: "LED", "Motor", see [`load_noun`]). Never
+/// the averaged current scaled to a fake brightness.
+pub(crate) fn led_label(led: LedState, load: &str) -> String {
     match led.duty {
-        Some(d) => format!("LED on {d:.1}% of the time"),
-        None if led.instant_ma > 0.05 => "LED on".into(),
-        None => "LED off".into(),
+        Some(d) => format!("{load} on {d:.1}% of the time"),
+        None if led.instant_ma.abs() > 0.05 => format!("{load} on"),
+        None => format!("{load} off"),
     }
+}
+
+/// The probe names a file's load current may go by.
+pub(crate) const LOAD_PROBES: [&str; 2] = ["LED current", "Load current"];
+
+/// What `file`'s load-current probe measures, as the header names it: the
+/// probed part itself when it is an LED or a motor, else (a series
+/// resistor) the LED or motor on a net it shares, else "Load". A file
+/// without the probe is a hand-wired LED demo.
+pub(crate) fn load_noun(file: &CircuitFile) -> &'static str {
+    load_noun_by(file, |id| pack_symbol::symbol(id).map(|s| s.class.as_str()))
+}
+
+/// [`load_noun`] with each part id's symbol class from `class`.
+fn load_noun_by<'a>(file: &CircuitFile, class: impl Fn(&str) -> Option<&'a str>) -> &'static str {
+    let Some(signal) = file
+        .probes
+        .iter()
+        .find(|p| LOAD_PROBES.contains(&p.name()))
+        .map(|p| p.signal().trim())
+    else {
+        return "LED";
+    };
+    let Some(inner) = signal.strip_prefix("i(").and_then(|s| s.strip_suffix(')')) else {
+        return "Load";
+    };
+    let probed = inner.split('.').next().unwrap_or(inner);
+    let noun = |reference: &str| {
+        let c = file.components.iter().find(|c| c.reference() == reference)?;
+        match class(c.part_id())? {
+            "led" => Some("LED"),
+            "motor" => Some("Motor"),
+            _ => None,
+        }
+    };
+    if let Some(n) = noun(probed) {
+        return n;
+    }
+    let on = |pin: &str| pin.split('.').next() == Some(probed);
+    file.nets
+        .iter()
+        .filter(|net| net.pins.iter().any(|p| on(p.get_ref())))
+        .flat_map(|net| net.pins.iter())
+        .filter_map(|p| p.get_ref().split('.').next())
+        .filter(|r| *r != probed)
+        .find_map(noun)
+        .unwrap_or("Load")
 }
 
 /// The hit target of switch `reference` on a 555 board.
@@ -200,6 +256,7 @@ fn draw(
     file: &CircuitFile,
     board: &wiring::Schematic,
     brightness: f32,
+    glows: &[(String, f64)],
     closed: bool,
     supply: SupplyStatus,
     meters: &MeterView<'_>,
@@ -309,8 +366,9 @@ fn draw(
                     ));
                 }
             }
-            Symbol::Led | Symbol::Diode | Symbol::Mos | Symbol::Photodiode => {
-                // Along the pack's axis (anode to cathode, drain to source),
+            Symbol::Led | Symbol::Diode | Symbol::Mos | Symbol::Bjt | Symbol::Motor | Symbol::Photodiode => {
+                // Along the pack's axis (anode to cathode, drain to source,
+                // collector to emitter),
                 // from the placed pins.
                 let pin = |name: &str| {
                     comp.pins
@@ -321,11 +379,27 @@ fn draw(
                 let Some(frame) = pack.and_then(|sym| Frame::for_symbol(sym, min, max, pin)) else {
                     continue;
                 };
+                // An LED shows its own colour (its pack's wavelength) and
+                // glows by its own current when the snapshot has it.
+                let (brightness, led) = if symbol == Symbol::Led {
+                    let own = glows
+                        .iter()
+                        .find(|(r, _)| *r == comp.reference)
+                        .map_or(brightness, |(_, ma)| crate::demo::brightness(*ma));
+                    (
+                        own,
+                        placed(file, comp).and_then(|e| pack_symbol::led_colour(e.part_id())),
+                    )
+                } else {
+                    (brightness, None)
+                };
                 paint_pack(
                     &frame,
                     State {
                         brightness,
                         closed: false,
+                        mirrored: false,
+                        led,
                     },
                 );
             }
@@ -337,6 +411,8 @@ fn draw(
                         State {
                             brightness: 0.0,
                             closed,
+                            mirrored: false,
+                            led: None,
                         },
                     );
                 }
@@ -354,10 +430,8 @@ fn draw(
                 );
             }
             Symbol::Ground => {
-                let x = centre.x;
-                for (dy, hw) in [(0.0, 11.0), (5.0, 7.0), (10.0, 3.0)] {
-                    painter.line_segment([pos2(x - hw, min.y + dy), pos2(x + hw, min.y + dy)], wire);
-                }
+                // The ground mark (`parts/symbols/ground/symbol.toml`).
+                crate::schematic::draw_ground(&painter, None, Frame::boxed(min, max), wire);
             }
         }
     }
@@ -457,7 +531,18 @@ mod tests {
             };
             let mut output = ctx.run_ui(raw, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
-                    hit = super::show(ui, file, &board, 0.0, 0.0, led, false, SupplyStatus::default(), &view);
+                    hit = super::show(
+                        ui,
+                        file,
+                        &board,
+                        0.0,
+                        0.0,
+                        led,
+                        &[],
+                        false,
+                        SupplyStatus::default(),
+                        &view,
+                    );
                 });
             });
             output.textures_delta.clear();
@@ -542,6 +627,9 @@ mod tests {
         }
         assert_eq!(class_symbol(Some("nmos")), Symbol::Mos);
         assert_eq!(class_symbol(Some("pmos")), Symbol::Mos);
+        assert_eq!(class_symbol(Some("npn")), Symbol::Bjt);
+        assert_eq!(class_symbol(Some("pnp")), Symbol::Bjt);
+        assert_eq!(class_symbol(Some("motor")), Symbol::Motor);
         assert_eq!(class_symbol(Some("photodiode")), Symbol::Photodiode);
         assert_eq!(class_symbol(Some("thermistor")), Symbol::Unknown);
         assert_eq!(class_symbol(None), Symbol::Unknown);
@@ -551,10 +639,77 @@ mod tests {
     /// plain on/off without one.
     #[test]
     fn the_led_label_follows_the_duty() {
-        let l = |duty, instant_ma| super::led_label(super::LedState { duty, instant_ma });
+        let l = |duty, instant_ma| super::led_label(super::LedState { duty, instant_ma }, "LED");
         assert_eq!(l(Some(52.8), 9.4), "LED on 52.8% of the time");
         assert_eq!(l(None, 9.4), "LED on");
         assert_eq!(l(None, 0.0), "LED off");
+        let m = super::led_label(
+            super::LedState {
+                duty: None,
+                instant_ma: -201.0,
+            },
+            "Motor",
+        );
+        assert_eq!(m, "Motor on", "a motor running in reverse is on");
+    }
+
+    /// The load is named from what the probe measures: the LED or motor
+    /// itself, or the one in series with a probed resistor; never "LED"
+    /// for a motor.
+    #[test]
+    fn the_load_is_named_from_the_probed_part() {
+        let file = |probe: &str| {
+            let text = format!(
+                r#"format = 1
+[circuit]
+name = "t"
+ground = "gnd"
+[[component]]
+ref = "R1"
+part = "generic.resistor"
+params = {{ resistance = 220 }}
+[[component]]
+ref = "D1"
+part = "generic.led-red-0603"
+[[component]]
+ref = "M1"
+part = "mabuchi.fa-130ra-2270"
+[[component]]
+ref = "R2"
+part = "generic.resistor"
+params = {{ resistance = 10 }}
+[[net]]
+name = "a"
+pins = ["R1.2", "D1.A"]
+[[net]]
+name = "m"
+pins = ["R2.2", "M1.+"]
+[[net]]
+name = "gnd"
+kind = "ground"
+pins = ["D1.K", "M1.-", "R1.1", "R2.1"]
+[[probe]]
+name = "Load current"
+signal = "{probe}"
+"#
+            );
+            of_circuit::parse(&text).unwrap()
+        };
+        // The motor's pack class (the desktop embeds only the demo packs).
+        let class = |id: &str| match id {
+            "mabuchi.fa-130ra-2270" => Some("motor"),
+            id => crate::pack_symbol::symbol(id).map(|s| s.class.as_str()),
+        };
+        let noun = |probe: &str| super::load_noun_by(&file(probe), class);
+        assert_eq!(noun("i(D1)"), "LED");
+        assert_eq!(noun("i(R1)"), "LED");
+        assert_eq!(noun("i(M1)"), "Motor");
+        assert_eq!(noun("i(R2)"), "Motor");
+        assert_eq!(noun("v(a)"), "Load");
+        for kind in crate::kind::PICKER {
+            let f = crate::session_sim::parsed(kind).unwrap();
+            assert_eq!(super::load_noun(f), "LED", "{kind:?}");
+        }
     }
 
     /// The picker lists every demo once, the 555 ones included, and the

@@ -55,6 +55,26 @@ fn build(reg: &Registry, places: Vec<Place<'_>>, cfg: SessionConfig) -> Session 
     eng.elaborate().expect("elaborate").into_session(cfg).expect("session")
 }
 
+/// Every official pack's model is registered, so a circuit file can place
+/// any part in `parts/` (the ESP32-C3 registers from of-soc-esp32c3; the
+/// BME280 has no model yet).
+#[test]
+fn every_pack_model_is_registered() {
+    let reg = registry();
+    let lib = Library::load_dir(&parts_dir()).expect("parts library");
+    let mut missing = Vec::new();
+    for id in lib.ids() {
+        let model = &lib.get(id).expect("listed").part.part.model;
+        if matches!(model.as_str(), "rust:esp32c3" | "rust:bme280") {
+            continue;
+        }
+        if !reg.contains(model) {
+            missing.push(format!("{id} ({model})"));
+        }
+    }
+    assert!(missing.is_empty(), "unregistered models: {missing:?}");
+}
+
 #[test]
 fn unknown_model_names_the_refdes_and_the_model() {
     let reg = registry();
@@ -382,4 +402,42 @@ fn single_pin_net_is_floating() {
     eng.add(r2, &[("1", "a"), ("2", "b")], &[], 0).unwrap();
     let err = eng.elaborate().err().expect("b is floating").to_string();
     assert!(err.contains("'b'") && err.contains("R2.2"), "{err}");
+}
+
+/// A no-connect net carries one pin, needs no terminator and reads 0 V
+/// (its 1 TΩ tie); two pins on it are an error.
+#[test]
+fn a_no_connect_net_takes_one_pin() {
+    let reg = registry();
+    let place = |eng: &mut EngineBuilder, refdes: &str, a: &str, b: &str| {
+        let params = BTreeMap::new();
+        let pins = ["1".to_owned(), "2".to_owned()];
+        let spec = ComponentSpec {
+            refdes,
+            part_id: "generic.resistor",
+            params: &params,
+            firmware: None,
+            pins: &pins,
+            seed: 0,
+        };
+        let c = reg.build("rust:resistor", spec).expect("build");
+        eng.add(c, &[("1", a), ("2", b)], &[], 0).expect("add");
+    };
+    let mut eng = EngineBuilder::new("gnd");
+    eng.net("vcc").no_connect("r2.2~nc");
+    place(&mut eng, "R1", "vcc", "gnd");
+    place(&mut eng, "R2", "vcc", "r2.2~nc");
+    let mut s = eng
+        .elaborate()
+        .expect("one pin on a no-connect net")
+        .into_session(SessionConfig::default())
+        .unwrap();
+    assert!(s.value("v(r2.2~nc)").unwrap().abs() < 1e-9);
+
+    let mut eng = EngineBuilder::new("gnd");
+    eng.no_connect("open");
+    place(&mut eng, "R1", "open", "gnd");
+    place(&mut eng, "R2", "open", "gnd");
+    let e = eng.elaborate().err().expect("two pins on a no-connect net").to_string();
+    assert!(e.contains("exactly one pin, not 2"), "{e}");
 }

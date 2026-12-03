@@ -36,6 +36,19 @@ TLC555 on the 3.3 V rail would avoid the divider, but there is no part model
 for it yet. The file has a scope on the clock and the timing capacitor, a
 logic analyser on GPIO4 and TX (GPIO21) and a UART console on TX.
 
+The desktop's header and scope follow the probe named `LED current` (or
+`Load current`). It names the load from what the probe measures: the LED or
+motor itself, or the one in series with a probed resistor, so a motor board
+reads `Motor on`, not `LED on`. Each LED glows by its own current and in its
+own colour (its pack's `wavelength`).
+
+A pin left open on purpose (a datasheet NC pin, or an output nothing reads)
+goes in the component's `nc` list, for example `nc = ["3Y", "4Y"]`, instead
+of on a net or behind a terminating resistor. The engine gives each one its
+own node with a 1 TΩ tie to ground (about 5 pA at 5 V), so it behaves as
+unconnected. Supply pins cannot be no-connect, and an `nc` pin cannot also be
+on a net.
+
 Run one headless (the ROM-booted demos need `scripts/fetch-esp-rom-elfs.sh`):
 
 ```powershell

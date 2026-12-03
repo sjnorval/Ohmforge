@@ -139,3 +139,12 @@ class = "box"
 title = "ESP32-C3"
 body = [0.0, 0.0, 102.0, 100.0]
 # A box takes its pins (and their labels) from the placement.
+
+# The fixed ESP32-C3 demo boards draw the module as a rounded box on its body.
+[symbol.view.inline]
+frame = "box"
+[[symbol.view.inline.shape]]
+kind = "rect"
+points = [[0.0, 0.0, -1], [0.0, 0.0, 1]]
+radius = 4.0
+stroke = { role = "wire" }
