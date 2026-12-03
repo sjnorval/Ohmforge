@@ -371,8 +371,34 @@ impl Stepper {
         ))
     }
 
+    /// The shortest step worth taking at the current time: `h_min`, or 64
+    /// ulps of `t` once time is large enough that a step of a few ulps
+    /// would be mostly rounding. Such a sliver (a slice end a couple of
+    /// ulps past the last point) has an `h` known only to tens of percent,
+    /// so every capacitor's companion conductance `C/h` turns rounding in
+    /// its voltage into amps: with microfarads on a rail Newton then never
+    /// settles the source currents. The time it would cover is below the
+    /// clock's resolution, so it is skipped rather than solved.
+    pub fn h_floor(&self) -> f64 {
+        self.h_min.max(self.t.abs() * 64.0 * f64::EPSILON)
+    }
+
+    /// The shortest step taken to reach a slice end (the caller's target):
+    /// [`Self::h_floor`], or SPICE's minimum breakpoint spacing,
+    /// 5e-5 · `max_step` (ngspice `CKTminBreak`), within which a slice end
+    /// counts as reached, as ngspice merges breakpoints that close. The
+    /// next step starts from the last point, so no time is lost; what
+    /// happens at the slice end (a pin or parameter change) acts at most
+    /// that much early. A step of a few picoseconds is stiff for no gain:
+    /// at 1 ps a 4.7 µF regulator output has a companion conductance of
+    /// 10^7 S, and the regulator's high-gain error amplifier then turns the
+    /// LU's rounding into a two-cycle Newton cannot leave.
+    pub fn min_slice(&self) -> f64 {
+        self.h_floor().max(5e-5 * self.max_step)
+    }
+
     fn next_bp(&self, ckt: &Circuit) -> f64 {
-        let (t, h_min) = (self.t, self.h_min);
+        let (t, h_min) = (self.t, self.h_floor());
         ckt.devices()
             .filter_map(|d| d.next_breakpoint(t, &self.tran))
             .filter(|&b| b > t + h_min)
@@ -514,7 +540,12 @@ impl Stepper {
         resolution: f64,
     ) -> Result<StepEnd, AnalysisError> {
         let h_min = self.h_min;
-        if self.bp <= self.t + h_min {
+        if target - self.t < self.min_slice() && target < self.bp {
+            // A sliver to the caller's target: nothing to solve (see
+            // `min_slice`), the target counts as reached.
+            return Ok(StepEnd::Target);
+        }
+        if self.bp <= self.t + self.h_floor() {
             // A hold (`hold_to`) ended on this corner without a step: treat
             // it as reached, as a step that hit it would have, rather than
             // stepping by zero towards it.
@@ -768,4 +799,44 @@ pub fn transient(ckt: &mut Circuit, opts: &Options, req: &TranRequest) -> Result
     }
     out.stats = st.finish_stats(ckt);
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A slice end two ulps past the last point, on a moving rail with
+    /// microfarads across an ideal source: solving that step turns
+    /// rounding into capacitor current (it moved the source's current by
+    /// 15 %). It is below the clock's resolution, so it is a reached
+    /// target, not a step.
+    #[test]
+    fn a_sliver_to_the_target_is_not_solved() {
+        let deck = of_netlist::spice::parse_str(
+            "rail\nV1 rail 0 SIN(3.3 0.05 1k)\nC1 rail 0 4.7u\nC2 rail 0 1u\nR1 rail out 10k\nC3 out 0 50p\n.tran 200n 20m\n.end\n",
+        )
+        .unwrap();
+        let mut b = crate::netlist::build(&deck).unwrap();
+        let req = b.tran_request(&b.analyses[0]).unwrap();
+        let mut st = Stepper::start(&mut b.circuit, &b.options, &req, 20e-3).unwrap();
+        let t_end = 15.629062337e-3;
+        while st.t < t_end - st.min_slice() {
+            st.step(&mut b.circuit, &b.options, t_end, &[], 0.0).unwrap();
+        }
+        let (t, x) = (st.t, st.x.clone());
+        let sliver = t + 2.0 * f64::EPSILON * t;
+        assert!(sliver > t && sliver - t > st.h_min, "a real sliver: {:e}", sliver - t);
+        let end = st.step(&mut b.circuit, &b.options, sliver, &[], 0.0).unwrap();
+        assert!(matches!(end, StepEnd::Target), "{end:?}");
+        assert_eq!((st.t, &st.x), (t, &x), "nothing was solved");
+        // So is a slice end 1 ps on (below 5e-5 · 200 ns = 10 ps), as
+        // ngspice merges breakpoints that close; 20 ps on is a step.
+        let end = st.step(&mut b.circuit, &b.options, t + 1e-12, &[], 0.0).unwrap();
+        assert!(matches!(end, StepEnd::Target) && st.t == t, "{end:?}");
+        st.step(&mut b.circuit, &b.options, t + 20e-12, &[], 0.0).unwrap();
+        assert_eq!(st.t, t + 20e-12);
+        // The run carries on normally from there.
+        st.step(&mut b.circuit, &b.options, 16e-3, &[], 0.0).unwrap();
+        assert!(st.t > t);
+    }
 }

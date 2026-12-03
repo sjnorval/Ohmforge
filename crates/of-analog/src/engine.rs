@@ -430,7 +430,7 @@ impl Engine for AnalogEngine {
                 self.crossing_buf.push(w.crossing);
             }
         }
-        while self.st.t < target - self.st.h_min {
+        while self.st.t < target - self.st.min_slice() {
             let end = self
                 .st
                 .step(&mut self.ckt, &self.opts, target, &self.crossing_buf, self.resolution)
