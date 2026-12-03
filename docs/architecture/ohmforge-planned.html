@@ -6262,19 +6262,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div class="pulse-dot"></div>
         <h1>Ohmforge planned work</h1>
       </div>
-      <p class="subtitle">What still has to land, and where it attaches to the architecture on main</p>
+      <p class="subtitle">What still has to land, and where it attaches to the architecture on main at 0634788</p>
     </div>
 
-    <script id="archify-explanations-data" type="application/json">{"of-ui":"Desktop UI already on main: schematic, demo picker, log console, status strip, meters, PSU and scope. Planned features hook into this surface.","of-engine":"The Session and picosecond Kernel already run every demo. Planned sweeps, the operating envelope and new SoCs attach here.","of-analog":"The analog solver already provides terminal currents and voltages that moving-current wires and envelope maps will read.","of-soc":"The C3 path is on main. Remaining P2 Arduino/ESP-IDF demos, P3 buses and the classic ESP32 sidecar attach to this SoC layer.","time-travel":"COD-12, PR 2 after the log console. Clicking a console entry pins the schematic, meters, PSU and scope at that moment (snapshots keyed by the entry's stable EntryId, within the memory budget), with a Live button back. EntryId and budget/interval settings are already on main; the snapshot ring is not.","moving-wires":"COD-13, after time travel. Current moving along wires in proportion to each section, plus voltage of the wire. Roadmap G1 is the first signal-flow slice: logic-level colour, current-direction dots, and summarised duty/frequency when a signal is fast.","envelope":"COD-14, after moving-current wires. A sampled two-axis map of adjustable settings (not linear programming): green / amber / red cells that name the failing parts, a live point, and hover or click to jump settings. Distinct from the later P4 S2 sweep-file shmoo reports. Planned on the P3 roadmap (PR #105); not yet in this revision of ROADMAP.md.","arduino-idf":"P2 exit still needs the remaining Arduino-ESP32 and ESP-IDF demos at pin-parity with the esp-hal set, booting the real ROM. The esp-hal blink, button, dimmer and fade path is already on main.","qemu-esp32":"Classic ESP32 (Xtensa LX6) through an out-of-process QEMU sidecar. of-cpu-qemu-ipc and of-soc-esp32 are empty stubs on main. QEMU is never linked.","buses":"Typed bus ports, then I2C, SPI, and a complete UART, plus logic-analyser decoders and VCD/sigrok export. TWAI/CAN is P4 (B6).","editor-gdb":"ohmforge serve (JSON-RPC), a virtual serial port and auto-reset, the of-gdb remote stub (empty crate today), and build-folder watch with hot reload. VS Code and Arduino IDE plugins follow in P4.","breadboard":"A 2D breadboard view of the same circuit file, with jumper and fit checks, beside the schematic.","part-creator":"E6 ties [symbol], pin kinds and bom in part.toml to the circuit's components. The first part-creator slices are a CLI and a desktop authoring window. Not the schematic editor.","of-kicad":"KiCad schematic/netlist export and an interactive HTML BOM. of-kicad is an empty stub on main.","of-sweep":"TOML sweep files over values, tolerances, supply, temperature and load, with measures, pass/fail checks and a deterministic runner (ohmforge sweep run).","p3-gallery":"Official example gallery, file-based project packs and share links, plus the first compatibility and electrical-rule checks. Release 0.2 is the P3 exit.","of-web":"A wasm32 web app running the same core, including opening a P3 project pack. of-web is a three-line stub on main; CI already checks the simulation crates for wasm32.","xtensa":"A Rust Xtensa LX6/LX7 core that replaces the P3 QEMU sidecar where possible. of-cpu-xtensa is an empty stub on main.","shmoo-s2":"Operating-region, shmoo, threshold, histogram, sensitivity and margin plots; ohmforge sweep report to HTML, PNG, SVG and CSV; an in-app sweep panel. This is the file-based report path, not the live COD-14 envelope map.","wifi-mpy":"A Wi-Fi virtual radio with a fidelity page, and MicroPython on the C3 from an unmodified official image with a UART REPL. Editor plugins I5 and I6 also land in P4.","p5":"Monte Carlo over tolerances, optional GPU batch sweeps, a thermal model, IBIS, hardware-in-the-loop comparison, and published validation. Exit 0.4.","verilog-a":"Verilog-A compact models through an OpenVAF sidecar, after .subckt import is solid. Never linked into the AGPL process.","p6":"Stable of-component-api and of-plugin-wasm SDK (of-plugin-wasm is a stub today), ESP32-S3 and ESP32-C6, editor rich views on the of-web build, a standalone part creator, and optional HDL blocks. Exit 1.0.","g4-wires":"After G1, later signal-flow slices add slow-motion edge travel along wires, tied to playback speed, plus bus transaction packets and chip/memory follow-ons."}</script>
+    <script id="archify-explanations-data" type="application/json">{"of-ui":"Desktop app on main: schematic, meters, log console, time travel, optional Cyber-brutalist theme and Dashboard layout (Classic stays the default), and a Current flow toggle. Remaining style-guide views (nav rail, hex, and others) are still planned.","of-engine":"The Session and picosecond Kernel already run every demo. Planned sweeps, the operating envelope and new SoCs attach here.","of-analog":"SPICE-grade analog solver on main. Pin and terminal currents, including capacitors, the NE555 and the AMS1117, feed schematic wire flow.","of-soc":"The C3 path is on main. Remaining P2 Arduino/ESP-IDF demos, P3 buses and the classic ESP32 sidecar attach to this SoC layer.","time-travel":"Landed in #107: click a console entry to see the circuit view at that moment (snapshots every interval and on warnings or errors, linked from the entry's stable id). Live or Esc returns to the live view.","moving-wires":"Landed in #112, with coverage in #114: a header Current flow toggle (off by default) tints wires by net voltage and moves conventional-current dots along them. Segment currents come from KCL on pin currents, including capacitors, the NE555 and the AMS1117. Time-travel frames draw the dots frozen.","envelope":"COD-14, after moving-current wires. A sampled two-axis map of adjustable settings (not linear programming): green / amber / red cells that name the failing parts, a live point, and hover or click to jump settings. Distinct from the later P4 S2 sweep-file shmoo reports. Planned on the P3 roadmap (PR #105); not yet in this revision of ROADMAP.md.","arduino-idf":"P2 exit still needs the remaining Arduino-ESP32 and ESP-IDF demos at pin-parity with the esp-hal set, booting the real ROM. The esp-hal blink, button, dimmer and fade path is already on main.","qemu-esp32":"Classic ESP32 (Xtensa LX6) through an out-of-process QEMU sidecar. of-cpu-qemu-ipc and of-soc-esp32 are empty stubs on main. QEMU is never linked.","buses":"Typed bus ports, then I2C, SPI, and a complete UART, plus logic-analyser decoders and VCD/sigrok export. TWAI/CAN is P4 (B6).","editor-gdb":"ohmforge serve (JSON-RPC), a virtual serial port and auto-reset, the of-gdb remote stub (empty crate today), and build-folder watch with hot reload. VS Code and Arduino IDE plugins follow in P4.","breadboard":"A 2D breadboard view of the same circuit file, with jumper and fit checks, beside the schematic.","part-creator":"E6 ties [symbol], pin kinds and bom in part.toml to the circuit's components. The first part-creator slices are a CLI and a desktop authoring window. Not the schematic editor.","of-kicad":"KiCad schematic/netlist export and an interactive HTML BOM. of-kicad is an empty stub on main.","of-sweep":"TOML sweep files over values, tolerances, supply, temperature and load, with measures, pass/fail checks and a deterministic runner (ohmforge sweep run).","p3-gallery":"Official example gallery and file-based project packs: at least five openable projects, ohmforge pack / unpack, share links, and CI smoke. Needs E4 and E6. This is the project-pack path, not the later component-plugin packs.","of-web":"A wasm32 web app running the same core, including opening a P3 project pack. of-web is a three-line stub on main; CI already checks the simulation crates for wasm32.","xtensa":"A Rust Xtensa LX6/LX7 core that replaces the P3 QEMU sidecar where possible. of-cpu-xtensa is an empty stub on main.","shmoo-s2":"Operating-region, shmoo, threshold, histogram, sensitivity and margin plots; ohmforge sweep report to HTML, PNG, SVG and CSV; an in-app sweep panel. This is the file-based report path, not the live COD-14 envelope map.","wifi-mpy":"A Wi-Fi virtual radio with a fidelity page, and MicroPython on the C3 from an unmodified official image with a UART REPL. Editor plugins I5 and I6 also land in P4.","p5":"Monte Carlo over tolerances, optional GPU batch sweeps, a thermal model, IBIS, hardware-in-the-loop comparison, and published validation. Exit 0.4.","verilog-a":"Verilog-A compact models through an OpenVAF sidecar, after .subckt import is solid. Never linked into the AGPL process.","p6":"The rest of P6: ESP32-S3 and ESP32-C6, a standalone part-creator build, editor rich views, and the 1.0 release. The component-plugin packs and WASM SDK are the neighbouring P6 node.","g4-wires":"After G1, later signal-flow slices add slow-motion edge travel along wires, tied to playback speed, plus bus transaction packets and chip/memory follow-ons.","theme-layout":"Landed in #113: Theme (Classic or Cyber-brutalist) and Layout (Classic or Dashboard) pickers, a shared widget kit, brand lockup on the Cyber-brutalist header, and a Dashboard with a parts accordion and fixed PSU, waveform and BOM slots. Classic stays the default.","theme-followups":"Still to do after the #113 first slice: a left nav rail, sparkline, reusable waveform and logic plots, hex, code and block-diagram widgets, per-instrument channel colours, and the other views in the style guide's view map.","plugin-packs":"Planned for P6: a stable of-component-api and sandboxed of-plugin-wasm host so third-party parts can ship as component-plugin packs. of-plugin-wasm is a three-line stub today. Official in-tree models already use the Component trait; community plugins come later, fuel-limited, with no file or network access."}</script>
 
-    <script id="archify-source-evidence-data" type="application/json">{"schemaVersion":1,"verified":true,"repository":{"url":"https://github.com/sjnorval/Ohmforge","revision":"52ce0bf75dfcefb92b7f305ad169a9144c254fef","shortRevision":"52ce0bf","label":"sjnorval/Ohmforge","href":"https://github.com/sjnorval/Ohmforge/tree/52ce0bf75dfcefb92b7f305ad169a9144c254fef"},"referenceCount":40,"nodes":{"of-ui":[{"path":"crates/of-ui/src/demo.rs","line":41,"endLine":50,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-ui/src/demo.rs#L41-L50"},{"path":"crates/of-ui/src/console/log.rs","line":96,"endLine":138,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-ui/src/console/log.rs#L96-L138"}],"of-engine":[{"path":"crates/of-engine/src/session.rs","line":46,"endLine":50,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-engine/src/session.rs#L46-L50"},{"path":"crates/of-core/src/engine.rs","line":158,"endLine":165,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-core/src/engine.rs#L158-L165"}],"of-analog":[{"path":"crates/of-analog/src/engine.rs","line":122,"endLine":122,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-analog/src/engine.rs#L122"}],"of-soc":[{"path":"crates/of-soc-esp32c3/src/engine.rs","line":1,"endLine":35,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-soc-esp32c3/src/engine.rs#L1-L35"}],"time-travel":[{"path":"docs/ROADMAP.md","line":195,"endLine":195,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L195"},{"path":"crates/of-ui/src/console/log.rs","line":96,"endLine":138,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-ui/src/console/log.rs#L96-L138"}],"moving-wires":[{"path":"docs/ROADMAP.md","line":223,"endLine":224,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L223-L224"},{"path":"docs/design/signal-flow-visualisation.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/signal-flow-visualisation.md?plain=1#L1-L8"}],"arduino-idf":[{"path":"docs/ROADMAP.md","line":147,"endLine":148,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L147-L148"},{"path":"docs/design/arduino-idf-mvp-demos.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/arduino-idf-mvp-demos.md?plain=1#L1-L8"}],"qemu-esp32":[{"path":"docs/ROADMAP.md","line":174,"endLine":174,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L174"},{"path":"crates/of-cpu-qemu-ipc/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-cpu-qemu-ipc/Cargo.toml#L1-L8"},{"path":"crates/of-soc-esp32/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-soc-esp32/Cargo.toml#L1-L8"}],"buses":[{"path":"docs/ROADMAP.md","line":175,"endLine":180,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L175-L180"},{"path":"docs/design/buses.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/buses.md?plain=1#L1-L8"}],"editor-gdb":[{"path":"docs/ROADMAP.md","line":182,"endLine":186,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L182-L186"},{"path":"crates/of-gdb/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-gdb/Cargo.toml#L1-L8"}],"breadboard":[{"path":"docs/ROADMAP.md","line":187,"endLine":187,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L187"},{"path":"docs/design/breadboard.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/breadboard.md?plain=1#L1-L8"}],"part-creator":[{"path":"docs/ROADMAP.md","line":173,"endLine":173,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L173"},{"path":"docs/ROADMAP.md","line":196,"endLine":196,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L196"}],"of-kicad":[{"path":"docs/ROADMAP.md","line":200,"endLine":201,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L200-L201"},{"path":"crates/of-kicad/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-kicad/Cargo.toml#L1-L8"}],"of-sweep":[{"path":"docs/ROADMAP.md","line":206,"endLine":207,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L206-L207"},{"path":"docs/design/ai-and-scenario-sweeps.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/ai-and-scenario-sweeps.md?plain=1#L1-L8"}],"p3-gallery":[{"path":"docs/ROADMAP.md","line":188,"endLine":190,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L188-L190"}],"of-web":[{"path":"docs/ROADMAP.md","line":234,"endLine":234,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L234"},{"path":"crates/of-web/src/lib.rs","line":1,"endLine":3,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-web/src/lib.rs#L1-L3"}],"xtensa":[{"path":"docs/ROADMAP.md","line":233,"endLine":233,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L233"},{"path":"crates/of-cpu-xtensa/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-cpu-xtensa/Cargo.toml#L1-L8"}],"shmoo-s2":[{"path":"docs/ROADMAP.md","line":245,"endLine":246,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L245-L246"}],"wifi-mpy":[{"path":"docs/ROADMAP.md","line":235,"endLine":236,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L235-L236"},{"path":"docs/design/wireless.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/design/wireless.md?plain=1#L1-L8"}],"p5":[{"path":"docs/ROADMAP.md","line":262,"endLine":278,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L262-L278"}],"verilog-a":[{"path":"docs/ROADMAP.md","line":252,"endLine":252,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L252"}],"p6":[{"path":"docs/ROADMAP.md","line":280,"endLine":289,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L280-L289"},{"path":"crates/of-plugin-wasm/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/crates/of-plugin-wasm/Cargo.toml#L1-L8"}],"g4-wires":[{"path":"docs/ROADMAP.md","line":259,"endLine":259,"href":"https://github.com/sjnorval/Ohmforge/blob/52ce0bf75dfcefb92b7f305ad169a9144c254fef/docs/ROADMAP.md?plain=1#L259"}]}}</script>
+    <script id="archify-source-evidence-data" type="application/json">{"schemaVersion":1,"verified":true,"repository":{"url":"https://github.com/sjnorval/Ohmforge","revision":"06347881c54d84354d8c41e1a7036e0e7b514bb0","shortRevision":"0634788","label":"sjnorval/Ohmforge","href":"https://github.com/sjnorval/Ohmforge/tree/06347881c54d84354d8c41e1a7036e0e7b514bb0"},"referenceCount":53,"nodes":{"of-ui":[{"path":"crates/of-ui/src/prefs.rs","line":26,"endLine":51,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/prefs.rs#L26-L51"},{"path":"crates/of-ui/src/console/log.rs","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/console/log.rs#L1-L8"},{"path":"crates/of-ui/src/wire_flow.rs","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/wire_flow.rs#L1-L8"}],"of-engine":[{"path":"crates/of-engine/src/session.rs","line":46,"endLine":50,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-engine/src/session.rs#L46-L50"},{"path":"crates/of-core/src/engine.rs","line":158,"endLine":165,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-core/src/engine.rs#L158-L165"}],"of-analog":[{"path":"crates/of-analog/src/engine.rs","line":122,"endLine":122,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-analog/src/engine.rs#L122"},{"path":"crates/of-components/src/library_component.rs","line":250,"endLine":265,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-components/src/library_component.rs#L250-L265"}],"of-soc":[{"path":"crates/of-soc-esp32c3/src/engine.rs","line":1,"endLine":35,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-soc-esp32c3/src/engine.rs#L1-L35"}],"time-travel":[{"path":"docs/ROADMAP.md","line":196,"endLine":196,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L196"},{"path":"crates/of-ui/src/time_travel.rs","line":15,"endLine":30,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/time_travel.rs#L15-L30"}],"moving-wires":[{"path":"docs/ROADMAP.md","line":198,"endLine":198,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L198"},{"path":"crates/of-ui/src/wire_flow.rs","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/wire_flow.rs#L1-L8"},{"path":"crates/of-ui/src/wiring/flow.rs","line":1,"endLine":14,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/wiring/flow.rs#L1-L14"}],"envelope":[{"path":"docs/ROADMAP.md","line":199,"endLine":199,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L199"}],"arduino-idf":[{"path":"docs/ROADMAP.md","line":143,"endLine":148,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L143-L148"},{"path":"docs/design/arduino-idf-mvp-demos.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/arduino-idf-mvp-demos.md?plain=1#L1-L8"}],"qemu-esp32":[{"path":"docs/ROADMAP.md","line":174,"endLine":174,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L174"},{"path":"crates/of-cpu-qemu-ipc/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-cpu-qemu-ipc/Cargo.toml#L1-L8"},{"path":"crates/of-soc-esp32/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-soc-esp32/Cargo.toml#L1-L8"}],"buses":[{"path":"docs/ROADMAP.md","line":175,"endLine":180,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L175-L180"},{"path":"docs/design/buses.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/buses.md?plain=1#L1-L8"}],"editor-gdb":[{"path":"docs/ROADMAP.md","line":182,"endLine":186,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L182-L186"},{"path":"crates/of-gdb/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-gdb/Cargo.toml#L1-L8"}],"breadboard":[{"path":"docs/ROADMAP.md","line":187,"endLine":187,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L187"},{"path":"docs/design/breadboard.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/breadboard.md?plain=1#L1-L8"}],"part-creator":[{"path":"docs/ROADMAP.md","line":173,"endLine":173,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L173"},{"path":"docs/ROADMAP.md","line":200,"endLine":200,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L200"},{"path":"docs/design/part-creator.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/part-creator.md?plain=1#L1-L8"}],"of-kicad":[{"path":"docs/ROADMAP.md","line":204,"endLine":205,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L204-L205"},{"path":"crates/of-kicad/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-kicad/Cargo.toml#L1-L8"}],"of-sweep":[{"path":"docs/ROADMAP.md","line":211,"endLine":211,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L211"},{"path":"docs/design/ai-and-scenario-sweeps.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/ai-and-scenario-sweeps.md?plain=1#L1-L8"}],"p3-gallery":[{"path":"docs/ROADMAP.md","line":188,"endLine":189,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L188-L189"},{"path":"docs/design/examples-and-sharing.md","line":7,"endLine":21,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/examples-and-sharing.md?plain=1#L7-L21"}],"of-web":[{"path":"docs/ROADMAP.md","line":238,"endLine":238,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L238"},{"path":"crates/of-web/src/lib.rs","line":1,"endLine":3,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-web/src/lib.rs#L1-L3"}],"xtensa":[{"path":"docs/ROADMAP.md","line":237,"endLine":237,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L237"},{"path":"crates/of-cpu-xtensa/Cargo.toml","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-cpu-xtensa/Cargo.toml#L1-L8"}],"shmoo-s2":[{"path":"docs/ROADMAP.md","line":250,"endLine":250,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L250"}],"wifi-mpy":[{"path":"docs/ROADMAP.md","line":239,"endLine":240,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L239-L240"},{"path":"docs/design/wireless.md","line":1,"endLine":8,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/design/wireless.md?plain=1#L1-L8"}],"p5":[{"path":"docs/ROADMAP.md","line":266,"endLine":280,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L266-L280"}],"verilog-a":[{"path":"docs/ROADMAP.md","line":256,"endLine":256,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L256"}],"p6":[{"path":"docs/ROADMAP.md","line":287,"endLine":293,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L287-L293"}],"g4-wires":[{"path":"docs/ROADMAP.md","line":263,"endLine":263,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L263"}],"theme-layout":[{"path":"docs/ROADMAP.md","line":197,"endLine":197,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L197"},{"path":"crates/of-ui/src/prefs.rs","line":26,"endLine":51,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-ui/src/prefs.rs#L26-L51"},{"path":"docs/ui/cyber-brutal-style.md","line":3,"endLine":11,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ui/cyber-brutal-style.md?plain=1#L3-L11"}],"theme-followups":[{"path":"docs/ROADMAP.md","line":197,"endLine":197,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L197"},{"path":"docs/ui/cyber-brutal-style.md","line":80,"endLine":88,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ui/cyber-brutal-style.md?plain=1#L80-L88"}],"plugin-packs":[{"path":"docs/ROADMAP.md","line":286,"endLine":286,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/docs/ROADMAP.md?plain=1#L286"},{"path":"crates/of-plugin-wasm/src/lib.rs","line":1,"endLine":3,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-plugin-wasm/src/lib.rs#L1-L3"},{"path":"crates/of-component-api/src/lib.rs","line":247,"endLine":247,"href":"https://github.com/sjnorval/Ohmforge/blob/06347881c54d84354d8c41e1a7036e0e7b514bb0/crates/of-component-api/src/lib.rs#L247"}]}}</script>
     <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram"}}</script>
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / PLATE 04">
-      <svg viewBox="0 0 992 1028" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="signal-flow" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+      <svg viewBox="0 0 992 1348" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="signal-flow" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
         <title id="archify-diagram-title">Ohmforge planned work</title>
-        <desc id="archify-diagram-description">What still has to land, and where it attaches to the architecture on main</desc>
+        <desc id="archify-diagram-description">What still has to land, and where it attaches to the architecture on main at 0634788</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -6328,39 +6328,55 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Already on main" data-change-context="subdued" x="10" y="50" width="942" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Already on main" data-change-context="subdued" x="10" y="50" width="942" height="270" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="In flight" data-change-context="neighbour" x="10" y="210" width="942" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="In flight and next" data-change-context="neighbour" x="10" y="370" width="688" height="110" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="P3 Breadth, exit 0.2" data-change-context="neighbour" x="10" y="370" width="942" height="270" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="P3 Breadth, exit 0.2" data-change-context="neighbour" x="10" y="530" width="942" height="270" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="3" data-composition-frame-label="P4 Web and Xtensa, exit 0.3" data-change-context="neighbour" x="10" y="690" width="942" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="3" data-composition-frame-label="P4 Web and Xtensa, exit 0.3" data-change-context="neighbour" x="10" y="850" width="942" height="110" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="4" data-composition-frame-label="P4 later slices" data-change-context="neighbour" x="10" y="850" width="434" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="4" data-composition-frame-label="P4 later slices" data-change-context="neighbour" x="10" y="1010" width="434" height="110" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="5" data-composition-frame-label="P5–P6 later" data-change-context="neighbour" x="518" y="850" width="434" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="5" data-composition-frame-label="P5–P6 later" data-change-context="neighbour" x="518" y="1010" width="434" height="270" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 100 240 L 100 140" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="time-travel" data-edge-to="of-ui" data-edge-label="EntryId" data-edge-key="0" data-edge-id="tt-ui" data-change="modified" data-composition-points="100,240;100,140" data-composition-crossover="halo" data-composition-independent="true" d="M 100 240 L 100 140" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-change-modified)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 93 240 L 93 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="time-travel" data-edge-to="of-ui" data-edge-label="EntryId" data-edge-key="0" data-edge-id="tt-ui" data-change-context="subdued" data-composition-points="93,240;93,140" data-composition-crossover="halo" data-composition-independent="true" d="M 93 240 L 93 140" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 354 240 L 354 140" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="envelope" data-edge-to="of-engine" data-edge-label="sample map" data-edge-key="1" data-edge-id="env-engine" data-change="added" data-composition-points="354,240;354,140" data-composition-crossover="halo" data-composition-independent="true" d="M 354 240 L 354 140" class="a-emphasis" data-animate="edge" style="--step:1" stroke-width="1.8" marker-end="url(#arrowhead-change-added)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 615 240 L 615 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="moving-wires" data-edge-to="of-analog" data-edge-label="currents" data-edge-key="1" data-edge-id="mw-analog" data-change-context="subdued" data-composition-points="615,240;615,140" data-composition-crossover="halo" data-composition-independent="true" d="M 615 240 L 615 140" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 608 240 L 608 140" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="moving-wires" data-edge-to="of-analog" data-edge-label="currents" data-edge-key="2" data-edge-id="mw-analog" data-change="added" data-composition-points="608,240;608,140" data-composition-crossover="halo" data-composition-independent="true" d="M 608 240 L 608 140" class="a-emphasis" data-animate="edge" style="--step:2" stroke-width="1.8" marker-end="url(#arrowhead-change-added)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 548 270 L 532 270 Q 524 270 524 262 L 524 46 Q 524 38 516 38 L 108 38 Q 100 38 100 46 L 100 80" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="moving-wires" data-edge-to="of-ui" data-edge-label="Current flow" data-edge-key="2" data-edge-id="mw-ui" data-change-context="subdued" data-composition-points="548,270;524,270;524,38;100,38;100,80" data-composition-crossover="halo" data-composition-independent="true" d="M 548 270 L 532 270 Q 524 270 524 262 L 524 46 Q 524 38 516 38 L 108 38 Q 100 38 100 46 L 100 80" class="a-dashed" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 862 240 L 862 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="arduino-idf" data-edge-to="of-soc" data-edge-label="ROM demos" data-edge-key="3" data-edge-id="idf-soc" data-change="added" data-composition-points="862,240;862,140" data-composition-crossover="halo" data-composition-independent="true" d="M 862 240 L 862 140" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead-change-added)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 294 270 L 235 270 Q 227 270 227 262 L 227 118 Q 227 110 219 110 L 160 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="theme-layout" data-edge-to="of-ui" data-edge-label="pickers" data-edge-key="3" data-edge-id="theme-ui" data-change-context="subdued" data-composition-points="294,270;227,270;227,110;160,110" data-composition-crossover="halo" data-composition-independent="true" d="M 294 270 L 235 270 Q 227 270 227 262 L 227 118 Q 227 110 219 110 L 160 110" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:4">
+          <path data-graph-role="automatic-crossover-underlay" d="M 40 430 L 30 430 Q 22 430 22 422 L 22 118 Q 22 110 30 110 L 40 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="theme-followups" data-edge-to="of-ui" data-edge-label="more views" data-edge-key="4" data-edge-id="theme-next-ui" data-change-context="neighbour" data-composition-points="40,430;22,430;22,110;40,110" data-composition-crossover="halo" data-composition-independent="true" d="M 40 430 L 30 430 Q 22 430 22 422 L 22 118 Q 22 110 30 110 L 40 110" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:5">
+          <path data-graph-role="automatic-crossover-underlay" d="M 414 430 L 430 430 Q 438 430 438 422 L 438 118 Q 438 110 430 110 L 414 110" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="envelope" data-edge-to="of-engine" data-edge-label="sample map" data-edge-key="5" data-edge-id="env-engine" data-change-context="neighbour" data-composition-points="414,430;438,430;438,110;414,110" data-composition-crossover="halo" data-composition-independent="true" d="M 414 430 L 430 430 Q 438 430 438 422 L 438 118 Q 438 110 430 110 L 414 110" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:6">
+          <path data-graph-role="automatic-crossover-underlay" d="M 668 416 L 810 416 Q 818 416 818 408 L 818 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="arduino-idf" data-edge-to="of-soc" data-edge-label="ROM demos" data-edge-key="6" data-edge-id="arduino-soc" data-change-context="neighbour" data-composition-points="668,416;818,416;818,140" data-composition-crossover="halo" data-composition-independent="true" d="M 668 416 L 810 416 Q 818 416 818 408 L 818 140" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:7">
+          <path data-graph-role="automatic-crossover-underlay" d="M 862 1040 L 862 951 Q 862 943 854 943 L 425 943 Q 417 943 417 935 L 417 172 Q 417 164 409 164 L 369 164 Q 361 164 361 156 L 361 140" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="plugin-packs" data-edge-to="of-engine" data-edge-label="Component" data-edge-key="7" data-edge-id="packs-engine" data-change-context="neighbour" data-composition-points="862,1040;862,943;417,943;417,164;361,164;361,140" data-composition-crossover="halo" data-composition-independent="true" d="M 862 1040 L 862 951 Q 862 943 854 943 L 425 943 Q 417 943 417 935 L 417 172 Q 417 164 409 164 L 369 164 Q 361 164 361 156 L 361 140" class="a-dashed" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-of-ui" data-node-id="of-ui" data-node-label="of-app / of-ui" tabindex="0" role="button" aria-label="Focus of-app / of-ui, Schematic, log, meters, Already on main" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Schematic, log, meters" data-node-context="Already on main" data-change="unchanged" data-change-context="neighbour">
-          <title>of-app / of-ui · Schematic, log, meters · Already on main</title>
+        <g id="node-of-ui" data-node-id="of-ui" data-node-label="of-app / of-ui" tabindex="0" role="button" aria-label="Focus of-app / of-ui, Theme, log, wire flow, Already on main" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Theme, log, wire flow" data-node-context="Already on main" data-change="unchanged" data-change-context="neighbour">
+          <title>of-app / of-ui · Theme, log, wire flow · Already on main</title>
           <rect x="40" y="80" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="40" y="80" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 86) scale(0.6875)">
@@ -6370,13 +6386,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="100" y="108" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">of-app / of-ui</text>
-        <text data-detail="context" x="100" y="124" class="t-muted" font-size="8.4" text-anchor="middle">Schematic, log, meters</text>
+        <text data-detail="context" x="100" y="124" class="t-muted" font-size="8.8" text-anchor="middle">Theme, log, wire flow</text>
         </g>
 
         <g id="node-of-engine" data-node-id="of-engine" data-node-label="Session + Kernel" tabindex="0" role="button" aria-label="Focus Session + Kernel, of-engine, of-core, Already on main" aria-pressed="false" data-node-kind="backend" data-node-sublabel="of-engine, of-core" data-node-context="Already on main" data-change="unchanged" data-change-context="neighbour">
           <title>Session + Kernel · of-engine, of-core · Already on main</title>
           <rect x="294" y="80" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="294" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <rect x="294" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(300 86) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -6384,10 +6400,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="354" y="124" class="t-muted" font-size="10.3" text-anchor="middle">of-engine, of-core</text>
         </g>
 
-        <g id="node-of-analog" data-node-id="of-analog" data-node-label="of-analog" tabindex="0" role="button" aria-label="Focus of-analog, MNA solver, on main, Already on main" aria-pressed="false" data-node-kind="backend" data-node-sublabel="MNA solver, on main" data-node-context="Already on main" data-change="unchanged" data-change-context="neighbour">
+        <g id="node-of-analog" data-node-id="of-analog" data-node-label="of-analog" tabindex="0" role="button" aria-label="Focus of-analog, MNA solver, on main, Already on main" aria-pressed="false" data-node-kind="backend" data-node-sublabel="MNA solver, on main" data-node-context="Already on main" data-change="unchanged" data-change-context="subdued">
           <title>of-analog · MNA solver, on main · Already on main</title>
           <rect x="548" y="80" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="548" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <rect x="548" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 86) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -6398,7 +6414,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <g id="node-of-soc" data-node-id="of-soc" data-node-label="ESP32-C3 + RISC-V" tabindex="0" role="button" aria-label="Focus ESP32-C3 + RISC-V, GPIO, ADC, LEDC, ROM boot, Already on main" aria-pressed="false" data-node-kind="backend" data-node-sublabel="GPIO, ADC, LEDC, ROM boot" data-node-context="Already on main" data-change="unchanged" data-change-context="neighbour">
           <title>ESP32-C3 + RISC-V · GPIO, ADC, LEDC, ROM boot · Already on main</title>
           <rect x="802" y="80" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <rect x="802" y="80" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 86) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
@@ -6406,8 +6422,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <text data-detail="context" x="862" y="124" class="t-muted" font-size="7.4" text-anchor="middle">GPIO, ADC, LEDC, ROM boot</text>
         </g>
 
-        <g id="node-time-travel" data-node-id="time-travel" data-node-label="Time travel" tabindex="0" role="button" aria-label="Focus Time travel, Hooks into the log, In flight" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Hooks into the log" data-node-tag="in progress" data-node-context="In flight" data-change="modified" data-emphasis="">
-          <title>Time travel · Hooks into the log · In flight · in progress</title>
+        <g id="node-time-travel" data-node-id="time-travel" data-node-label="Time travel" tabindex="0" role="button" aria-label="Focus Time travel, Log EntryId snapshots, Already on main" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Log EntryId snapshots" data-node-tag="on main" data-node-context="Already on main" data-change="unchanged" data-change-context="subdued">
+          <title>Time travel · Log EntryId snapshots · Already on main · on main</title>
           <rect x="40" y="240" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="40" y="240" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 246) scale(0.6875)">
@@ -6417,15 +6433,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="100" y="268" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Time travel</text>
-        <text data-detail="context" x="100" y="284" class="t-muted" font-size="9" text-anchor="middle">Hooks into the log</text>
-        <text data-detail="fine" x="100" y="292" class="t-frontend" font-size="7" text-anchor="middle">in progress</text>
-          <g data-change-badge="modified" pointer-events="none"><rect x="130" y="233.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="233.5" width="18" height="13" rx="3" class="c-change-badge-modified" stroke-width="1"/><text x="139" y="243.4" class="t-change-badge-modified" font-size="9.5" font-weight="700" text-anchor="middle">~</text></g>
+        <text data-detail="context" x="100" y="284" class="t-muted" font-size="8.8" text-anchor="middle">Log EntryId snapshots</text>
+        <text data-detail="fine" x="100" y="292" class="t-frontend" font-size="7" text-anchor="middle">on main</text>
         </g>
 
-        <g id="node-moving-wires" data-node-id="moving-wires" data-node-label="Moving current" tabindex="0" role="button" aria-label="Focus Moving current, Hooks into of-analog, In flight" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Hooks into of-analog" data-node-tag="next" data-node-context="In flight" data-change="added" data-emphasis="">
-          <title>Moving current · Hooks into of-analog · In flight · next</title>
+        <g id="node-moving-wires" data-node-id="moving-wires" data-node-label="Moving current" tabindex="0" role="button" aria-label="Focus Moving current, Current flow on wires, Already on main" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Current flow on wires" data-node-tag="on main" data-node-context="Already on main" data-change="unchanged" data-change-context="subdued">
+          <title>Moving current · Current flow on wires · Already on main · on main</title>
           <rect x="548" y="240" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="548" y="240" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <rect x="548" y="240" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(554 246) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
@@ -6433,181 +6448,135 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="608" y="268" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Moving current</text>
-        <text data-detail="context" x="608" y="284" class="t-muted" font-size="9" text-anchor="middle">Hooks into of-analog</text>
-        <text data-detail="fine" x="608" y="292" class="t-frontend" font-size="7" text-anchor="middle">next</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="638" y="233.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="233.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="243.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        <text data-detail="context" x="608" y="284" class="t-muted" font-size="8.8" text-anchor="middle">Current flow on wires</text>
+        <text data-detail="fine" x="608" y="292" class="t-frontend" font-size="7" text-anchor="middle">on main</text>
         </g>
 
-        <g id="node-envelope" data-node-id="envelope" data-node-label="Operating envelope" tabindex="0" role="button" aria-label="Focus Operating envelope, Hooks into Session, In flight" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Hooks into Session" data-node-tag="next" data-node-context="In flight" data-change="added" data-emphasis="">
-          <title>Operating envelope · Hooks into Session · In flight · next</title>
-          <rect x="294" y="240" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="294" y="240" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(300 246) scale(0.6875)">
+        <g id="node-envelope" data-node-id="envelope" data-node-label="Operating envelope" tabindex="0" role="button" aria-label="Focus Operating envelope, Hooks into Session, In flight and next" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Hooks into Session" data-node-tag="next" data-node-context="In flight and next" data-change="added" data-emphasis="">
+          <title>Operating envelope · Hooks into Session · In flight and next · next</title>
+          <rect x="294" y="400" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="294" y="400" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(300 406) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="354" y="268" class="t-primary" font-size="10.3" font-weight="600" text-anchor="middle">Operating envelope</text>
-        <text data-detail="context" x="354" y="284" class="t-muted" font-size="9" text-anchor="middle">Hooks into Session</text>
-        <text data-detail="fine" x="354" y="292" class="t-frontend" font-size="7" text-anchor="middle">next</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="384" y="233.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="233.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="243.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+          <text data-node-label="" data-detail-anchor="" x="354" y="428" class="t-primary" font-size="10.3" font-weight="600" text-anchor="middle">Operating envelope</text>
+        <text data-detail="context" x="354" y="444" class="t-muted" font-size="9" text-anchor="middle">Hooks into Session</text>
+        <text data-detail="fine" x="354" y="452" class="t-frontend" font-size="7" text-anchor="middle">next</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="384" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
-        <g id="node-arduino-idf" data-node-id="arduino-idf" data-node-label="Arduino / IDF demos" tabindex="0" role="button" aria-label="Focus Arduino / IDF demos, Hooks into the C3, In flight" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Hooks into the C3" data-node-tag="P2 next" data-node-context="In flight" data-change="added">
-          <title>Arduino / IDF demos · Hooks into the C3 · In flight · P2 next</title>
-          <rect x="802" y="240" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="240" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 246) scale(0.6875)">
+        <g id="node-arduino-idf" data-node-id="arduino-idf" data-node-label="Arduino / IDF demos" tabindex="0" role="button" aria-label="Focus Arduino / IDF demos, Hooks into the C3, In flight and next" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Hooks into the C3" data-node-tag="P2 next" data-node-context="In flight and next" data-change="added">
+          <title>Arduino / IDF demos · Hooks into the C3 · In flight and next · P2 next</title>
+          <rect x="548" y="400" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="548" y="400" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 406) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="862" y="268" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Arduino / IDF demos</text>
-        <text data-detail="context" x="862" y="284" class="t-muted" font-size="9" text-anchor="middle">Hooks into the C3</text>
-        <text data-detail="fine" x="862" y="292" class="t-backend" font-size="7" text-anchor="middle">P2 next</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="892" y="233.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="233.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="243.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+          <text data-node-label="" data-detail-anchor="" x="608" y="428" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Arduino / IDF demos</text>
+        <text data-detail="context" x="608" y="444" class="t-muted" font-size="9" text-anchor="middle">Hooks into the C3</text>
+        <text data-detail="fine" x="608" y="452" class="t-backend" font-size="7" text-anchor="middle">P2 next</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="638" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
         <g id="node-qemu-esp32" data-node-id="qemu-esp32" data-node-label="QEMU ESP32 sidecar" tabindex="0" role="button" aria-label="Focus QEMU ESP32 sidecar, Sidecar off Session, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Sidecar off Session" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
           <title>QEMU ESP32 sidecar · Sidecar off Session · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="294" y="400" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="294" y="400" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(300 406) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="354" y="428" class="t-primary" font-size="10.3" font-weight="600" text-anchor="middle">QEMU ESP32 sidecar</text>
-        <text data-detail="context" x="354" y="444" class="t-muted" font-size="9" text-anchor="middle">Sidecar off Session</text>
-        <text data-detail="fine" x="354" y="452" class="t-backend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="384" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-buses" data-node-id="buses" data-node-label="I2C / SPI / buses" tabindex="0" role="button" aria-label="Focus I2C / SPI / buses, Typed ports on C3, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Typed ports on C3" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>I2C / SPI / buses · Typed ports on C3 · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="802" y="400" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="400" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 406) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="862" y="428" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">I2C / SPI / buses</text>
-        <text data-detail="context" x="862" y="444" class="t-muted" font-size="9" text-anchor="middle">Typed ports on C3</text>
-        <text data-detail="fine" x="862" y="452" class="t-backend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="892" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-editor-gdb" data-node-id="editor-gdb" data-node-label="Editor API + of-gdb" tabindex="0" role="button" aria-label="Focus Editor API + of-gdb, Serve + GDB on C3, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Serve + GDB on C3" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>Editor API + of-gdb · Serve + GDB on C3 · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="802" y="560" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:10" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 566) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="862" y="588" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Editor API + of-gdb</text>
-        <text data-detail="context" x="862" y="604" class="t-muted" font-size="9" text-anchor="middle">Serve + GDB on C3</text>
-        <text data-detail="fine" x="862" y="612" class="t-backend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="892" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-breadboard" data-node-id="breadboard" data-node-label="Breadboard view" tabindex="0" role="button" aria-label="Focus Breadboard view, Same circuit, of-ui, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Same circuit, of-ui" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>Breadboard view · Same circuit, of-ui · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="40" y="400" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="400" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 406) scale(0.6875)">
-            <rect x="2" y="3" width="12" height="10" rx="2"/>
-            <path d="M2 6.5h12"/>
-            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
-            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="428" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Breadboard view</text>
-        <text data-detail="context" x="100" y="444" class="t-muted" font-size="9" text-anchor="middle">Same circuit, of-ui</text>
-        <text data-detail="fine" x="100" y="452" class="t-frontend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="130" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-part-creator" data-node-id="part-creator" data-node-label="Part creator + E6" tabindex="0" role="button" aria-label="Focus Part creator + E6, E6 into parts/BOM, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="E6 into parts/BOM" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>Part creator + E6 · E6 into parts/BOM · P3 Breadth, exit 0.2 · P3</title>
           <rect x="294" y="560" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="294" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <rect x="294" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(300 566) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="354" y="588" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Part creator + E6</text>
-        <text data-detail="context" x="354" y="604" class="t-muted" font-size="9" text-anchor="middle">E6 into parts/BOM</text>
+          <text data-node-label="" data-detail-anchor="" x="354" y="588" class="t-primary" font-size="10.3" font-weight="600" text-anchor="middle">QEMU ESP32 sidecar</text>
+        <text data-detail="context" x="354" y="604" class="t-muted" font-size="9" text-anchor="middle">Sidecar off Session</text>
         <text data-detail="fine" x="354" y="612" class="t-backend" font-size="7" text-anchor="middle">P3</text>
           <g data-change-badge="added" pointer-events="none"><rect x="384" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
-        <g id="node-of-kicad" data-node-id="of-kicad" data-node-label="of-kicad + HTML BOM" tabindex="0" role="button" aria-label="Focus of-kicad + HTML BOM, Export from of-ui, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Export from of-ui" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>of-kicad + HTML BOM · Export from of-ui · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="40" y="560" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 566) scale(0.6875)">
+        <g id="node-buses" data-node-id="buses" data-node-label="I2C / SPI / buses" tabindex="0" role="button" aria-label="Focus I2C / SPI / buses, Typed ports on C3, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Typed ports on C3" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>I2C / SPI / buses · Typed ports on C3 · P3 Breadth, exit 0.2 · P3</title>
+          <rect x="802" y="560" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="802" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 566) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="588" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">of-kicad + HTML BOM</text>
-        <text data-detail="context" x="100" y="604" class="t-muted" font-size="9" text-anchor="middle">Export from of-ui</text>
-        <text data-detail="fine" x="100" y="612" class="t-backend" font-size="7" text-anchor="middle">P3</text>
+          <text data-node-label="" data-detail-anchor="" x="862" y="588" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">I2C / SPI / buses</text>
+        <text data-detail="context" x="862" y="604" class="t-muted" font-size="9" text-anchor="middle">Typed ports on C3</text>
+        <text data-detail="fine" x="862" y="612" class="t-backend" font-size="7" text-anchor="middle">P3</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="892" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-editor-gdb" data-node-id="editor-gdb" data-node-label="Editor API + of-gdb" tabindex="0" role="button" aria-label="Focus Editor API + of-gdb, Serve + GDB on C3, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Serve + GDB on C3" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>Editor API + of-gdb · Serve + GDB on C3 · P3 Breadth, exit 0.2 · P3</title>
+          <rect x="802" y="720" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="802" y="720" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:10" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 726) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="862" y="748" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Editor API + of-gdb</text>
+        <text data-detail="context" x="862" y="764" class="t-muted" font-size="9" text-anchor="middle">Serve + GDB on C3</text>
+        <text data-detail="fine" x="862" y="772" class="t-backend" font-size="7" text-anchor="middle">P3</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="892" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-breadboard" data-node-id="breadboard" data-node-label="Breadboard view" tabindex="0" role="button" aria-label="Focus Breadboard view, Same circuit, of-ui, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Same circuit, of-ui" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>Breadboard view · Same circuit, of-ui · P3 Breadth, exit 0.2 · P3</title>
+          <rect x="40" y="560" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="560" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 566) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="100" y="588" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Breadboard view</text>
+        <text data-detail="context" x="100" y="604" class="t-muted" font-size="9" text-anchor="middle">Same circuit, of-ui</text>
+        <text data-detail="fine" x="100" y="612" class="t-frontend" font-size="7" text-anchor="middle">P3</text>
           <g data-change-badge="added" pointer-events="none"><rect x="130" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
-        <g id="node-of-sweep" data-node-id="of-sweep" data-node-label="of-sweep S1" tabindex="0" role="button" aria-label="Focus of-sweep S1, Runs on the Kernel, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Runs on the Kernel" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>of-sweep S1 · Runs on the Kernel · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="548" y="400" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="548" y="400" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 406) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="608" y="428" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">of-sweep S1</text>
-        <text data-detail="context" x="608" y="444" class="t-muted" font-size="9" text-anchor="middle">Runs on the Kernel</text>
-        <text data-detail="fine" x="608" y="452" class="t-backend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="638" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="393.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="403.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-p3-gallery" data-node-id="p3-gallery" data-node-label="Examples + checks" tabindex="0" role="button" aria-label="Focus Examples + checks, Packs, ERC, 0.2, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Packs, ERC, 0.2" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
-          <title>Examples + checks · Packs, ERC, 0.2 · P3 Breadth, exit 0.2 · P3</title>
-          <rect x="548" y="560" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="548" y="560" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(554 566) scale(0.6875)">
-            <rect x="2" y="3" width="12" height="10" rx="2"/>
-            <path d="M2 6.5h12"/>
-            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
-            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="608" y="588" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Examples + checks</text>
-        <text data-detail="context" x="608" y="604" class="t-muted" font-size="9" text-anchor="middle">Packs, ERC, 0.2</text>
-        <text data-detail="fine" x="608" y="612" class="t-frontend" font-size="7" text-anchor="middle">P3</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="638" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-of-web" data-node-id="of-web" data-node-label="of-web WASM" tabindex="0" role="button" aria-label="Focus of-web WASM, wasm32 of the core, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="wasm32 of the core" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
-          <title>of-web WASM · wasm32 of the core · P4 Web and Xtensa, exit 0.3 · P4</title>
-          <rect x="40" y="720" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="720" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 726) scale(0.6875)">
-            <rect x="2" y="3" width="12" height="10" rx="2"/>
-            <path d="M2 6.5h12"/>
-            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
-            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="748" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">of-web WASM</text>
-        <text data-detail="context" x="100" y="764" class="t-muted" font-size="9" text-anchor="middle">wasm32 of the core</text>
-        <text data-detail="fine" x="100" y="772" class="t-frontend" font-size="7" text-anchor="middle">P4</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="130" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-xtensa" data-node-id="xtensa" data-node-label="Own Xtensa core" tabindex="0" role="button" aria-label="Focus Own Xtensa core, Replaces the sidecar, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Replaces the sidecar" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
-          <title>Own Xtensa core · Replaces the sidecar · P4 Web and Xtensa, exit 0.3 · P4</title>
+        <g id="node-part-creator" data-node-id="part-creator" data-node-label="Part creator + E6" tabindex="0" role="button" aria-label="Focus Part creator + E6, E6 into parts/BOM, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="E6 into parts/BOM" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>Part creator + E6 · E6 into parts/BOM · P3 Breadth, exit 0.2 · P3</title>
           <rect x="294" y="720" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="294" y="720" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(300 726) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="354" y="748" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Own Xtensa core</text>
-        <text data-detail="context" x="354" y="764" class="t-muted" font-size="9" text-anchor="middle">Replaces the sidecar</text>
-        <text data-detail="fine" x="354" y="772" class="t-backend" font-size="7" text-anchor="middle">P4</text>
+          <text data-node-label="" data-detail-anchor="" x="354" y="748" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Part creator + E6</text>
+        <text data-detail="context" x="354" y="764" class="t-muted" font-size="9" text-anchor="middle">E6 into parts/BOM</text>
+        <text data-detail="fine" x="354" y="772" class="t-backend" font-size="7" text-anchor="middle">P3</text>
           <g data-change-badge="added" pointer-events="none"><rect x="384" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
-        <g id="node-shmoo-s2" data-node-id="shmoo-s2" data-node-label="Sweep reports S2" tabindex="0" role="button" aria-label="Focus Sweep reports S2, Reports from S1, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Reports from S1" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
-          <title>Sweep reports S2 · Reports from S1 · P4 Web and Xtensa, exit 0.3 · P4</title>
+        <g id="node-of-kicad" data-node-id="of-kicad" data-node-label="of-kicad + HTML BOM" tabindex="0" role="button" aria-label="Focus of-kicad + HTML BOM, Export from of-ui, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Export from of-ui" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>of-kicad + HTML BOM · Export from of-ui · P3 Breadth, exit 0.2 · P3</title>
+          <rect x="40" y="720" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="720" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 726) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="100" y="748" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">of-kicad + HTML BOM</text>
+        <text data-detail="context" x="100" y="764" class="t-muted" font-size="9" text-anchor="middle">Export from of-ui</text>
+        <text data-detail="fine" x="100" y="772" class="t-backend" font-size="7" text-anchor="middle">P3</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="130" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-of-sweep" data-node-id="of-sweep" data-node-label="of-sweep S1" tabindex="0" role="button" aria-label="Focus of-sweep S1, Runs on the Kernel, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Runs on the Kernel" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>of-sweep S1 · Runs on the Kernel · P3 Breadth, exit 0.2 · P3</title>
+          <rect x="548" y="560" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="548" y="560" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 566) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="608" y="588" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">of-sweep S1</text>
+        <text data-detail="context" x="608" y="604" class="t-muted" font-size="9" text-anchor="middle">Runs on the Kernel</text>
+        <text data-detail="fine" x="608" y="612" class="t-backend" font-size="7" text-anchor="middle">P3</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="638" y="553.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="553.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="563.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-p3-gallery" data-node-id="p3-gallery" data-node-label="Examples + checks" tabindex="0" role="button" aria-label="Focus Examples + checks, Example packs, ERC, P3 Breadth, exit 0.2" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Example packs, ERC" data-node-tag="P3" data-node-context="P3 Breadth, exit 0.2" data-change="added">
+          <title>Examples + checks · Example packs, ERC · P3 Breadth, exit 0.2 · P3</title>
           <rect x="548" y="720" width="120" height="60" rx="8" class="c-mask"/>
           <rect x="548" y="720" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(554 726) scale(0.6875)">
@@ -6616,147 +6585,252 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="608" y="748" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Sweep reports S2</text>
-        <text data-detail="context" x="608" y="764" class="t-muted" font-size="9" text-anchor="middle">Reports from S1</text>
-        <text data-detail="fine" x="608" y="772" class="t-frontend" font-size="7" text-anchor="middle">P4</text>
+          <text data-node-label="" data-detail-anchor="" x="608" y="748" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Examples + checks</text>
+        <text data-detail="context" x="608" y="764" class="t-muted" font-size="9" text-anchor="middle">Example packs, ERC</text>
+        <text data-detail="fine" x="608" y="772" class="t-frontend" font-size="7" text-anchor="middle">P3</text>
           <g data-change-badge="added" pointer-events="none"><rect x="638" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
-        <g id="node-wifi-mpy" data-node-id="wifi-mpy" data-node-label="Wi-Fi + MicroPython" tabindex="0" role="button" aria-label="Focus Wi-Fi + MicroPython, Radio and REPL on C3, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Radio and REPL on C3" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
-          <title>Wi-Fi + MicroPython · Radio and REPL on C3 · P4 Web and Xtensa, exit 0.3 · P4</title>
-          <rect x="802" y="720" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="720" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 726) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="862" y="748" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Wi-Fi + MicroPython</text>
-        <text data-detail="context" x="862" y="764" class="t-muted" font-size="9" text-anchor="middle">Radio and REPL on C3</text>
-        <text data-detail="fine" x="862" y="772" class="t-backend" font-size="7" text-anchor="middle">P4</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="892" y="713.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="713.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="723.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-p5" data-node-id="p5" data-node-label="P5 Realism" tabindex="0" role="button" aria-label="Focus P5 Realism, MC / thermal / HIL, P5–P6 later" aria-pressed="false" data-node-kind="backend" data-node-sublabel="MC / thermal / HIL" data-node-tag="later" data-node-context="P5–P6 later" data-change="added">
-          <title>P5 Realism · MC / thermal / HIL · P5–P6 later · later</title>
-          <rect x="548" y="880" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="548" y="880" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 886) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="608" y="908" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">P5 Realism</text>
-        <text data-detail="context" x="608" y="924" class="t-muted" font-size="9" text-anchor="middle">MC / thermal / HIL</text>
-        <text data-detail="fine" x="608" y="932" class="t-backend" font-size="7" text-anchor="middle">later</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="638" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-verilog-a" data-node-id="verilog-a" data-node-label="Verilog-A sidecar" tabindex="0" role="button" aria-label="Focus Verilog-A sidecar, Sidecar off of-analog, P4 later slices" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Sidecar off of-analog" data-node-tag="P4 later" data-node-context="P4 later slices" data-change="added">
-          <title>Verilog-A sidecar · Sidecar off of-analog · P4 later slices · P4 later</title>
+        <g id="node-of-web" data-node-id="of-web" data-node-label="of-web WASM" tabindex="0" role="button" aria-label="Focus of-web WASM, wasm32 of the core, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="wasm32 of the core" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
+          <title>of-web WASM · wasm32 of the core · P4 Web and Xtensa, exit 0.3 · P4</title>
           <rect x="40" y="880" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="880" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 886) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="100" y="908" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Verilog-A sidecar</text>
-        <text data-detail="context" x="100" y="924" class="t-muted" font-size="8.8" text-anchor="middle">Sidecar off of-analog</text>
-        <text data-detail="fine" x="100" y="932" class="t-backend" font-size="7" text-anchor="middle">P4 later</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="130" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-p6" data-node-id="p6" data-node-label="P6 1.0" tabindex="0" role="button" aria-label="Focus P6 1.0, SDK, S3, C6, 1.0, P5–P6 later" aria-pressed="false" data-node-kind="backend" data-node-sublabel="SDK, S3, C6, 1.0" data-node-tag="later" data-node-context="P5–P6 later" data-change="added">
-          <title>P6 1.0 · SDK, S3, C6, 1.0 · P5–P6 later · later</title>
-          <rect x="802" y="880" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="802" y="880" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 886) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="862" y="908" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">P6 1.0</text>
-        <text data-detail="context" x="862" y="924" class="t-muted" font-size="9" text-anchor="middle">SDK, S3, C6, 1.0</text>
-        <text data-detail="fine" x="862" y="932" class="t-backend" font-size="7" text-anchor="middle">later</text>
-          <g data-change-badge="added" pointer-events="none"><rect x="899" y="885" width="18" height="13" rx="3" class="c-mask"/><rect x="899" y="885" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="908" y="894.9" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
-        </g>
-
-        <g id="node-g4-wires" data-node-id="g4-wires" data-node-label="G4–G7 travel" tabindex="0" role="button" aria-label="Focus G4–G7 travel, After G1, on wires, P4 later slices" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="After G1, on wires" data-node-tag="P4 later" data-node-context="P4 later slices" data-change="added">
-          <title>G4–G7 travel · After G1, on wires · P4 later slices · P4 later</title>
-          <rect x="294" y="880" width="120" height="60" rx="8" class="c-mask"/>
-          <rect x="294" y="880" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(300 886) scale(0.6875)">
+          <rect x="40" y="880" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 886) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="354" y="908" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">G4–G7 travel</text>
-        <text data-detail="context" x="354" y="924" class="t-muted" font-size="9" text-anchor="middle">After G1, on wires</text>
-        <text data-detail="fine" x="354" y="932" class="t-frontend" font-size="7" text-anchor="middle">P4 later</text>
+          <text data-node-label="" data-detail-anchor="" x="100" y="908" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">of-web WASM</text>
+        <text data-detail="context" x="100" y="924" class="t-muted" font-size="9" text-anchor="middle">wasm32 of the core</text>
+        <text data-detail="fine" x="100" y="932" class="t-frontend" font-size="7" text-anchor="middle">P4</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="130" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-xtensa" data-node-id="xtensa" data-node-label="Own Xtensa core" tabindex="0" role="button" aria-label="Focus Own Xtensa core, Replaces the sidecar, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Replaces the sidecar" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
+          <title>Own Xtensa core · Replaces the sidecar · P4 Web and Xtensa, exit 0.3 · P4</title>
+          <rect x="294" y="880" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="294" y="880" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(300 886) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="354" y="908" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Own Xtensa core</text>
+        <text data-detail="context" x="354" y="924" class="t-muted" font-size="9" text-anchor="middle">Replaces the sidecar</text>
+        <text data-detail="fine" x="354" y="932" class="t-backend" font-size="7" text-anchor="middle">P4</text>
           <g data-change-badge="added" pointer-events="none"><rect x="384" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
         </g>
 
+        <g id="node-shmoo-s2" data-node-id="shmoo-s2" data-node-label="Sweep reports S2" tabindex="0" role="button" aria-label="Focus Sweep reports S2, Reports from S1, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Reports from S1" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
+          <title>Sweep reports S2 · Reports from S1 · P4 Web and Xtensa, exit 0.3 · P4</title>
+          <rect x="548" y="880" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="548" y="880" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(554 886) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="608" y="908" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Sweep reports S2</text>
+        <text data-detail="context" x="608" y="924" class="t-muted" font-size="9" text-anchor="middle">Reports from S1</text>
+        <text data-detail="fine" x="608" y="932" class="t-frontend" font-size="7" text-anchor="middle">P4</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="638" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-wifi-mpy" data-node-id="wifi-mpy" data-node-label="Wi-Fi + MicroPython" tabindex="0" role="button" aria-label="Focus Wi-Fi + MicroPython, Radio and REPL on C3, P4 Web and Xtensa, exit 0.3" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Radio and REPL on C3" data-node-tag="P4" data-node-context="P4 Web and Xtensa, exit 0.3" data-change="added">
+          <title>Wi-Fi + MicroPython · Radio and REPL on C3 · P4 Web and Xtensa, exit 0.3 · P4</title>
+          <rect x="802" y="880" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="802" y="880" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 886) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="862" y="908" class="t-primary" font-size="9.8" font-weight="600" text-anchor="middle">Wi-Fi + MicroPython</text>
+        <text data-detail="context" x="862" y="924" class="t-muted" font-size="9" text-anchor="middle">Radio and REPL on C3</text>
+        <text data-detail="fine" x="862" y="932" class="t-backend" font-size="7" text-anchor="middle">P4</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="892" y="873.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="873.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="883.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-p5" data-node-id="p5" data-node-label="P5 Realism" tabindex="0" role="button" aria-label="Focus P5 Realism, MC / thermal / HIL, P5–P6 later" aria-pressed="false" data-node-kind="backend" data-node-sublabel="MC / thermal / HIL" data-node-tag="later" data-node-context="P5–P6 later" data-change="added">
+          <title>P5 Realism · MC / thermal / HIL · P5–P6 later · later</title>
+          <rect x="548" y="1200" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="548" y="1200" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(554 1206) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="608" y="1228" class="t-primary" font-size="12" font-weight="600" text-anchor="middle">P5 Realism</text>
+        <text data-detail="context" x="608" y="1244" class="t-muted" font-size="9" text-anchor="middle">MC / thermal / HIL</text>
+        <text data-detail="fine" x="608" y="1252" class="t-backend" font-size="7" text-anchor="middle">later</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="638" y="1193.5" width="18" height="13" rx="3" class="c-mask"/><rect x="638" y="1193.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="647" y="1203.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-verilog-a" data-node-id="verilog-a" data-node-label="Verilog-A sidecar" tabindex="0" role="button" aria-label="Focus Verilog-A sidecar, Sidecar off of-analog, P4 later slices" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Sidecar off of-analog" data-node-tag="P4 later" data-node-context="P4 later slices" data-change="added">
+          <title>Verilog-A sidecar · Sidecar off of-analog · P4 later slices · P4 later</title>
+          <rect x="40" y="1040" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="1040" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 1046) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="100" y="1068" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Verilog-A sidecar</text>
+        <text data-detail="context" x="100" y="1084" class="t-muted" font-size="8.8" text-anchor="middle">Sidecar off of-analog</text>
+        <text data-detail="fine" x="100" y="1092" class="t-backend" font-size="7" text-anchor="middle">P4 later</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="130" y="1033.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="1033.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="139" y="1043.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-p6" data-node-id="p6" data-node-label="P6 1.0" tabindex="0" role="button" aria-label="Focus P6 1.0, S3, C6, standalone creator, P5–P6 later" aria-pressed="false" data-node-kind="backend" data-node-sublabel="S3, C6, standalone creator" data-node-tag="later" data-node-context="P5–P6 later" data-change="added">
+          <title>P6 1.0 · S3, C6, standalone creator · P5–P6 later · later</title>
+          <rect x="802" y="1200" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="802" y="1200" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 1206) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="862" y="1228" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">P6 1.0</text>
+        <text data-detail="context" x="862" y="1244" class="t-muted" font-size="7.1" text-anchor="middle">S3, C6, standalone creator</text>
+        <text data-detail="fine" x="862" y="1252" class="t-backend" font-size="7" text-anchor="middle">later</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="899" y="1205" width="18" height="13" rx="3" class="c-mask"/><rect x="899" y="1205" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="908" y="1214.9" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-g4-wires" data-node-id="g4-wires" data-node-label="G4–G7 travel" tabindex="0" role="button" aria-label="Focus G4–G7 travel, After G1, on wires, P4 later slices" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="After G1, on wires" data-node-tag="P4 later" data-node-context="P4 later slices" data-change="added">
+          <title>G4–G7 travel · After G1, on wires · P4 later slices · P4 later</title>
+          <rect x="294" y="1040" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="294" y="1040" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(300 1046) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="354" y="1068" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">G4–G7 travel</text>
+        <text data-detail="context" x="354" y="1084" class="t-muted" font-size="9" text-anchor="middle">After G1, on wires</text>
+        <text data-detail="fine" x="354" y="1092" class="t-frontend" font-size="7" text-anchor="middle">P4 later</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="384" y="1033.5" width="18" height="13" rx="3" class="c-mask"/><rect x="384" y="1033.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="393" y="1043.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
+        <g id="node-theme-layout" data-node-id="theme-layout" data-node-label="Theme + Dashboard" tabindex="0" role="button" aria-label="Focus Theme + Dashboard, First slice, on main, Already on main" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="First slice, on main" data-node-tag="on main" data-node-context="Already on main" data-change="unchanged" data-change-context="subdued">
+          <title>Theme + Dashboard · First slice, on main · Already on main · on main</title>
+          <rect x="294" y="240" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="294" y="240" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(300 246) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="354" y="268" class="t-primary" font-size="10.9" font-weight="600" text-anchor="middle">Theme + Dashboard</text>
+        <text data-detail="context" x="354" y="284" class="t-muted" font-size="9" text-anchor="middle">First slice, on main</text>
+        <text data-detail="fine" x="354" y="292" class="t-frontend" font-size="7" text-anchor="middle">on main</text>
+        </g>
+
+        <g id="node-theme-followups" data-node-id="theme-followups" data-node-label="Theme follow-ups" tabindex="0" role="button" aria-label="Focus Theme follow-ups, Nav rail and more views, In flight and next" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Nav rail and more views" data-node-tag="in progress" data-node-context="In flight and next" data-change="modified" data-emphasis="">
+          <title>Theme follow-ups · Nav rail and more views · In flight and next · in progress</title>
+          <rect x="40" y="400" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="400" width="120" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 406) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="100" y="428" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Theme follow-ups</text>
+        <text data-detail="context" x="100" y="444" class="t-muted" font-size="8.1" text-anchor="middle">Nav rail and more views</text>
+        <text data-detail="fine" x="100" y="452" class="t-frontend" font-size="7" text-anchor="middle">in progress</text>
+          <g data-change-badge="modified" pointer-events="none"><rect x="130" y="393.5" width="18" height="13" rx="3" class="c-mask"/><rect x="130" y="393.5" width="18" height="13" rx="3" class="c-change-badge-modified" stroke-width="1"/><text x="139" y="403.4" class="t-change-badge-modified" font-size="9.5" font-weight="700" text-anchor="middle">~</text></g>
+        </g>
+
+        <g id="node-plugin-packs" data-node-id="plugin-packs" data-node-label="Plugin packs" tabindex="0" role="button" aria-label="Focus Plugin packs, WASM SDK, third-party parts, P5–P6 later" aria-pressed="false" data-node-kind="backend" data-node-sublabel="WASM SDK, third-party parts" data-node-tag="P6" data-node-context="P5–P6 later" data-change="added" data-emphasis="">
+          <title>Plugin packs · WASM SDK, third-party parts · P5–P6 later · P6</title>
+          <rect x="802" y="1040" width="120" height="60" rx="8" class="c-mask"/>
+          <rect x="802" y="1040" width="120" height="60" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(808 1046) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="862" y="1068" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Plugin packs</text>
+        <text data-detail="context" x="862" y="1084" class="t-muted" font-size="6.9" text-anchor="middle">WASM SDK, third-party parts</text>
+        <text data-detail="fine" x="862" y="1092" class="t-backend" font-size="7" text-anchor="middle">P6</text>
+          <g data-change-badge="added" pointer-events="none"><rect x="892" y="1033.5" width="18" height="13" rx="3" class="c-mask"/><rect x="892" y="1033.5" width="18" height="13" rx="3" class="c-change-badge-added" stroke-width="1"/><text x="901" y="1043.4" class="t-change-badge-added" font-size="9.5" font-weight="700" text-anchor="middle">+</text></g>
+        </g>
+
         <!-- Connection labels -->
-        <g data-detail="context" data-edge-from="time-travel" data-edge-to="of-ui" data-edge-label="EntryId" data-edge-key="0" data-edge-id="tt-ui" data-change="modified">
-          <rect x="72.2" y="220" width="55.6" height="14" rx="3" class="c-mask"/>
-          <text x="100" y="230" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="39.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle"><tspan class="t-change-badge-modified" font-weight="700">~ </tspan>EntryId</text>
+        <g data-detail="context" data-edge-from="time-travel" data-edge-to="of-ui" data-edge-label="EntryId" data-edge-key="0" data-edge-id="tt-ui" data-change-context="subdued">
+          <rect x="71.2" y="220" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="93" y="230" class="t-edge-default" font-size="10" font-weight="500" textLength="39.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">EntryId</text>
         </g>
-        <g data-detail="context" data-edge-from="envelope" data-edge-to="of-engine" data-edge-label="sample map" data-edge-key="1" data-edge-id="env-engine" data-change="added">
-          <rect x="319" y="220" width="70" height="14" rx="3" class="c-mask"/>
-          <text x="354" y="230" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle"><tspan class="t-change-badge-added" font-weight="700">+ </tspan>sample map</text>
+        <g data-detail="context" data-edge-from="moving-wires" data-edge-to="of-analog" data-edge-label="currents" data-edge-key="1" data-edge-id="mw-analog" data-change-context="subdued">
+          <rect x="590.8" y="220" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="615" y="230" class="t-edge-default" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">currents</text>
         </g>
-        <g data-detail="context" data-edge-from="moving-wires" data-edge-to="of-analog" data-edge-label="currents" data-edge-key="2" data-edge-id="mw-analog" data-change="added">
-          <rect x="577.8" y="220" width="60.4" height="14" rx="3" class="c-mask"/>
-          <text x="608" y="230" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle"><tspan class="t-change-badge-added" font-weight="700">+ </tspan>currents</text>
+        <g data-detail="context" data-edge-from="moving-wires" data-edge-to="of-ui" data-edge-label="Current flow" data-edge-key="2" data-edge-id="mw-ui" data-change-context="subdued">
+          <rect x="385.2" y="22.702702702702698" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="419" y="32.702702702702695" class="t-edge-dashed" font-size="10" font-weight="500" textLength="63.599999999999994" lengthAdjust="spacingAndGlyphs" text-anchor="middle">Current flow</text>
         </g>
-        <g data-detail="context" data-edge-from="arduino-idf" data-edge-to="of-soc" data-edge-label="ROM demos" data-edge-key="3" data-edge-id="idf-soc" data-change="added">
-          <rect x="829.4" y="220" width="65.19999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="862" y="230" class="t-edge-default" font-size="10" font-weight="500" textLength="49.19999999999999" lengthAdjust="spacingAndGlyphs" text-anchor="middle"><tspan class="t-change-badge-added" font-weight="700">+ </tspan>ROM demos</text>
+        <g data-detail="context" data-edge-from="theme-layout" data-edge-to="of-ui" data-edge-label="pickers" data-edge-key="3" data-edge-id="theme-ui" data-change-context="subdued">
+          <rect x="205.2" y="170" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="227" y="180" class="t-edge-default" font-size="10" font-weight="500" textLength="39.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">pickers</text>
+        </g>
+        <g data-detail="context" data-edge-from="theme-followups" data-edge-to="of-ui" data-edge-label="more views" data-edge-key="4" data-edge-id="theme-next-ui" data-change-context="neighbour">
+          <rect x="23" y="303.40000000000026" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="52" y="313.40000000000026" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">more views</text>
+        </g>
+        <g data-detail="context" data-edge-from="envelope" data-edge-to="of-engine" data-edge-label="sample map" data-edge-key="5" data-edge-id="env-engine" data-change-context="neighbour">
+          <rect x="444" y="263" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="473" y="273" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">sample map</text>
+        </g>
+        <g data-detail="context" data-edge-from="arduino-idf" data-edge-to="of-soc" data-edge-label="ROM demos" data-edge-key="6" data-edge-id="arduino-soc" data-change-context="neighbour">
+          <rect x="791.4" y="258" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="818" y="268" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">ROM demos</text>
+        </g>
+        <g data-detail="context" data-edge-from="plugin-packs" data-edge-to="of-engine" data-edge-label="Component" data-edge-key="7" data-edge-id="packs-engine" data-change-context="neighbour">
+          <rect x="802.8" y="984.5" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="829.4" y="994.5" class="t-edge-dashed" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">Component</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
         <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="Already on main" data-change-context="subdued">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="60" width="91" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="73" class="t-cloud" font-size="9" font-weight="600">Already on main</text>
+          <rect data-graph-role="structural-frame-label-mask" x="108" y="60" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="112" y="73" class="t-cloud" font-size="9" font-weight="600">Already on main</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="In flight" data-change-context="neighbour">
-          <rect data-graph-role="structural-frame-label-mask" x="135.8" y="220" width="58.6" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="139.8" y="233" class="t-cloud" font-size="9" font-weight="600">In flight</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="In flight and next" data-change-context="neighbour">
+          <rect data-graph-role="structural-frame-label-mask" x="24" y="380" width="107.2" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="28" y="393" class="t-cloud" font-size="9" font-weight="600">In flight and next</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="P3 Breadth, exit 0.2" data-change-context="neighbour">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="380" width="118" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="393" class="t-cloud" font-size="9" font-weight="600">P3 Breadth, exit 0.2</text>
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="540" width="118" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="553" class="t-cloud" font-size="9" font-weight="600">P3 Breadth, exit 0.2</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="3" data-composition-frame-kind="region" data-composition-frame-label="P4 Web and Xtensa, exit 0.3" data-change-context="neighbour">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="700" width="155.79999999999998" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="713" class="t-cloud" font-size="9" font-weight="600">P4 Web and Xtensa, exit 0.3</text>
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="860" width="155.79999999999998" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="873" class="t-cloud" font-size="9" font-weight="600">P4 Web and Xtensa, exit 0.3</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="4" data-composition-frame-kind="region" data-composition-frame-label="P4 later slices" data-change-context="neighbour">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="860" width="91" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="873" class="t-cloud" font-size="9" font-weight="600">P4 later slices</text>
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="1020" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="1033" class="t-cloud" font-size="9" font-weight="600">P4 later slices</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="5" data-composition-frame-kind="region" data-composition-frame-label="P5–P6 later" data-change-context="neighbour">
-          <rect data-graph-role="structural-frame-label-mask" x="522" y="860" width="69.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="526" y="873" class="t-cloud" font-size="9" font-weight="600">P5–P6 later</text>
+          <rect data-graph-role="structural-frame-label-mask" x="522" y="1020" width="69.4" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="526" y="1033" class="t-cloud" font-size="9" font-weight="600">P5–P6 later</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="992" class="t-primary" font-size="12" font-weight="650">Legend</text>
-          <g data-legend-semantic-kind="change-added" data-legend-x="40" data-legend-baseline="1012" data-legend-width="68">
-            <rect x="40" y="1003" width="16" height="10" rx="2.5" class="c-change-swatch-added" stroke-width="1.5"/>
-            <text x="64" y="1012" class="t-muted" font-size="10" font-weight="500">+ Added</text>
+          <text x="40" y="1312" class="t-primary" font-size="12" font-weight="650">Legend</text>
+          <g data-legend-semantic-kind="change-added" data-legend-x="40" data-legend-baseline="1332" data-legend-width="68">
+            <rect x="40" y="1323" width="16" height="10" rx="2.5" class="c-change-swatch-added" stroke-width="1.5"/>
+            <text x="64" y="1332" class="t-muted" font-size="10" font-weight="500">+ Added</text>
           </g>
-          <g data-legend-semantic-kind="change-modified" data-legend-x="130" data-legend-baseline="1012" data-legend-width="86">
-            <rect x="130" y="1003" width="16" height="10" rx="2.5" class="c-change-swatch-modified" stroke-width="1.5"/>
-            <text x="154" y="1012" class="t-muted" font-size="10" font-weight="500">~ Modified</text>
+          <g data-legend-semantic-kind="change-modified" data-legend-x="130" data-legend-baseline="1332" data-legend-width="86">
+            <rect x="130" y="1323" width="16" height="10" rx="2.5" class="c-change-swatch-modified" stroke-width="1.5"/>
+            <text x="154" y="1332" class="t-muted" font-size="10" font-weight="500">~ Modified</text>
           </g>
-          <g data-legend-semantic-kind="change-removed" data-legend-x="238" data-legend-baseline="1012" data-legend-width="80">
-            <rect x="238" y="1003" width="16" height="10" rx="2.5" class="c-change-swatch-removed" stroke-width="1.5"/>
-            <text x="262" y="1012" class="t-muted" font-size="10" font-weight="500">− Removed</text>
+          <g data-legend-semantic-kind="change-removed" data-legend-x="238" data-legend-baseline="1332" data-legend-width="80">
+            <rect x="238" y="1323" width="16" height="10" rx="2.5" class="c-change-swatch-removed" stroke-width="1.5"/>
+            <text x="262" y="1332" class="t-muted" font-size="10" font-weight="500">− Removed</text>
           </g>
-          <g data-legend-semantic-kind="change-unchanged" data-legend-x="340" data-legend-baseline="1012" data-legend-width="80">
-            <rect x="340" y="1003" width="16" height="10" rx="2.5" class="c-change-swatch-unchanged" stroke-width="1.5"/>
-            <text x="364" y="1012" class="t-muted" font-size="10" font-weight="500">Unchanged</text>
+          <g data-legend-semantic-kind="change-unchanged" data-legend-x="340" data-legend-baseline="1332" data-legend-width="80">
+            <rect x="340" y="1323" width="16" height="10" rx="2.5" class="c-change-swatch-unchanged" stroke-width="1.5"/>
+            <text x="364" y="1332" class="t-muted" font-size="10" font-weight="500">Unchanged</text>
           </g>
         </g>
       </svg>
@@ -6964,10 +7038,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>How to read the marks</h3>
         </div>
         <ul>
-          <li>Grey outline: already on main (52ce0bf). Amber: in progress. Green with a next tag: the agreed next slices. Green with a phase tag: later on the roadmap.</li>
-          <li>Time travel (COD-12) is in progress on an uncommitted branch; this diagram uses only committed main docs and the EntryId reservation already on main.</li>
-          <li>Moving-current wires (COD-13) come after time travel. The operating envelope (COD-14, roadmap PR #105) comes after that, and is not the P4 S2 sweep-file shmoo report.</li>
-          <li>Arrows are drawn only for the in-flight row, which sits directly under the existing components it hooks into. Later phases use the same column: UI features under of-ui, engine and sidecar work under Session, analog and wire views under of-analog, SoC and bus work under the C3.</li>
+          <li>Grey outline: already on main at 0634788 (2 December 2026). Amber: in progress. Green with a next or phase tag: still planned.</li>
+          <li>Time travel (#107), moving-current wires (#112 and #114) and the first Theme / Dashboard slice (#113) are now on main. Theme follow-ups, the operating envelope, and remaining Arduino / ESP-IDF demos are next.</li>
+          <li>Prefer docs/ROADMAP.md for live checkboxes; this diagram is a snapshot, not a checklist.</li>
         </ul>
       </div>
 
@@ -6977,19 +7050,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>P3 then P4</h3>
         </div>
         <ul>
-          <li>P3 Breadth (exit 0.2): classic ESP32 via a QEMU sidecar, buses, editor API and of-gdb, breadboard, part creator and E6, KiCad/HTML BOM, sweep files (S1), examples and checks.</li>
-          <li>P4 (exit 0.3): of-web in the browser, an in-tree Xtensa core, sweep reports and shmoo plots (S2), Wi-Fi, MicroPython, Verilog-A, and later signal-flow travel along wires (G4–G7).</li>
+          <li>P3 Breadth (exit 0.2): classic ESP32 via a QEMU sidecar, buses, editor API and of-gdb, breadboard, part creator and E6, KiCad/HTML BOM, sweep files (S1), official example packs and checks.</li>
+          <li>P4 (exit 0.3): of-web in the browser (including opening a project pack), an in-tree Xtensa core, sweep reports (S2), a Wi-Fi virtual radio and MicroPython.</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot slate"></div>
-          <h3>Later, and what is not shown</h3>
+          <h3>Component-plugin packs, and later</h3>
         </div>
         <ul>
-          <li>P5 Realism (0.4): Monte Carlo, thermal model, hardware-in-the-loop, validation report. P6 1.0: plugin WASM SDK, ESP32-S3 and C6, standalone part creator.</li>
-          <li>The log console (PR 1) is already on this revision of main, even though that ROADMAP checkbox was still open in the file. Parked ideas (3D bench, cloud accounts, classroom) stay off this map.</li>
+          <li>P6 plans a stable of-component-api and of-plugin-wasm SDK so third-party parts can ship as sandboxed component-plugin packs. of-plugin-wasm is a stub on this revision. Official example project packs are a separate P3 item.</li>
+          <li>P5 Realism (0.4): Monte Carlo, thermal model, hardware-in-the-loop, validation report. P6 also adds ESP32-S3 and C6 and a standalone part creator.</li>
+          <li>The log console (PR #104) is already on main, so it is not shown as planned.</li>
         </ul>
       </div>
     </div>
