@@ -14,12 +14,12 @@ use std::collections::BTreeMap;
 
 use of_component_api::ParamValue as ApiParam;
 use of_core::SimTime;
-use of_engine::{BuiltEngine, ComponentSpec, EngineBuilder, Firmware, Registry, Session, SessionConfig};
+use of_engine::{BuiltEngine, ComponentSpec, EngineBuilder, Firmware, Method, Registry, Session, SessionConfig};
 use toml::Spanned;
 
 use crate::library::{PartsIndex, Resolver, check_firmware, check_parts, pin_named};
 use crate::validate::{RefTarget, ref_table, split_pin};
-use crate::{BootKind, CircuitError, CircuitFile, ComponentEntry, FirmwareRef, ParamValue, SimCorner};
+use crate::{BootKind, CircuitError, CircuitFile, ComponentEntry, FirmwareRef, ParamValue, SimCorner, SimMethod};
 
 /// A runnable circuit: the session and the file it came from.
 pub struct Built {
@@ -45,6 +45,10 @@ pub fn session_config(file: &CircuitFile) -> SessionConfig {
         max_step: file.sim.max_step,
         uic: file.sim.uic,
         ic: file.sim.ic.clone(),
+        method: match file.sim.method {
+            SimMethod::Trapezoidal => Method::Trapezoidal,
+            SimMethod::Gear2 => Method::Gear2,
+        },
     }
 }
 

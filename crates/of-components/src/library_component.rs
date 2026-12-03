@@ -9,7 +9,7 @@ use of_component_api::{
 use of_core::SimTime;
 use of_parts::{Corner, PartFile};
 
-use crate::analog::{Env, Library, Placement, Pot, Switch, add_placement};
+use crate::analog::{Env, Library, Light, Photo, Placement, Pot, Switch, add_placement};
 use crate::bounce::{BounceSettings, bounce_script};
 
 /// A placed library part that elaborates through [`add_placement`].
@@ -42,6 +42,8 @@ pub struct LibraryComponent {
     /// Subcircuit parts: `(pin index, solver device)` of every element that
     /// connects straight to a pin.
     pin_taps: Vec<(usize, String)>,
+    /// Photodiode: the photocurrent source and its device.
+    photo: Option<(Photo, Option<DeviceRef>)>,
 }
 
 impl LibraryComponent {
@@ -87,6 +89,7 @@ impl LibraryComponent {
             pending: VecDeque::new(),
             next_code: 0,
             pin_taps: Vec::new(),
+            photo: None,
         })
     }
 
@@ -199,6 +202,10 @@ impl Component for LibraryComponent {
         self.switch = added.switch;
         self.pot = added.pot;
         self.pin_taps = added.pin_taps;
+        if let Some(ph) = added.photo {
+            let r = cx.device_ref(&ph.source);
+            self.photo = Some((ph, r));
+        }
         if let Some(p) = &self.pot {
             self.pot_refs = cx.device_ref(&p.a).zip(cx.device_ref(&p.b));
         }
@@ -228,6 +235,12 @@ impl Component for LibraryComponent {
                         }
                     }
                     "closed" if self.switch.is_some() => self.host_closed(*value != 0.0, cx),
+                    "irradiance" | "wavelength" | "angle" if self.photo.is_some() => {
+                        self.params.insert(key, *value);
+                        if let Some((ph, Some(r))) = &self.photo {
+                            let _ = cx.set(*r, "dc", ph.current(Light::from_params(&self.params)));
+                        }
+                    }
                     "bounce" => self.bounce.enabled = *value != 0.0,
                     // The desktop's bounce seed control; the placement seed is the default.
                     "bounce_seed" => self.bounce.seed = value.max(0.0) as u64,
@@ -251,13 +264,23 @@ impl Component for LibraryComponent {
         // The kinds `terminal_currents` models; the rest report zeros.
         matches!(
             self.kind.as_str(),
-            "resistor" | "switch" | "load" | "led" | "diode" | "potentiometer" | "capacitor" | "subckt"
+            "resistor"
+                | "switch"
+                | "load"
+                | "led"
+                | "diode"
+                | "potentiometer"
+                | "capacitor"
+                | "subckt"
+                | "nmos"
+                | "pmos"
+                | "photodiode"
         )
     }
 
     fn current_probe_root(&self) -> Option<String> {
         match self.kind.as_str() {
-            "capacitor" | "subckt" => self.instance.clone(),
+            "capacitor" | "subckt" | "nmos" | "pmos" | "photodiode" => self.instance.clone(),
             _ => None,
         }
     }
@@ -311,6 +334,23 @@ impl Component for LibraryComponent {
                 for (k, pin) in self.info.pins.iter().take(2).enumerate() {
                     if let Some(net) = self.pin_nets.get(&pin.name) {
                         out[k] = view.device_node_current(name, net).unwrap_or(0.0);
+                    }
+                }
+            }
+            "nmos" | "pmos" | "photodiode" => {
+                // What the solver's own devices draw at each pin's net: the
+                // MOSFET with its body diode and gate-drain capacitor, or the
+                // diode plus its photocurrent source.
+                let name = self.instance.as_deref().unwrap_or("");
+                let devices = [
+                    name.to_owned(),
+                    format!("{name}.ph"),
+                    format!("{name}.bd"),
+                    format!("{name}.cgd"),
+                ];
+                for (k, pin) in self.info.pins.iter().enumerate() {
+                    if let Some(net) = self.pin_nets.get(&pin.name) {
+                        out[k] = devices.iter().filter_map(|d| view.device_node_current(d, net)).sum();
                     }
                 }
             }

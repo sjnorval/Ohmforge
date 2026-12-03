@@ -1,0 +1,146 @@
+# onsemi 2N7002 N-channel enhancement MOSFET, 60 V, 115 mA, SOT-23.
+# Datasheet: onsemi 2N7000/2N7002/NDS7002A, NDS7002A/D Rev. 11 (March
+# 2025), 25 °C typicals. Ohmforge's own fit, not a vendor model:
+# - Channel: SPICE level 3 (W = L = 100 µm, TOX 100 nm), fitted
+#   to VGS(th) 2.1 V at 250 µA, RDS(on) 1.2 Ω (10 V, 500 mA) and 1.7 Ω
+#   (5 V, 50 mA), gFS 320 mS at 200 mA, and the output (Figure 1) and
+#   transfer (Figure 5) curves read at 300 dpi. THETA is mobility
+#   degradation, VMAX velocity saturation (the saturation current grows
+#   linearly with VGS above 5 V), and NFS the soft turn-on between
+#   250 µA at 2.1 V and 76 mA at 3 V. The bulk is tied to the source and
+#   its intrinsic junctions are off (`is` 1e-30).
+# - Body diode (`bd_*`): VSD 0.88 V at 115 mA (table); N and RS are set
+#   from the Figure 8 slopes, and XTI from its 125 °C and -55 °C curves.
+#   Its junction capacitance is Cds (Coss - Crss
+#   of Figure 9).
+# - Gate-drain capacitance (`cgd_*`): a depletion capacitor fitted to
+#   Crss in Figure 9 (19.4 pF at 1.1 V, 4.0 pF at 25 V, 2.8 pF at 48 V).
+#   Cgs is the overlap `cgso` plus the Meyer oxide capacitance (3.45 pF).
+# Benches: crates/of-components/tests/n7002_datasheet.rs.
+format = 1
+
+[part]
+id = "onsemi.2n7002"
+name = "2N7002 N-channel MOSFET, 60 V, SOT-23"
+category = "discrete/mosfet"
+datasheet = "https://www.onsemi.com/download/data-sheet/pdf/nds7002a-d.pdf"
+model = "rust:mosfet"
+verification = "datasheet"
+api = 1
+capabilities = ["analog.mosfet", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "G"
+kind = "input"
+[[pin]]
+number = "2"
+name = "S"
+kind = "passive"
+[[pin]]
+number = "3"
+name = "D"
+kind = "passive"
+
+[electrical]
+vds = { max = 60.0, unit = "V", note = "drain-source, absolute maximum" }
+vgs = { min = -20.0, max = 20.0, unit = "V", note = "gate-source, continuous" }
+id = { max = 0.115, unit = "A", note = "continuous drain current" }
+pd = { max = 0.2, unit = "W", note = "power dissipation at 25 °C" }
+vgs_th = { min = 1.0, typ = 2.1, max = 2.5, unit = "V", note = "VDS = VGS, ID = 250 µA" }
+rds_on = { typ = 1.7, max = 7.5, unit = "ohm", note = "VGS = 5 V, ID = 50 mA" }
+rds_on_10v = { typ = 1.2, max = 7.5, unit = "ohm", note = "VGS = 10 V, ID = 500 mA" }
+gfs = { min = 0.08, typ = 0.32, unit = "S", note = "VDS >= 2 VDS(on), ID = 200 mA" }
+ciss = { typ = 20e-12, max = 50e-12, unit = "F", note = "VDS = 25 V, VGS = 0 V, 1 MHz" }
+coss = { typ = 11e-12, max = 25e-12, unit = "F", note = "VDS = 25 V, VGS = 0 V, 1 MHz" }
+crss = { typ = 4e-12, max = 5e-12, unit = "F", note = "VDS = 25 V, VGS = 0 V, 1 MHz" }
+idss = { max = 1e-6, unit = "A", note = "VDS = 60 V, VGS = 0 V" }
+vsd = { typ = 0.88, max = 1.5, unit = "V", note = "body diode, VGS = 0 V, IS = 115 mA" }
+
+[analog]
+kind = "nmos"
+pins = ["D", "G", "S"]
+params = { level = 3.0, vto = { typ = 2.3834, min = 1.28, max = 2.78, unit = "V", note = "extrapolated; VGS(th) at 250 µA is about 0.28 V lower" }, kp = { typ = 0.52386, unit = "A/V^2" }, theta = { typ = 0.38641, unit = "1/V" }, vmax = { typ = 7737.0, unit = "m/s" }, nfs = { typ = 9.706e11, unit = "1/cm^2" }, rd = { typ = 0.0849, unit = "ohm" }, rs = { typ = 0.0849, unit = "ohm" }, is = 1e-30, cgso = { typ = 1.345e-7, unit = "F/m", note = "13.45 pF at W = 100 µm" }, tnom = 25.0, bd_is = { typ = 3.23e-16, unit = "A" }, bd_n = 1.0, bd_xti = { typ = 9.0, note = "fits the Figure 8 shifts at 125 °C and -55 °C" }, bd_rs = { typ = 0.166, unit = "ohm" }, bd_cjo = { typ = 21.59e-12, unit = "F" }, bd_vj = 2.298, bd_m = 0.4424, bd_bv = { typ = 65.0, min = 60.0, unit = "V", note = "BVDSS min 60 V at 10 µA; typ is an assumption" }, bd_ibv = { typ = 10e-6, unit = "A" }, cgd_cj0 = { typ = 39.52e-12, unit = "F" }, cgd_vj = 0.4329, cgd_m = 0.5631 }
+note = "Ohmforge level-3 fit to the onsemi datasheet typicals and figures; not a vendor model."
+
+[[variant]]
+label = "2N7002LT1G, SOT-23"
+mpn = "2N7002LT1G"
+manufacturer = "onsemi"
+footprint = "Package_TO_SOT_SMD:SOT-23"
+# Snapshot 2026-12: USD 0.0303 at 20+, about R0.53.
+offers = [
+  { supplier = "lcsc", sku = "C16338", url = "https://www.lcsc.com/product-detail/C16338.html", price_zar_cents = 53 },
+]
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "nmos"
+frame = "pins"
+axis = ["D", "S"]
+body = [0.0, 0.0, 40.0, 48.0]
+[[symbol.anchor]]
+pin = "D"
+at = [28.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "S"
+at = [28.0, 48.0]
+dir = "S"
+[[symbol.anchor]]
+pin = "G"
+at = [0.0, 24.0]
+dir = "W"
+# u runs from the drain down to the source, v to the right of it. The gate
+# plate sits left of a broken (enhancement) channel; drain, body and source
+# stubs leave the channel to the right, and the body arrow points in (N).
+[[symbol.shape]]
+kind = "segment"
+points = [[-10.0, -6.0], [10.0, -6.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, -6.0], [0.0, -20.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "segment"
+points = [[-12.0, -2.0], [-6.0, -2.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-3.0, -2.0], [3.0, -2.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[6.0, -2.0], [12.0, -2.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "line"
+points = [[-9.0, -2.0], [-9.0, 8.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-9.0, 8.0], [0.0, 0.0, -1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[9.0, -2.0], [9.0, 8.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[9.0, 8.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "line"
+points = [[0.0, -2.0], [0.0, 8.0], [9.0, 8.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "line"
+points = [[-2.5, 2.0], [0.0, -1.0], [2.5, 2.0]]
+stroke = { role = "wire" }

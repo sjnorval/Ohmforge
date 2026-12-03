@@ -199,6 +199,28 @@ impl AnalogEngine {
             .map(|(_, v)| v)
     }
 
+    /// [`Self::value`] as terminal currents read it: under the trapezoidal
+    /// rule the same ringing-free combination of the last three accepted
+    /// points as [`Self::device_currents`] (voltages, branch currents and
+    /// device probes alike), so the two agree; otherwise the plain value.
+    pub fn value_averaged(&self, name: &str) -> Option<f64> {
+        let Some(([x1, x2], [w0, w1, w2])) = self.st.averaging_points() else {
+            return self.value(name);
+        };
+        let at = |x: &[f64]| -> Option<f64> {
+            if let Some(v) = self.ckt.var_named(name) {
+                return Some(x[v]);
+            }
+            let key = name.to_ascii_lowercase();
+            crate::results::probes(&self.ckt, x)
+                .into_iter()
+                .find(|(n, _)| *n == key)
+                .map(|(_, v)| v)
+        };
+        let now = at(&self.st.x)?;
+        Some(w0 * now + w1 * at(x1).unwrap_or(now) + w2 * at(x2).unwrap_or(now))
+    }
+
     /// The current each device kept by `keep` draws from each node at the
     /// last accepted point: per device its name and `(node, amps into the
     /// device)` for every node it touches (`"0"` is ground). Before the first transient
@@ -451,6 +473,7 @@ mod tests {
     use crate::analysis::Options;
     use crate::circuit::{Circuit, GROUND};
     use crate::devices::{Capacitor, PinDriver, Resistor, SourceValue, VoltageSource};
+    use crate::integrate::Method;
 
     fn dc_divider() -> AnalogEngine {
         let mut ckt = Circuit::new();
@@ -584,12 +607,66 @@ mod tests {
             driver - r_in
         );
         assert!(cap > 1e-3, "still charging: {cap}");
-        assert!((at("rl", "out") - r_in).abs() < 1e-9, "rl {}", at("rl", "out"));
-        assert!((at("rl", "load") + r_in).abs() < 1e-9);
-        assert!((at("rg", "load") - vl / 1_000.0).abs() < 1e-9);
-        assert!((at("rg", "0") + vl / 1_000.0).abs() < 1e-9, "ground end");
-        assert!((at("c1", "0") + cap).abs() < 1e-9, "capacitor ground end");
+        // Currents are read out as a combination of the last three steps
+        // (second order, no lag), so they sit within a few parts in a
+        // thousand of the end-of-step value, and exactly balance each other.
+        let close = |a: f64, b: f64| (a - b).abs() < 5e-3 * b.abs();
+        assert!(close(at("rl", "out"), r_in), "rl {}", at("rl", "out"));
+        assert!((at("rl", "load") + at("rl", "out")).abs() < 1e-12);
+        assert!(close(at("rg", "load"), vl / 1_000.0));
+        assert!((at("rg", "0") + at("rg", "load")).abs() < 1e-12, "ground end");
+        assert!((at("c1", "0") + cap).abs() < 1e-12, "capacitor ground end");
         // Only the asked-for devices are loaded.
         assert_eq!(all.len(), 3);
+    }
+
+    /// A stiff RC (RC = 1 ns against 5 µs steps) after a voltage jump: the
+    /// trapezoidal capacitor current flips sign every step without decaying
+    /// (i(n+1) = -i(n)), but the reported device current is the ringing-free
+    /// combination of three steps and settles to zero. The node voltage
+    /// itself rings by about a millivolt here, unchanged.
+    #[test]
+    fn reported_capacitor_current_is_ringing_free_under_trapezoidal() {
+        for method in [Method::Trapezoidal, Method::Gear2] {
+            let mut ckt = Circuit::new();
+            let out = ckt.node("out");
+            ckt.add(PinDriver::new("drv", out, GROUND, 0.0, 1.0)).unwrap();
+            ckt.add(Capacitor::new("c1", out, GROUND, 1e-9, None)).unwrap();
+            let mut eng = AnalogEngine::new(
+                "analog",
+                ckt,
+                Options {
+                    method,
+                    ..Options::default()
+                },
+                EngineConfig {
+                    max_step: 5e-6,
+                    ..EngineConfig::default()
+                },
+            )
+            .unwrap();
+            eng.set("drv", "v", 1.0).unwrap();
+            let mut k = Kernel::new(SimTime::from_us(50));
+            let id = k.add_engine(Box::new(eng));
+            for step in 0..4u64 {
+                k.run_until(SimTime::from_us(500 + 5 * step)).unwrap();
+                let eng = k.engine_as::<AnalogEngine>(id).unwrap();
+                let v = eng.value("v(out)").unwrap();
+                assert!((v - 1.0).abs() < 5e-3, "{method:?} v {v}");
+                // The averaged voltage (what pin currents are computed from)
+                // sits closer to the settled value than the ringing one.
+                if method == Method::Trapezoidal {
+                    let avg = eng.value_averaged("v(out)").unwrap();
+                    assert!((avg - 1.0).abs() < 0.2 * (v - 1.0).abs(), "{avg} vs {v}");
+                } else {
+                    assert_eq!(eng.value_averaged("v(out)"), eng.value("v(out)"));
+                }
+                let c1 = eng.device_currents(&|n| n == "c1");
+                let i = c1[0].1.iter().find(|(n, _)| n == "out").map_or(0.0, |(_, i)| *i);
+                // Raw trapezoidal reads about 1 mA (the driver's share of the
+                // 1 mV voltage ringing); the average is C dv / h, under 1 µA.
+                assert!(i.abs() < 1e-5, "{method:?} step {step}: capacitor current {i}");
+            }
+        }
     }
 }

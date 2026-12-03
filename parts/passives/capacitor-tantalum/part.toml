@@ -1,11 +1,15 @@
 # Solid tantalum capacitor, the output capacitor the AMS1117 datasheet
 # asks for (its ESR helps the regulator's loop stability).
+format = 1
+
 [part]
 id = "generic.capacitor-tantalum"
 name = "Tantalum chip capacitor 22 uF 16 V"
 category = "passive/capacitor"
 model = "rust:capacitor"
 verification = "community"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -34,3 +38,47 @@ footprint = "Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "capacitor"
+frame = "body"
+body = [0.0, 0.0, 24.0, 24.0]
+[[symbol.anchor]]
+pin = "1"
+at = [12.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "2"
+at = [12.0, 24.0]
+dir = "S"
+# Two plates 8 apart; a vertical body also draws its leads.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [-4.0, 0.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, 0.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[-4.0, -10.0], [-4.0, 10.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, -10.0], [4.0, 10.0]]
+stroke = { role = "wire" }
+when = "vertical"
+[[symbol.shape]]
+kind = "segment"
+points = [[-4.0, 10.0], [-4.0, -10.0]]
+stroke = { role = "wire" }
+when = "horizontal"
+[[symbol.shape]]
+kind = "segment"
+points = [[4.0, 10.0], [4.0, -10.0]]
+stroke = { role = "wire" }
+when = "horizontal"

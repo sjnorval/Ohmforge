@@ -59,7 +59,7 @@ An open-source, true-to-life ESP32 circuit simulator written in Rust, with built
 | `of-digital` | Event-driven 4-state logic kernel |
 | `of-component-api` | Component trait: the engine's component API from phase E2 (RFC 0001, #62), stable from 1.0 |
 | `of-components` | Built-in part models |
-| `of-parts` | `part.toml` schema and loader |
+| `of-parts` | `part.toml` schema and loader (component packs, format 1) |
 | `of-circuit` | Circuit files (`*.circuit.toml`, RFC 0003): parse with line and column errors, validate, canonical save (phase E4, #48) |
 | `of-cpu-riscv`, `of-cpu-xtensa` | CPU cores (ESP32-C3 first, Xtensa later) |
 | `of-cpu-qemu-ipc` | Client for the out-of-process QEMU sidecar (no GPL linking) |
@@ -76,7 +76,7 @@ An open-source, true-to-life ESP32 circuit simulator written in Rust, with built
 | `of-web` | WASM entry point (P4; three-line stub on `main`) |
 | `of-cli` | `ohmforge` headless runner |
 
-Other folders: `parts/` (CC-BY-SA-4.0 parts library), `firmware/` (small test firmware, see [`firmware/README.md`](firmware/README.md)), `circuits/` (CC-BY-SA-4.0 circuit files, see [`circuits/README.md`](circuits/README.md)), `scripts/` (riscv-tests, ESP ROM fetch and ngspice golden-data helpers), `docs/` (design, plan, roadmap and UX research), `rfcs/` (design proposals), `assets/` (logo, icons, the [brand artwork](assets/brand/README.md) (CC-BY-SA-4.0), and the [startup animation](assets/startup/README.md)), `.github/workflows/` (CI: fmt, clippy, cargo-deny, tests on Linux/Windows/macOS, wasm, GUI and riscv-tests).
+Other folders: `parts/` (CC-BY-SA-4.0 parts library of self-contained component packs, see [`parts/README.md`](parts/README.md) and [`docs/design/component-packs.md`](docs/design/component-packs.md)), `firmware/` (small test firmware, see [`firmware/README.md`](firmware/README.md)), `circuits/` (CC-BY-SA-4.0 circuit files, see [`circuits/README.md`](circuits/README.md)), `scripts/` (riscv-tests, ESP ROM fetch and ngspice golden-data helpers), `docs/` (design, plan, roadmap and UX research), `rfcs/` (design proposals), `assets/` (logo, icons, the [brand artwork](assets/brand/README.md) (CC-BY-SA-4.0), and the [startup animation](assets/startup/README.md)), `.github/workflows/` (CI: fmt, clippy, cargo-deny, tests on Linux/Windows/macOS, wasm, GUI and riscv-tests).
 
 ## Building
 
@@ -89,7 +89,7 @@ cargo run -p of-cli -- --version
 cargo run -p of-cli -- run crates/of-analog/tests/circuits/rc_step.cir --out rc.csv   # SPICE netlist to CSV
 cargo run -p of-cli -- circuit check circuits/   # validate circuit files (*.circuit.toml, RFC 0003), their probe and instrument signals included
 cargo run -p of-cli -- run circuits/demos/blink.circuit.toml --log led.csv   # log the file's probes and instruments (CSV, or .vcd)
-cargo run -p of-cli -- validate-parts parts/   # check every part.toml in the parts library
+cargo run -p of-cli -- validate-parts parts/   # check every part pack (format, capabilities, symbol, licence, BOM)
 cargo run -p of-cli -- bom dimmer --out bom.csv   # demo-board BOM as CSV (blink, dimmer, fade or button)
 cargo test -p of-soc-esp32c3          # blinky, timer-interrupt, XIP and button firmware on the ESP32-C3 model, LED and button co-simulated
 scripts/fetch-esp-rom-elfs.sh         # optional: Espressif's ESP32-C3 ROM and espflash's bootloader for the real-ROM boot tests and the pot dimmer / LED fade demos (never committed)

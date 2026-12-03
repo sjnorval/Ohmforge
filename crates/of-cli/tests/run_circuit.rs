@@ -131,9 +131,14 @@ fn log_writes_the_probes_as_csv_and_vcd_equal_to_the_solver_trace() {
     assert_eq!(rows.len(), all_rows.len());
     for (r, a) in rows.iter().zip(&all_rows) {
         assert_eq!(r[0].to_bits(), a[0].to_bits(), "same sample times");
-        let (led, old) = (r[1], *a.last().unwrap());
-        // PARITY: max(1 nA, 1 ppm).
-        assert!((led - old).abs() <= 1e-9_f64.max(1e-6 * old.abs()), "{led} vs {old}");
+        let (led, probe) = (r[1], *a.last().unwrap());
+        // Both columns are the reported (ringing-free) terminal current of
+        // R1: `--log` through the LED-current probe, `--out`'s `i(R1)`
+        // through the same `session.sample`. PARITY: max(1 nA, 1 ppm).
+        assert!(
+            (led - probe).abs() <= 1e-9_f64.max(1e-6 * probe.abs()),
+            "{led} vs {probe}"
+        );
     }
     assert!(
         rows.iter().any(|r| r[1] > 1e-3),

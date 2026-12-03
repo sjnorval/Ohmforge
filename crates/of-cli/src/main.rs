@@ -24,7 +24,10 @@
 //! fetched ESP32-C3 ROM (`scripts/fetch-esp-rom-elfs.sh`).
 //!
 //! `validate-parts` walks a parts tree, parses every `part.toml`, runs the
-//! loader consistency checks and requires the CC-BY-SA-4.0 licence fields.
+//! loader consistency checks and the official-pack rules (format 1 with
+//! `api`, capabilities this build runs, a `[symbol]`, CC-BY-SA-4.0 data and
+//! artwork, an orderable variant unless `bom = false`, and the model and
+//! bench files it names).
 //!
 //! `bom` builds the 0.1 demo-board bill of materials (MPN, supplier links,
 //! ZAR snapshots) and an optional Markdown build checklist.
@@ -201,19 +204,7 @@ fn validate_parts(dir: &Path) -> Result<usize, String> {
     let mut errors = 0usize;
     for (part_dir, part) in &loaded {
         let path = part_dir.join("part.toml");
-        let mut problems = part.check();
-        if part.license.data != "CC-BY-SA-4.0" {
-            problems.push(format!(
-                "license.data must be CC-BY-SA-4.0, got '{}'",
-                part.license.data
-            ));
-        }
-        if part.license.artwork != "CC-BY-SA-4.0" {
-            problems.push(format!(
-                "license.artwork must be CC-BY-SA-4.0, got '{}'",
-                part.license.artwork
-            ));
-        }
+        let problems = part.check_official(part_dir);
         if problems.is_empty() {
             println!("ok  {} ({})", part.part.id, path.display());
         } else {

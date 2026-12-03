@@ -5,12 +5,16 @@
 # parameter (see `BuiltBoard::switch_param`). On the engine path a host
 # `closed` change plays the contact bounce from `of_components::bounce`
 # (placement param `bounce = false` turns it off).
+format = 1
+
 [part]
 id = "generic.pushbutton"
 name = "Tactile push button, 6 mm, SPST-NO"
 category = "electromechanical/switch"
 model = "rust:switch"
 verification = "datasheet"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -44,3 +48,55 @@ offers = [
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "switch"
+frame = "body-y"
+body = [0.0, 0.0, 24.0, 60.0]
+[[symbol.anchor]]
+pin = "1"
+at = [12.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "2"
+at = [12.0, 60.0]
+dir = "S"
+# u runs down the body, v to the right. The blade swings in when closed.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [10.0, 0.0, -1.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[-10.0, 0.0, 1.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "circle"
+centre = [12.0, 0.0, -1.0]
+radius = 2.0
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "circle"
+centre = [-12.0, 0.0, 1.0]
+radius = 2.0
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[8.0, -4.0, -1.0], [-8.0, -4.0, 1.0]]
+stroke = { role = "lit" }
+when = "closed"
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, -4.0], [0.0, -10.0]]
+stroke = { role = "lit" }
+when = "closed"
+[[symbol.shape]]
+kind = "segment"
+points = [[8.0, -12.0, -1.0], [-8.0, -12.0, 1.0]]
+stroke = { role = "wire" }
+when = "open"
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, -12.0], [0.0, -18.0]]
+stroke = { role = "wire" }
+when = "open"

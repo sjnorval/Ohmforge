@@ -1,11 +1,15 @@
 # Generic chip resistor. The resistance is chosen per placement
 # (`resistance = 330.0`); tolerance and tempco come from the variant.
+format = 1
+
 [part]
 id = "generic.resistor"
 name = "Chip resistor"
 category = "passive/resistor"
 model = "rust:resistor"
 verification = "datasheet"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -34,3 +38,22 @@ offers = [
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "resistor"
+frame = "body"
+body = [0.0, 0.0, 24.0, 48.0]
+[[symbol.anchor]]
+pin = "1"
+at = [12.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "2"
+at = [12.0, 48.0]
+dir = "S"
+# Six peaks from end to end along the longer side of the body.
+[[symbol.shape]]
+kind = "zigzag"
+segments = 6
+amplitude = 6.0
+stroke = { role = "wire" }

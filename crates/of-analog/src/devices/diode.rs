@@ -291,7 +291,7 @@ impl Device for Diode {
         let mut vd = cx.v(self.ai) - cx.v(self.k);
         if cx.init_junctions {
             vd = if self.off { 0.0 } else { self.vcrit };
-        } else if cx.small_signal {
+        } else if cx.small_signal || cx.no_limit {
             // Linearising about the converged point: no limiting.
         } else if self.xbv.is_finite() && vd < (-self.xbv + 10.0 * self.vtebrk).min(0.0) {
             // Limit in the breakdown region by mirroring about -BV (SPICE3).

@@ -68,6 +68,9 @@ fn write_sim(w: &mut String, sim: &SimSettings) {
     if sim.max_step.to_bits() != d.max_step.to_bits() {
         lines.push(format!("max_step = {}", number(sim.max_step)));
     }
+    if sim.method != d.method {
+        lines.push(format!("method = {}", string(sim.method.as_str())));
+    }
     if sim.corner != d.corner {
         lines.push(format!("corner = {}", string(sim.corner.as_str())));
     }

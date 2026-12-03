@@ -3,8 +3,11 @@
 //!
 //! Every non-ground net voltage (file order) and then every `[[probe]]`
 //! signal not already listed is sampled every `--step` until `--until`.
-//! The CSV (and VCD) writers are the SPICE path's. `i(REF)` of a resistor
-//! is computed from its pin voltages when the solver has no branch current.
+//! The CSV (and VCD) writers are the SPICE path's. A current probe `i(REF)`
+//! is the reported terminal current (under trapezoidal, the ringing-free
+//! combination of the last three steps, the same value `--log` writes).
+//! `i(REF)` of a resistor falls back to V/R from those same averaged pin
+//! voltages when the solver has no branch current.
 //!
 //! `--log FILE.csv|FILE.vcd` (E5e, RFC 0004) logs the file's measurements
 //! instead: every `[[probe]]` (column named after the probe) and then every
@@ -239,7 +242,7 @@ fn resistor_current(b: &mut Built, signal: &str) -> Option<f64> {
         if n == ground {
             Some(0.0)
         } else {
-            b.session.value(&format!("v({n})"))
+            b.session.value_averaged(&format!("v({n})"))
         }
     };
     Some((v(&n1)? - v(&n2)?) / r)
@@ -320,7 +323,18 @@ pub fn run(a: &Args) -> Result<(), String> {
         }
         x.push(b.session.now().as_secs_f64());
         for (i, n) in names.iter().enumerate() {
-            let v = b.session.value(n).or_else(|| resistor_current(&mut b, n));
+            // Current probes go through `sample` (terminal currents), so
+            // `--out`'s `i(R1)` is the reported current, the same value
+            // `--log` writes. Net voltages stay the solver's node values.
+            let v = n
+                .parse::<Signal>()
+                .ok()
+                .and_then(|sig| match &sig {
+                    Signal::NetVolts(_) | Signal::DiffVolts(_, _) => b.session.value(n),
+                    _ => b.session.sample(&sig).ok(),
+                })
+                .or_else(|| b.session.value(n))
+                .or_else(|| resistor_current(&mut b, n));
             if v.is_none() && !missing[i] {
                 eprintln!("warning: no signal '{n}' in {}", a.file.display());
                 missing[i] = true;

@@ -11,6 +11,12 @@
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
+pub mod pack;
+pub use pack::{
+    API, Anchor, CAPABILITIES, End, Expect, FORMAT, PackTest, Paint, SUPPORTED_CAPABILITIES, SYMBOL_CLASSES, Symbol,
+    SymbolPoint, SymbolShape,
+};
+
 /// A min/typ/max electrical parameter with a unit.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Param {
@@ -72,6 +78,15 @@ pub struct PartMeta {
     pub model: String,
     /// `datasheet`, `bench-measured` or `community`.
     pub verification: String,
+    /// Component API generation the pack was written for ([`pack::API`]).
+    #[serde(default)]
+    pub api: Option<u32>,
+    /// Engine features the pack needs ([`pack::CAPABILITIES`]).
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    /// `false` for bench equipment that is never bought (default true).
+    #[serde(default)]
+    pub bom: Option<bool>,
 }
 
 /// Licence of the part data and artwork.
@@ -209,6 +224,9 @@ pub const ANALOG_KINDS: &[&str] = &[
     "led",
     "npn",
     "pnp",
+    "nmos",
+    "pmos",
+    "photodiode",
     "load",
     "switch",
     "potentiometer",
@@ -226,7 +244,12 @@ pub struct AnalogModel {
     pub pins: Vec<String>,
     /// Model parameters. Primitive kinds use `resistance`, `capacitance`
     /// (with `esr`, `esl`), `inductance` (with `rser`), SPICE diode/BJT model
-    /// names (`is`, `n`, `rs`, `bf`, ...), LED extras (`vf`, `if`,
+    /// names (`is`, `n`, `rs`, `bf`, ...), MOSFET `.model` names for `nmos`
+    /// and `pmos` (`level` 1 or 3, `vto`, `kp`, `lambda`, `rd`, `rs`, ...;
+    /// pins drain, gate, source, with the bulk on the source, and `w`/`l`
+    /// in metres, default 100 µm each as in SPICE), `photodiode` diode
+    /// names plus `sensitivity` (A per W/m², photocurrent from the
+    /// placement parameter `irradiance` in W/m²), LED extras (`vf`, `if`,
     /// `wavelength`, `eqe`), `tc1`/`tc2`, `voltage` and `current` for a
     /// `load`, `ron` and `roff` for a `switch` (state from the placement
     /// parameter `closed`), or `resistance` (end to end) for a
@@ -241,11 +264,81 @@ pub struct AnalogModel {
     pub subckt: Option<String>,
     /// Notes on the model's origin and limits.
     pub note: Option<String>,
+    /// Tabulated curves the model reads, by name (`[analog.curves.<name>]`),
+    /// such as a photodiode's `spectral` (relative sensitivity against
+    /// wavelength in nm) and `angular` (against incidence angle in degrees).
+    #[serde(default)]
+    pub curves: BTreeMap<String, Curve>,
+}
+
+/// A curve read off a datasheet figure: `y` against `x`, interpolated
+/// linearly and held at its end values outside `x`'s range.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Curve {
+    /// Unit of `x` (for example `nm` or `deg`).
+    pub x_unit: Option<String>,
+    /// Where the points come from (figure, reading method).
+    pub source: Option<String>,
+    /// Abscissae, strictly rising.
+    pub x: Vec<f64>,
+    /// Values at `x`.
+    pub y: Vec<f64>,
+}
+
+impl Curve {
+    /// The value at `x`.
+    pub fn at(&self, x: f64) -> f64 {
+        let (xs, ys) = (&self.x, &self.y);
+        let n = xs.len().min(ys.len());
+        if n == 0 || x.is_nan() {
+            return f64::NAN;
+        }
+        if x <= xs[0] {
+            return ys[0];
+        }
+        if x >= xs[n - 1] {
+            return ys[n - 1];
+        }
+        let i = xs[..n].partition_point(|&v| v <= x);
+        let (x0, x1, y0, y1) = (xs[i - 1], xs[i], ys[i - 1], ys[i]);
+        y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    }
+
+    /// What is wrong with the table, if anything.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.x.len() != self.y.len() {
+            out.push(format!(
+                "x and y lengths differ ({} and {})",
+                self.x.len(),
+                self.y.len()
+            ));
+        }
+        if self.x.len() < 2 {
+            out.push("needs at least two points".into());
+        }
+        if self
+            .x
+            .windows(2)
+            .any(|w| w[1].partial_cmp(&w[0]) != Some(std::cmp::Ordering::Greater))
+        {
+            out.push("x must be strictly rising".into());
+        }
+        if self.x.iter().chain(&self.y).any(|v| !v.is_finite()) {
+            out.push("every point must be finite".into());
+        }
+        out
+    }
 }
 
 /// A whole `part.toml` file.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct PartFile {
+    /// Schema generation (top level, like circuit files); absent on a
+    /// pre-pack part. [`parse_part`] refuses one newer than [`pack::FORMAT`].
+    #[serde(default)]
+    pub format: Option<u32>,
     /// Metadata.
     pub part: PartMeta,
     /// Pins.
@@ -261,6 +354,12 @@ pub struct PartFile {
     pub variants: Vec<Variant>,
     /// Licence block (required).
     pub license: PartLicense,
+    /// Schematic symbol.
+    #[serde(default)]
+    pub symbol: Option<Symbol>,
+    /// Pack-local test benches.
+    #[serde(default, rename = "test")]
+    pub tests: Vec<PackTest>,
 }
 
 impl PartFile {
@@ -286,7 +385,7 @@ impl PartFile {
                 out.push(format!("unknown analog kind '{}'", a.kind));
             }
             let want = match a.kind.as_str() {
-                "npn" | "pnp" | "potentiometer" => Some(3),
+                "npn" | "pnp" | "nmos" | "pmos" | "potentiometer" => Some(3),
                 "subckt" => None,
                 _ => Some(2),
             };
@@ -307,6 +406,7 @@ impl PartFile {
                 }
             }
         }
+        self.check_pack(&mut out);
         out
     }
 }
@@ -317,10 +417,21 @@ pub enum PartError {
     /// TOML syntax or schema error.
     #[error("invalid part.toml: {0}")]
     Parse(#[from] toml::de::Error),
+    /// The pack is a newer format than this build reads.
+    #[error("part.toml is format {0}; this build reads up to format {max}", max = pack::FORMAT)]
+    Format(u32),
 }
 
-/// Parse a `part.toml` document.
+/// Parse a `part.toml` document. A newer `format` is refused before the
+/// rest is read, so its new fields do not show up as schema errors.
 pub fn parse_part(src: &str) -> Result<PartFile, PartError> {
+    #[derive(Deserialize)]
+    struct Head {
+        format: Option<u32>,
+    }
+    if let Some(f) = toml::from_str::<Head>(src)?.format.filter(|&f| f > pack::FORMAT) {
+        return Err(PartError::Format(f));
+    }
     Ok(toml::from_str(src)?)
 }
 
@@ -375,13 +486,21 @@ mod tests {
         let parts = load_dir(&dir).unwrap();
         assert!(parts.len() >= 7, "found {}", parts.len());
         let mut ids = std::collections::BTreeSet::new();
-        for (d, p) in &parts {
+        for (_, p) in &parts {
             assert!(ids.insert(p.part.id.clone()), "duplicate id {}", p.part.id);
-            assert_eq!(p.license.data, "CC-BY-SA-4.0", "{}", p.part.id);
-            assert!(p.check().is_empty(), "{}: {:?}", p.part.id, p.check());
-            if let Some(f) = p.analog.as_ref().and_then(|a| a.file.as_ref()) {
-                assert!(d.join(f).is_file(), "{}: missing {f}", p.part.id);
-            }
+        }
+    }
+
+    /// Every official part is a complete format-1 pack: format, API,
+    /// capabilities this build runs, a schematic symbol, CC-BY-SA data and
+    /// artwork, an orderable variant unless it is off the BOM, and the
+    /// model and bench files it names.
+    #[test]
+    fn every_library_part_is_a_complete_format_1_pack() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parts");
+        for (d, p) in load_dir(&dir).unwrap() {
+            let problems = p.check_official(&d);
+            assert!(problems.is_empty(), "{}: {problems:?}", p.part.id);
         }
     }
 
@@ -433,3 +552,6 @@ mod tests {
         assert!(!p.variants.is_empty());
     }
 }
+
+#[cfg(test)]
+mod pack_tests;

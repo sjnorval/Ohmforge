@@ -465,7 +465,7 @@ impl Device for Bjt {
         } else {
             vbe = t * (cx.v(self.bi) - cx.v(self.ei));
             vbc = t * (cx.v(self.bi) - cx.v(self.ci));
-            if !cx.small_signal {
+            if !(cx.small_signal || cx.no_limit) {
                 let (v1, l1) = pnjlim(vbe, self.vbe_old, self.t.vt, self.vcrit);
                 let (v2, l2) = pnjlim(vbc, self.vbc_old, self.t.vt, self.vcrit);
                 vbe = v1;

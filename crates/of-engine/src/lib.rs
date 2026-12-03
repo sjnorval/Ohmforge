@@ -9,6 +9,7 @@ use of_component_api::{Component, DeviceRef, ElabCtx, ElabError, PinKind, Soluti
 mod registry;
 mod session;
 
+pub use of_analog::integrate::Method;
 pub use registry::{ComponentSpec, Ctor, Firmware, Registry};
 pub use session::{Session, SessionConfig};
 

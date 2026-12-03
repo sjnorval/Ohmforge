@@ -473,3 +473,50 @@ fn cold_uic_supply_step_into_forward_diodes_converges() {
     let v_led = *led.last().unwrap();
     assert!((1.6..2.2).contains(&v_led), "v(l) = {v_led}");
 }
+
+/// A depletion capacitor from `p` to ground: `cj0 / (1 + v/vj)^m` above
+/// 0 V on `p` (reverse bias), `cj0` at or below it (the gate-drain
+/// capacitance of a power MOSFET, where the drift region depletes under
+/// the gate). It passes no DC current.
+#[test]
+fn junction_capacitor_follows_its_depletion_law() {
+    use of_analog::Circuit;
+    use of_analog::devices::JunctionCapacitor;
+    let (cj0, vj, m) = (40e-12, 0.43, 0.56);
+    let law = |v: f64| if v > 0.0 { cj0 / (1.0 + v / vj).powf(m) } else { cj0 };
+    // The capacitor on `p`, then the deck's sources.
+    let with_cap = |src: &str| {
+        let mut c = Circuit::new();
+        let p = c.node("p");
+        c.add(JunctionCapacitor::new("cj", p, of_analog::circuit::GROUND, cj0, vj, m))
+            .unwrap();
+        let deck = parse_str(&format!("t\n{src}\n.end\n")).unwrap();
+        netlist::add_deck(&mut c, &deck, &netlist::BuildEnv::default(), &mut Vec::new()).unwrap();
+        c
+    };
+    let opts = of_analog::Options::default();
+    let f = 1e6;
+    for v in [-3.0, 0.0, 1.0, 25.0, 50.0] {
+        let mut c = with_cap(&format!("V1 p 0 DC {v} AC 1"));
+        let a = analysis::ac_analysis(&mut c, &opts, &[f]).expect("ac");
+        let cap = a.mag("i(v1)").unwrap()[0] / (2.0 * std::f64::consts::PI * f);
+        assert!((cap - law(v)).abs() < 1e-6 * law(v), "C at {v} V: {cap} vs {}", law(v));
+    }
+    // Open at DC.
+    let mut c = with_cap("V1 p 0 DC 5\nR1 p 0 1k");
+    let op = analysis::operating_point(&mut c, &opts).unwrap();
+    assert!((op.get("i(v1)").unwrap() + 5e-3).abs() < 1e-12);
+    // A 10 V/ms ramp draws C(v) * dv/dt as it charges.
+    let mut c = with_cap("V1 p 0 PWL(0 0 1m 10)");
+    let req = analysis::TranRequest {
+        tstep: 1e-6,
+        tstop: 1e-3,
+        ..Default::default()
+    };
+    let w = analysis::transient(&mut c, &opts, &req).unwrap();
+    for t in [0.2e-3, 0.5e-3, 0.9e-3] {
+        let i = -w.at("i(v1)", t).unwrap();
+        let want = law(t * 1e4) * 1e4;
+        assert!((i - want).abs() < 2e-3 * want, "at {t}: {i} vs {want}");
+    }
+}

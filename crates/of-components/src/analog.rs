@@ -17,6 +17,17 @@
 //!   to last pin, the rest), by the placement parameter `position` (0 to
 //!   1, default 0.5; each leg at least 1 mΩ); [`BuiltBoard::pot_params`]
 //!   gives the run-time changes that turn it;
+//! * `nmos` / `pmos` become one SPICE level-1 or level-3 MOSFET (pins
+//!   drain, gate, source; the bulk on the source), `w`/`l` default 100 µm,
+//!   plus, for vertical power MOSFETs, a body diode `<name>.bd` (`bd_*`
+//!   diode parameters) and a depletion gate-drain capacitor `<name>.cgd`
+//!   (`cgd_cj0`, `cgd_vj`, `cgd_m`);
+//! * a `photodiode` becomes a diode `<name>` plus a photocurrent source
+//!   `<name>.ph` from the cathode to the anode of `sensitivity` times the
+//!   placement parameter `irradiance` (W/m², default 0, dark), scaled by
+//!   the pack's `spectral` curve at `wavelength` (nm), its `angular` curve
+//!   at `angle` (degrees) and `1 + tk_iph · (T − Tnom)`; a [`Photo`] with
+//!   a [`Light`] gives the run-time change;
 //! * `subckt` parts parse their SPICE library and are flattened as instance
 //!   `x<refdes>` (`U1` -> `xu1`, internal nodes `xu1.*`).
 //!
@@ -35,10 +46,13 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use of_analog::devices::{Bjt, BjtModel, Capacitor, Diode, DiodeModel, Inductor, Resistor};
+use of_analog::devices::{
+    Bjt, BjtModel, Capacitor, CurrentSource, Diode, DiodeModel, Inductor, JunctionCapacitor, MosModel, Mosfet,
+    Resistor, SourceValue,
+};
 use of_analog::netlist::{BuildEnv, BuildError, add_deck};
 use of_analog::{Circuit, CircuitError, SetParam};
-use of_parts::{AnalogModel, Corner, PartFile};
+use of_parts::{AnalogModel, Corner, Curve, PartFile};
 
 /// A part plus the text of its SPICE library (for `subckt` parts).
 #[derive(Debug, Clone)]
@@ -229,6 +243,80 @@ pub struct Pot {
     pub resistance: f64,
 }
 
+/// A placed `photodiode`: its photocurrent source and how the current
+/// follows the light.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Photo {
+    /// Device name of the photocurrent source (`<name>.ph`).
+    pub source: String,
+    /// Photocurrent per irradiance (A per W/m²) at `reference_nm`, normal
+    /// incidence and the model's nominal temperature.
+    pub sensitivity: f64,
+    /// Wavelength (nm) `sensitivity` is quoted at (`sensitivity_nm`,
+    /// default 950 nm).
+    pub reference_nm: f64,
+    /// Relative spectral sensitivity against wavelength (nm), if the pack
+    /// has a `spectral` curve; it is 0 outside the curve's ends.
+    pub spectral: Option<Curve>,
+    /// Relative sensitivity against incidence angle (degrees), if the pack
+    /// has an `angular` curve; light from 90° or beyond gives nothing.
+    pub angular: Option<Curve>,
+    /// `1 + tk_iph · (T − Tnom)` at the board temperature.
+    pub temp_factor: f64,
+}
+
+/// The light on a photodiode: placement and host parameters `irradiance`
+/// (W/m²; 0, dark, by default), `wavelength` (nm; the part's reference,
+/// 950 nm for the BPW34, by default) and `angle` (degrees from normal,
+/// default 0).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Light {
+    /// Irradiance (W/m²).
+    pub irradiance: f64,
+    /// Wavelength (nm), `None` for the part's reference wavelength.
+    pub wavelength_nm: Option<f64>,
+    /// Angle of incidence (degrees from the normal).
+    pub angle_deg: f64,
+}
+
+impl Light {
+    /// The light set by placement parameters.
+    pub fn from_params(p: &BTreeMap<String, f64>) -> Self {
+        Self {
+            irradiance: p.get("irradiance").copied().unwrap_or(0.0),
+            wavelength_nm: p.get("wavelength").copied(),
+            angle_deg: p.get("angle").copied().unwrap_or(0.0),
+        }
+    }
+}
+
+impl Photo {
+    /// The photocurrent under `light` (negative or NaN irradiance is dark).
+    pub fn current(&self, light: Light) -> f64 {
+        if light.irradiance.is_nan() || light.irradiance <= 0.0 {
+            return 0.0;
+        }
+        let spectral = match (&self.spectral, light.wavelength_nm) {
+            (Some(c), Some(nm)) => {
+                let inside = nm >= c.x[0] && nm <= c.x[c.x.len() - 1];
+                if inside {
+                    c.at(nm) / c.at(self.reference_nm)
+                } else {
+                    0.0
+                }
+            }
+            _ => 1.0,
+        };
+        let a = light.angle_deg.abs();
+        let angular = match &self.angular {
+            _ if a >= 90.0 || a.is_nan() => 0.0,
+            Some(c) => c.at(a) / c.at(0.0),
+            None => 1.0,
+        };
+        (self.sensitivity * light.irradiance * spectral.max(0.0) * angular.max(0.0) * self.temp_factor).max(0.0)
+    }
+}
+
 /// Smallest leg of a potentiometer (Ω), so a wiper at an end stays a
 /// finite conductance.
 pub const POT_MIN_LEG: f64 = 1e-3;
@@ -336,6 +424,37 @@ impl Resolved<'_> {
     }
 }
 
+/// The photocurrent model of a placed photodiode (`sensitivity` already
+/// resolved and checked).
+fn photo_of(name: &str, model: &AnalogModel, r: &Resolved<'_>, env: Env, sensitivity: f64) -> Photo {
+    let tnom = r.get("tnom").unwrap_or(env.tnom_c);
+    Photo {
+        source: format!("{name}.ph"),
+        sensitivity,
+        reference_nm: r.get("sensitivity_nm").unwrap_or(950.0),
+        spectral: model.curves.get("spectral").cloned(),
+        angular: model.curves.get("angular").cloned(),
+        temp_factor: 1.0 + r.get("tk_iph").unwrap_or(0.0) * (env.temp_c - tnom),
+    }
+}
+
+/// MOSFET parameters split into the MOSFET's own, the body diode's
+/// (`bd_` prefix removed) and the gate-drain capacitor's (`cgd_` removed).
+type ParamMap = BTreeMap<String, f64>;
+fn split_mos_params(all: ParamMap) -> (ParamMap, ParamMap, ParamMap) {
+    let (mut mos, mut body, mut cgd) = (ParamMap::new(), ParamMap::new(), ParamMap::new());
+    for (k, v) in all {
+        if let Some(b) = k.strip_prefix("bd_") {
+            body.insert(b.to_owned(), v);
+        } else if let Some(c) = k.strip_prefix("cgd_") {
+            cgd.insert(c.to_owned(), v);
+        } else {
+            mos.insert(k, v);
+        }
+    }
+    (mos, body, cgd)
+}
+
 /// Net names of the model's pins, in terminal order.
 fn pin_nets(pl: &Placement, part: &PartFile, model: &AnalogModel) -> Result<Vec<String>, BridgeError> {
     for key in pl.nets.keys() {
@@ -374,6 +493,8 @@ pub struct PlacementAdded {
     pub switch: Option<Switch>,
     /// Potentiometer metadata, if this placement is a potentiometer.
     pub pot: Option<Pot>,
+    /// Photocurrent metadata, if this placement is a photodiode.
+    pub photo: Option<Photo>,
     /// Ignored parameters and similar notes.
     pub warnings: Vec<String>,
     /// For a subcircuit placement: `(pin index, solver device)` for every
@@ -443,6 +564,7 @@ pub fn add_placement(
     };
     let mut switch = None;
     let mut pot = None;
+    let mut photo = None;
     let instance = match model.kind.as_str() {
         "resistor" => {
             let ohms = positive("resistance")? * tc;
@@ -511,6 +633,57 @@ pub fn add_placement(
             c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
             name
         }
+        "photodiode" => {
+            let (dm, unknown) = DiodeModel::from_params(&with_tnom(r.all(&[
+                "area",
+                "sensitivity",
+                "sensitivity_nm",
+                "tk_iph",
+                "irradiance",
+                "wavelength",
+                "angle",
+            ])));
+            note(&mut warnings, unknown);
+            let area = r.get("area").unwrap_or(1.0);
+            c.add(Diode::new(&name, nodes[0], nodes[1], dm, area, false).with_temp(temp_k))?;
+            let ph = photo_of(&name, model, &r, *env, positive("sensitivity")?);
+            let i = ph.current(Light::from_params(&pl.params));
+            // Inside the part the photocurrent runs from the cathode to the anode.
+            c.add(CurrentSource::new(&ph.source, nodes[1], nodes[0], SourceValue::dc(i)))?;
+            photo = Some(ph);
+            name
+        }
+        "nmos" | "pmos" => {
+            let pol = if model.kind == "nmos" { 1.0 } else { -1.0 };
+            let (mos, body, cgd) = split_mos_params(r.all(&["w", "l"]));
+            let (mm, unknown) = MosModel::from_params(pol, &with_tnom(mos));
+            note(&mut warnings, unknown);
+            let (w, l) = (r.get("w").unwrap_or(100e-6), r.get("l").unwrap_or(100e-6));
+            let (d, g, s) = (nodes[0], nodes[1], nodes[2]);
+            c.add(Mosfet::new(&name, d, g, s, s, mm, w, l, 1.0, false).with_temp(temp_k))?;
+            // Vertical power MOSFETs: the source-drain body diode as its own
+            // diode (`bd_*`: full SPICE diode, N and RS included, which the
+            // MOSFET's bulk junctions lack), and the gate-drain capacitance as
+            // a depletion capacitor (`cgd_cj0`, `cgd_vj`, `cgd_m`).
+            if !body.is_empty() {
+                let (dm, unknown) = DiodeModel::from_params(&with_tnom(body));
+                note(&mut warnings, unknown.into_iter().map(|k| format!("bd_{k}")).collect());
+                let (a, k) = if pol > 0.0 { (s, d) } else { (d, s) };
+                c.add(Diode::new(&format!("{name}.bd"), a, k, dm, 1.0, false).with_temp(temp_k))?;
+            }
+            if let Some(&cj0) = cgd.get("cj0") {
+                let unknown = cgd.keys().filter(|k| !["cj0", "vj", "m"].contains(&k.as_str()));
+                note(&mut warnings, unknown.map(|k| format!("cgd_{k}")).collect());
+                let (vj, m) = (
+                    cgd.get("vj").copied().unwrap_or(0.7),
+                    cgd.get("m").copied().unwrap_or(0.5),
+                );
+                // Depletes as the drain rises above the gate (NMOS).
+                let (p, n) = if pol > 0.0 { (d, g) } else { (g, d) };
+                c.add(JunctionCapacitor::new(&format!("{name}.cgd"), p, n, cj0, vj, m))?;
+            }
+            name
+        }
         "npn" | "pnp" => {
             let pol = if model.kind == "npn" { 1.0 } else { -1.0 };
             let (bm, unknown) = BjtModel::from_params(pol, &with_tnom(r.all(&["area"])));
@@ -565,6 +738,7 @@ pub fn add_placement(
         instance,
         switch,
         pot,
+        photo,
         warnings,
         pin_taps,
     })
@@ -689,6 +863,51 @@ pub fn to_spice(lib: &Library, board: &Board) -> Result<String, BridgeError> {
             "npn" | "pnp" => {
                 let _ = writeln!(models, ".model m{name} {}({})", model.kind, kv(r.all(&["area"])));
                 writeln!(cards, "Q{name} {nets} m{name}")
+            }
+            "nmos" | "pmos" => {
+                let (mos, body, cgd) = split_mos_params(r.all(&["w", "l"]));
+                let _ = writeln!(models, ".model m{name} {}({})", model.kind, kv(mos));
+                let (w, l) = (r.get("w").unwrap_or(100e-6), r.get("l").unwrap_or(100e-6));
+                let pins: Vec<&str> = nets.split_whitespace().collect();
+                let (d, s) = (
+                    pins.first().copied().unwrap_or("0"),
+                    pins.get(2).copied().unwrap_or("0"),
+                );
+                if !body.is_empty() {
+                    let _ = writeln!(models, ".model m{name}_bd d({})", kv(body));
+                    let (a, k) = if model.kind == "nmos" { (s, d) } else { (d, s) };
+                    let _ = writeln!(cards, "D{name}_bd {a} {k} m{name}_bd");
+                }
+                if let Some(cj0) = cgd.get("cj0") {
+                    // No SPICE primitive for the depletion Cgd: its zero-bias value.
+                    let g = pins.get(1).copied().unwrap_or("0");
+                    let _ = writeln!(cards, "* {name}.cgd is a depletion capacitor in Ohmforge; fixed here");
+                    let _ = writeln!(cards, "C{name}_gd {d} {g} {cj0:e}");
+                }
+                writeln!(cards, "M{name} {nets} {s} m{name} W={w:e} L={l:e}")
+            }
+            "photodiode" => {
+                let _ = writeln!(
+                    models,
+                    ".model m{name} d({})",
+                    kv(r.all(&[
+                        "area",
+                        "sensitivity",
+                        "sensitivity_nm",
+                        "tk_iph",
+                        "irradiance",
+                        "wavelength",
+                        "angle"
+                    ]))
+                );
+                let ph = photo_of(&name, model, &r, board.env, r.get("sensitivity").unwrap_or(0.0));
+                let iph = ph.current(Light::from_params(&pl.params));
+                let mut pins = nets.split_whitespace();
+                let (a, k) = (
+                    pins.next().unwrap_or("0").to_owned(),
+                    pins.next().unwrap_or("0").to_owned(),
+                );
+                writeln!(cards, "D{name} {nets} m{name}\nI{name}_ph {k} {a} {iph:e}")
             }
             "subckt" => {
                 if let Some(t) = &lp.spice {

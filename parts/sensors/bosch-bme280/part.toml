@@ -1,4 +1,6 @@
 # Example part. Schema: crates/of-parts/src/lib.rs
+format = 1
+
 [part]
 id = "bosch.bme280"
 name = "BME280 temperature, humidity, pressure sensor"
@@ -6,6 +8,8 @@ category = "sensor/environmental"
 datasheet = "https://www.bosch-sensortec.com/products/environmental-sensors/humidity-sensors-bme280/"
 model = "rust:bme280"          # or "wasm:bme280.wasm" or "spice:model.lib"
 verification = "datasheet"      # datasheet | bench-measured | community
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 # Pins of the GY-BME280 breakout (the bare LGA package has 8 pins).
 [[pin]]
@@ -50,3 +54,9 @@ offers = [
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "BME280"
+body = [0.0, 0.0, 60.0, 60.0]
+# A box takes its pins (and their labels) from the placement.

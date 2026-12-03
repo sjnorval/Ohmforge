@@ -97,9 +97,9 @@ LEDs are listed under [Output](#output).
 - [ ] **Zener diode** (3.3 V and 5.1 V class) — Analog (diode with breakdown); passive. P2. The solver already models `BV`/`IBV`. No new peripheral needed.
 - [x] **Small-signal NPN** (`generic.npn-small-signal`, MMBT3904 class) — Analog (Gummel-Poon); GPIO to the base through a resistor. P1. Already used as an LED/relay switch on the MVP board. Firmware hook is GPIO output, which is modelled.
 - [ ] **Small-signal PNP** (MMBT3906 class) — Analog; GPIO. P2. The bridge already has a `pnp` kind; no library part yet. No new SoC peripheral needed.
-- [ ] **N-channel MOSFET** (2N7002 / AO3400 class) — Analog; GPIO. P1. The solver has MOSFET levels 1 and 3, but the parts bridge has no `nmos`/`pmos` kind, so a library part needs a new kind or a subcircuit.
-- [ ] **P-channel MOSFET** (high-side load switch, AO3401 class) — Analog; GPIO. P2. Same bridge gap as the N-channel part.
-- [ ] **Power MOSFET** (logic-level, for motors and heavier loads) — Analog; GPIO or PWM/LEDC. P2. Needs the MOSFET parts kind. PWM drive can use LEDC.
+- [x] **N-channel MOSFET** (2N7002 / AO3400 class) — Analog; GPIO. P1. `onsemi.2n7002` (`parts/discretes/2n7002`): the `nmos` bridge kind on the level 3 model with a body diode and a nonlinear gate-drain capacitance, fit to onsemi NDS7002A/D (Rds(on), threshold, output, transfer and capacitance curves) (`of-components/tests/n7002_datasheet.rs`). An AO3400 class part is still to do.
+- [ ] **P-channel MOSFET** (high-side load switch, AO3401 class) — Analog; GPIO. P2. The `pmos` bridge kind exists; the part needs a datasheet fit.
+- [ ] **Power MOSFET** (logic-level, for motors and heavier loads) — Analog; GPIO or PWM/LEDC. P2. The MOSFET parts kind exists (`nmos`); needs a part and, for heat, the thermal model. PWM drive can use LEDC.
 
 ## Power
 
@@ -152,6 +152,7 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 - [ ] **MPU6050** (or a later MPU/ICM 6-axis IMU) — Digital protocol plus a supply load; I2C (sometimes SPI). P2. Blocked on I2C (and SPI if that path is offered).
 - [ ] **HC-SR04 ultrasonic** — Digital (trigger pulse, echo pulse width) with optional analog supply current; GPIO. P2. GPIO inputs now exist; needs the sensor's echo model. Measuring the pulse width needs only GPIO plus a timer.
 - [ ] **PIR motion** (HC-SR501 class) — Digital level, optional analog supply; GPIO. P2. GPIO inputs now exist; needs a part with a scriptable output.
+- [x] **PIN photodiode** (BPW34 class) — Analog (photocurrent into a load resistor or transimpedance stage); ADC or GPIO through a MOSFET. P2. `vishay.bpw34` (`parts/optoelectronic/photodiode-bpw34`): a diode plus `sensitivity × irradiance` at 950 nm, scaled by the datasheet's spectral (Figure 7) and angular (Figure 8) curves and TKIk; irradiance, wavelength and angle are live host parameters (`of-components/tests/bpw34_datasheet.rs`). The rise of the photocurrent with reverse bias is not modelled.
 - [ ] **LDR (photoresistor)** — Analog (light-dependent resistance in a divider); ADC. P2. The C3 ADC now exists; needs a light-dependent resistance model.
 - [ ] **NTC thermistor** — Analog (resistance against temperature, typically a 10 kΩ divider); ADC. P2. The C3 ADC now exists; needs a temperature-dependent resistance part. A simple interpolating table is enough; a full Steinhart–Hart model can come later.
 - [ ] **Hall sensor** (digital latch such as A3144, or a linear hall) — Digital GPIO, or analog into ADC. P2. The digital form can use GPIO inputs; the linear form can use the ADC once a part exists.

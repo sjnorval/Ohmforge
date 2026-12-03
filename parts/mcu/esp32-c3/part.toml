@@ -8,12 +8,16 @@
 # UART0: GPIO20 is U0RXD and GPIO21 is U0TXD (IO MUX function 0 after reset;
 # datasheet v2.5 Table 2-4 IO MUX Pin Functions, QFN32 pins 27 and 28). The
 # model drives GPIO21 with UART0's TX frames at the configured baud.
+format = 1
+
 [part]
 id = "espressif.esp32-c3"
 name = "ESP32-C3"
 category = "ic/mcu"
 model = "rust:esp32c3"
 verification = "community"
+api = 1
+capabilities = ["rust.model", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -129,3 +133,9 @@ offers = [
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "ESP32-C3"
+body = [0.0, 0.0, 102.0, 100.0]
+# A box takes its pins (and their labels) from the placement.

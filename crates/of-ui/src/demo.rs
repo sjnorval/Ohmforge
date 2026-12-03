@@ -1944,7 +1944,8 @@ impl BomView {
             let (reference, id) = (c.reference(), c.part_id());
             match map.get(id) {
                 None => view.notes.push(format!("{reference}: unknown part {id}")),
-                Some(p) if p.part.category.starts_with("instrument/") => {}
+                // Bench equipment (the PSU) says `bom = false` in its pack.
+                Some(p) if !p.in_bom() => {}
                 Some(p) if p.variants.is_empty() => {
                     view.notes
                         .push(format!("{reference}: {} has no purchasable variant", p.part.name));
@@ -2779,7 +2780,7 @@ mod render_tests {
             parts
                 .iter()
                 .find(|p| p.part.id == id)
-                .is_some_and(|p| p.part.category.starts_with("instrument/"))
+                .is_some_and(|p| !p.in_bom() && p.part.category.starts_with("instrument/"))
         };
         for kind in crate::kind::PICKER {
             let bom = BomView::build(kind);

@@ -6,6 +6,8 @@
 # parameters are Ohmforge's own values, fitted to the typical forward
 # curve (Figure 4: about 0.61 V at 1 mA and 0.72 V at 10 mA), not a vendor
 # model.
+format = 1
+
 [part]
 id = "onsemi.1n4148"
 name = "1N4148 small-signal diode"
@@ -13,6 +15,8 @@ category = "discrete/diode"
 datasheet = "https://www.onsemi.com/download/data-sheet/pdf/1n914-d.pdf"
 model = "rust:diode"
 verification = "datasheet"
+api = 1
+capabilities = ["analog.primitive", "symbol.schematic"]
 
 [[pin]]
 number = "1"
@@ -46,3 +50,36 @@ footprint = "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal"
 [license]
 data = "CC-BY-SA-4.0"
 artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "diode"
+frame = "pins"
+axis = ["A", "K"]
+body = [0.0, 0.0, 20.0, 32.0]
+[[symbol.anchor]]
+pin = "A"
+at = [10.0, 0.0]
+dir = "N"
+[[symbol.anchor]]
+pin = "K"
+at = [10.0, 32.0]
+dir = "S"
+# u runs from the anode to the cathode.
+[[symbol.shape]]
+kind = "segment"
+points = [[0.0, 0.0, -1.0], [-7.0, 0.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "segment"
+points = [[7.0, 0.0], [0.0, 0.0, 1.0]]
+stroke = { role = "wire" }
+lead = true
+[[symbol.shape]]
+kind = "polygon"
+points = [[-7.0, -8.0], [7.0, 0.0], [-7.0, 8.0]]
+stroke = { role = "wire" }
+[[symbol.shape]]
+kind = "segment"
+points = [[7.0, -8.0], [7.0, 8.0]]
+stroke = { role = "wire" }
