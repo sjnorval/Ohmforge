@@ -14,8 +14,13 @@ workspace = true
 
 [dependencies]
 of-core.workspace = true
+of-component-api.workspace = true
 of-engine.workspace = true
 of-components.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+of-analog.workspace = true
+of-netlist.workspace = true

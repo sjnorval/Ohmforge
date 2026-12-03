@@ -4,6 +4,8 @@
 //! owns nets and the analog solver; components elaborate into
 //! [`of_analog::Device`]s and report [`Component::terminal_currents`].
 
+pub mod bus;
+
 use of_analog::{AnalogEngine, Circuit, Device, Var};
 use of_core::{Engine, SimTime};
 
@@ -305,6 +307,12 @@ pub trait Component: Send {
 
     /// Named internal readings, for example `("mode", 1.0)`.
     fn readings(&self, _view: &dyn SolutionView, _out: &mut Vec<(String, f64)>) {}
+
+    /// The buses this part takes part in (RFC 0002): which pins carry each
+    /// bus role. Empty (the default) for a part with no bus.
+    fn bus_ports(&self) -> Vec<bus::BusPort> {
+        Vec::new()
+    }
 
     /// Faults the user can inject.
     fn faults(&self) -> &[FaultKind] {
