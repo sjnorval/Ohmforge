@@ -807,6 +807,8 @@ impl Engine for MonitorEngine {
             (false, true) => self.rise_start[k] = Some(now),
             (true, false) => self.fall_start[k] = Some(now),
             (true, true) => {
+                // Back above VIH: a fall that started is void (a runt).
+                self.fall_start[k] = None;
                 log.edges.push(LineEdge {
                     at: now,
                     line,
@@ -830,6 +832,8 @@ impl Engine for MonitorEngine {
                 }
             }
             (false, false) => {
+                // Back below VIL: a rise that started is void.
+                self.rise_start[k] = None;
                 log.edges.push(LineEdge {
                     at: now,
                     line,
@@ -914,12 +918,15 @@ impl Component for I2cMonitor {
         let analog: &mut AnalogEngine = cx.analog();
         for line in LINES {
             let signal = self.nets.signal(line);
-            for (vih, fraction) in [(false, VIL_FRACTION), (true, VIH_FRACTION)] {
-                for (rising, edge) in [(true, Edge::Rising), (false, Edge::Falling)] {
-                    analog
-                        .watch_relative(&signal, &reference, fraction, edge, id, monitor_code(line, vih, rising))
-                        .map_err(|e| ElabError::msg(format!("{refdes}: {e}")))?;
-                }
+            // In the order a clean edge crosses them: crossings that land in
+            // one solver step arrive together, in registration order, so a
+            // fall faster than the step resolution still sees VIH before VIL.
+            for (vih, rising) in [(false, true), (true, true), (true, false), (false, false)] {
+                let fraction = if vih { VIH_FRACTION } else { VIL_FRACTION };
+                let edge = if rising { Edge::Rising } else { Edge::Falling };
+                analog
+                    .watch_relative(&signal, &reference, fraction, edge, id, monitor_code(line, vih, rising))
+                    .map_err(|e| ElabError::msg(format!("{refdes}: {e}")))?;
             }
         }
         self.engine = Some(MonitorEngine {

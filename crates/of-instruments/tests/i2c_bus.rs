@@ -12,7 +12,7 @@ use of_analog::netlist::{BuildEnv, add_deck};
 use of_component_api::bus::i2c::{I2cEvent, I2cLine, I2cMode, I2cOp, I2cTarget, RISE_FACTOR, rise_time};
 use of_component_api::{Component, ComponentInfo, ElabCtx, ElabError, Health, PinKind, PinSpec, SolutionView};
 use of_components::i2c::{
-    ControllerLog, I2cBus, I2cMonitor, I2cPinTarget, I2cRegisterFile, I2cScriptedController, MonitorLog,
+    ControllerLog, I2cBus, I2cMonitor, I2cPinTarget, I2cRegisterFile, I2cScriptedController, MonitorLog, OpenDrainPad,
 };
 use of_core::SimTime;
 use of_engine::{EngineBuilder, Session, SessionConfig};
@@ -53,6 +53,18 @@ struct Rig {
 }
 
 fn rig(mode: I2cMode, clock_hz: f64, rp: f64, c_wiring: f64, ops: Vec<I2cOp>) -> Rig {
+    rig_with_pad(mode, clock_hz, rp, c_wiring, ops, None)
+}
+
+/// As [`rig`], with the controller's pad replaced by `pad`.
+fn rig_with_pad(
+    mode: I2cMode,
+    clock_hz: f64,
+    rp: f64,
+    c_wiring: f64,
+    ops: Vec<I2cOp>,
+    pad: Option<OpenDrainPad>,
+) -> Rig {
     let nets = ["vdd", "sda", "scl"];
     let mut eng = EngineBuilder::new("gnd");
     for n in nets {
@@ -82,7 +94,10 @@ fn rig(mode: I2cMode, clock_hz: f64, rp: f64, c_wiring: f64, ops: Vec<I2cOp>) ->
     )
     .unwrap();
     let bus = [("SDA", "sda"), ("SCL", "scl"), ("VDD", "vdd"), ("GND", "gnd")];
-    let ctl = I2cScriptedController::new("U1", mode, clock_hz, ops);
+    let mut ctl = I2cScriptedController::new("U1", mode, clock_hz, ops);
+    if let Some(pad) = pad {
+        ctl = ctl.with_pad(pad);
+    }
     let ctl_log = ctl.log();
     eng.add(Box::new(ctl), &bus, &[], 0).unwrap();
     let tgt = I2cPinTarget::new("U2", mode, Box::new(I2cRegisterFile::new(0x50, 16)));
@@ -299,6 +314,30 @@ fn a_pull_up_too_strong_for_the_pad_is_reported_by_name() {
     // Bus released afterwards: both lines back at VDD.
     let v = r.session.value("v(scl)").unwrap();
     assert!((v - VDD).abs() < 0.01, "SCL at {v} V");
+}
+
+#[test]
+fn falls_faster_than_the_solver_resolves_are_measured() {
+    // A 2 Ω controller pad on 25 pF falls in about 40 ps: VIH and VIL are
+    // crossed in one solver step and arrive together. The monitor must
+    // still take VIH first, or it measures from the previous fall (a whole
+    // SCL period) and reports a false Table 11 violation.
+    let pad = OpenDrainPad {
+        r_on: 2.0,
+        c_pin: 10e-12,
+    };
+    let mut r = rig_with_pad(I2cMode::Standard, 100e3, 4.7e3, 5e-12, script(), Some(pad));
+    let warnings = r.run(SimTime::from_ms(5));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let log = r.mon.lock().unwrap();
+    assert!(log.violations.is_empty(), "{:?}", log.violations);
+    let falls = &log.fall[I2cLine::Scl as usize];
+    assert!(falls.len() > 10, "{} SCL falls", falls.len());
+    for &tf in falls {
+        assert!(tf < 5e-9, "SCL tf {:.1} ns", tf * 1e9);
+    }
+    drop(log);
+    assert_eq!(r.decoded(), reference(&script()).0);
 }
 
 /// Mean SCL period between consecutive rises, inside transfers (s).
