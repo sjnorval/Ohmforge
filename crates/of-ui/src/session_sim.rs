@@ -1480,7 +1480,8 @@ mod tests {
         // drop and 3.96 mA, and the PSU is 16 mA (wfi) plus that LED current.
         // Currents re-recorded when terminal currents became the ringing-free
         // readout under trapezoidal (the display strings are unchanged); the
-        // Dimmer R2/D1 current likewise.
+        // Dimmer, Fade and ButtonIrq currents likewise once the ROM demos ran,
+        // where ButtonIrq's LED now reads 3.96 mA (was 3.95 mA).
         (DemoKind::Blink, "gpio8", "led_a", "", "1.306 V", 1.3057324627804305e0),
         (DemoKind::Blink, "led_a", "gpio8", "", "-1.306 V", -1.3057324627804305e0),
         (DemoKind::Blink, "gpio8", "vdd", "", "-0.119 V", -1.1870295125723533e-1),
@@ -1523,8 +1524,8 @@ mod tests {
         (DemoKind::Dimmer, "led_a", "gpio8", "R2", "-2.57 mA", -2.570520701566006e-3),
         (DemoKind::Dimmer, "led_a", "0", "D1", "2.57 mA", 2.570520701566006e-3),
         (DemoKind::Dimmer, "0", "led_a", "D1", "-2.57 mA", -2.570520701566006e-3),
-        (DemoKind::Dimmer, "vdd", "0", "PSU", "-25.88 mA", -2.588199090653242e-2),
-        (DemoKind::Dimmer, "0", "vdd", "PSU", "25.88 mA", 2.588199090653242e-2),
+        (DemoKind::Dimmer, "vdd", "0", "PSU", "-25.88 mA", -2.5882223582274183e-2),
+        (DemoKind::Dimmer, "0", "vdd", "PSU", "25.88 mA", 2.5882223582274183e-2),
         (DemoKind::Dimmer, "vdd", "gpio2", "RV1", "0.33 mA", 3.2974200361747107e-4),
         (DemoKind::Dimmer, "gpio2", "vdd", "RV1", "-0.33 mA", -3.2974200361747107e-4),
         (DemoKind::Dimmer, "0", "gpio2", "RV1", "-0.33 mA", -3.2974035656439826e-4),
@@ -1541,12 +1542,12 @@ mod tests {
         (DemoKind::Fade, "0", "led_a", "", "-0.469 V", -4.688144203336383e-1),
         (DemoKind::Fade, "vdd", "0", "", "3.298 V", 3.2976029172791947e0),
         (DemoKind::Fade, "0", "vdd", "", "-3.298 V", -3.2976029172791947e0),
-        (DemoKind::Fade, "gpio8", "led_a", "R2", "0.99 mA", 9.875341543354997e-4),
-        (DemoKind::Fade, "led_a", "gpio8", "R2", "-0.99 mA", -9.875341543354997e-4),
-        (DemoKind::Fade, "led_a", "0", "D1", "0.99 mA", 9.875341543354997e-4),
-        (DemoKind::Fade, "0", "led_a", "D1", "-0.99 mA", -9.875341543354997e-4),
-        (DemoKind::Fade, "vdd", "0", "PSU", "-23.97 mA", -2.3970827208051357e-2),
-        (DemoKind::Fade, "0", "vdd", "PSU", "23.97 mA", 2.3970827208051357e-2),
+        (DemoKind::Fade, "gpio8", "led_a", "R2", "0.99 mA", 9.886832093935441e-4),
+        (DemoKind::Fade, "led_a", "gpio8", "R2", "-0.99 mA", -9.886832093935441e-4),
+        (DemoKind::Fade, "led_a", "0", "D1", "0.99 mA", 9.886832093935348e-4),
+        (DemoKind::Fade, "0", "led_a", "D1", "-0.99 mA", -9.886832093935348e-4),
+        (DemoKind::Fade, "vdd", "0", "PSU", "-23.97 mA", -2.3971975472674104e-2),
+        (DemoKind::Fade, "0", "vdd", "PSU", "23.97 mA", 2.3971975472674104e-2),
         (DemoKind::ButtonPoll, "gpio8", "led_a", "", "1.305 V", 1.3050330761452755e0),
         (DemoKind::ButtonPoll, "led_a", "gpio8", "", "-1.305 V", -1.3050330761452755e0),
         (DemoKind::ButtonPoll, "gpio8", "vdd", "", "-0.119 V", -1.1863937065401983e-1),
@@ -1595,12 +1596,12 @@ mod tests {
         (DemoKind::ButtonIrq, "gpio9", "vdd", "", "-3.298 V", -3.297990995641695e0),
         (DemoKind::ButtonIrq, "0", "gpio9", "", "-0.000 V", -7.328868879203033e-6),
         (DemoKind::ButtonIrq, "gpio9", "0", "", "0.000 V", 7.328868879203033e-6),
-        (DemoKind::ButtonIrq, "gpio8", "led_a", "R2", "3.95 mA", 3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "led_a", "gpio8", "R2", "-3.95 mA", -3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "led_a", "0", "D1", "3.95 mA", 3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "0", "led_a", "D1", "-3.95 mA", -3.95317129557726e-3),
-        (DemoKind::ButtonIrq, "vdd", "0", "PSU", "-20.02 mA", -2.0016754894261343e-2),
-        (DemoKind::ButtonIrq, "0", "vdd", "PSU", "20.02 mA", 2.0016754894261343e-2),
+        (DemoKind::ButtonIrq, "gpio8", "led_a", "R2", "3.96 mA", 3.9565178932117065e-3),
+        (DemoKind::ButtonIrq, "led_a", "gpio8", "R2", "-3.96 mA", -3.9565178932117065e-3),
+        (DemoKind::ButtonIrq, "led_a", "0", "D1", "3.96 mA", 3.956517893211655e-3),
+        (DemoKind::ButtonIrq, "0", "led_a", "D1", "-3.96 mA", -3.956517893211655e-3),
+        (DemoKind::ButtonIrq, "vdd", "0", "PSU", "-20.02 mA", -2.0020099862659978e-2),
+        (DemoKind::ButtonIrq, "0", "vdd", "PSU", "20.02 mA", 2.0020099862659978e-2),
         (DemoKind::ButtonIrq, "0", "gpio9", "SW1", "-0.07 mA", -7.328868879203031e-5),
         (DemoKind::ButtonIrq, "gpio9", "0", "SW1", "0.07 mA", 7.328868879203031e-5),
     ];
@@ -1659,7 +1660,7 @@ mod tests {
     /// desktop's own sample clock), recorded on 31ff9f6: (demo, current
     /// limit if lowered, time, volts, amps, averaged amps, mode, outside
     /// rated, `average_ma`). The button demos close SW1 at 8 ms.
-    /// Blink and Dimmer `average_ma` re-recorded with the ringing-free terminal currents.
+    /// Blink, Dimmer, Fade and ButtonIrq `average_ma` re-recorded with the ringing-free terminal currents.
     #[rustfmt::skip]
     #[allow(clippy::type_complexity)]
     const FACES: &[(DemoKind, Option<f64>, f64, f64, f64, f64, SupplyMode, bool, f64)] = &[
@@ -1669,17 +1670,17 @@ mod tests {
         (DemoKind::Blink, None, 1.2e-2, 3.298005278580154e0, 1.994721419845913e-2, 1.9947269883696092e-2, SupplyMode::Cv, false, 3.9565188997482394e0),
         (DemoKind::Blink, None, 1.6e-2, 3.2980052938713795e0, 1.994706128620294e-2, 1.9947093723870588e-2, SupplyMode::Cv, false, 3.9565186300448723e0),
         (DemoKind::Dimmer, None, 1.2e-2, 3.297273011213674e0, 2.7269887863257125e-2, 2.5881843413710973e-2, SupplyMode::Cv, false, 2.570515236671442e0),
-        (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570287874345841e0),
-        (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.894612498139179e-1),
-        (DemoKind::Fade, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.3970827208051357e-2, SupplyMode::Cv, false, 9.875341543354996e-1),
+        (DemoKind::Dimmer, None, 1.6e-2, 3.2972730014380813e0, 2.7269985619184922e-2, 2.588199090653242e-2, SupplyMode::Cv, false, 2.570520701566006e0),
+        (DemoKind::Fade, None, 1.2e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.397275294302185e-2, SupplyMode::Cv, false, 9.886955715292215e-1),
+        (DemoKind::Fade, None, 1.6e-2, 3.297701601913488e0, 2.298398086511888e-2, 2.3970827208051357e-2, SupplyMode::Cv, false, 9.886832093935439e-1),
         (DemoKind::ButtonPoll, None, 1.2e-2, 3.297299090568152e0, 2.7009094318479754e-2, 2.700909431847977e-2, SupplyMode::Cv, false, 3.954645685288708e0),
         (DemoKind::ButtonPoll, None, 1.6e-2, 3.297299090568152e0, 2.7009094318479754e-2, 2.700909431847977e-2, SupplyMode::Cv, false, 3.954645685288709e0),
-        (DemoKind::ButtonIrq, None, 1.2e-2, 3.297998473867777e0, 2.0015261322230415e-2, 2.0014715136282488e-2, SupplyMode::Cv, false, 3.951130544092355e0),
-        (DemoKind::ButtonIrq, None, 1.6e-2, 3.2979982788436564e0, 2.00172115634345e-2, 2.0016754894261343e-2, SupplyMode::Cv, false, 3.953171295577258e0),
+        (DemoKind::ButtonIrq, None, 1.2e-2, 3.297998473867777e0, 2.0015261322230415e-2, 2.0014715136282488e-2, SupplyMode::Cv, false, 3.9565928535927606e0),
+        (DemoKind::ButtonIrq, None, 1.6e-2, 3.2979982788436564e0, 2.00172115634345e-2, 2.0016754894261343e-2, SupplyMode::Cv, false, 3.956517893211707e0),
         (DemoKind::Blink, Some(0.002), 1.2e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, -1.3961128028061263e-8),
         (DemoKind::Blink, Some(0.002), 1.6e-2, 4.124998353521607e-1, 2e-3, 2e-3, SupplyMode::Cc, true, -1.396261549141241e-8),
-        (DemoKind::Dimmer, Some(0.005), 1.2e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 2.4933372214307668e-5),
-        (DemoKind::Dimmer, Some(0.005), 1.6e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 1.8216836455929914e-5),
+        (DemoKind::Dimmer, Some(0.005), 1.2e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, -3.0574900993602816e-7),
+        (DemoKind::Dimmer, Some(0.005), 1.6e-2, 7.072438667498492e-1, 5e-3, 5e-3, SupplyMode::Cc, true, 9.199878867289636e-6),
     ];
 
     /// E5d: the PSU face on the measurement service and the service's grid
