@@ -12,6 +12,7 @@
 //! on its sample clock) and the [`uart`] console decoder (8N1 from a pin's level).
 
 pub mod digital;
+pub mod i2c;
 pub mod logic;
 pub mod meter;
 pub mod profile;
@@ -25,6 +26,7 @@ pub mod signal;
 pub mod stats;
 pub mod uart;
 
+pub use i2c::I2cDecoder;
 pub use logic::{LogicAnalyser, LogicChannel, LogicInput};
 pub use meter::{Averaging, Candidate, MeterError, MeterMode, Multimeter, PartPins, Reading, candidates};
 pub use psu::PsuReadout;

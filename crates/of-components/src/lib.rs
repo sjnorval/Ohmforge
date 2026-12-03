@@ -4,6 +4,7 @@
 pub mod analog;
 pub mod bounce;
 pub mod hc595;
+pub mod i2c;
 pub mod library_component;
 pub mod psu;
 pub mod tb6612;
