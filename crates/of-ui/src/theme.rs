@@ -285,7 +285,12 @@ pub fn cyber_visuals() -> Visuals {
     v.widgets.noninteractive = w(INK, RULE_DIM, CHALK);
     v.widgets.inactive = w(Color32::from_rgb(18, 18, 21), RULE, CHALK);
     v.widgets.hovered = w(CHALK, CHALK, Color32::BLACK);
-    v.widgets.active = w(CHALK_DIM, CHALK, Color32::BLACK);
+    // egui draws strong text (panel titles, accordion headings,
+    // `RichText::strong`) in the *active* widget's foreground, so a pressed
+    // widget keeps light text: a mid-grey block with chalk text, not the
+    // inverted black-on-grey, which left every strong label black on the
+    // near-black panels.
+    v.widgets.active = w(RULE, CHALK, CHALK);
     v.widgets.open = w(CHALK, CHALK, Color32::BLACK);
     v.selection = Selection {
         bg_fill: CHALK,
@@ -416,6 +421,73 @@ mod tests {
         assert!(f.font_data.contains_key(JETBRAINS_MONO_NAME));
     }
 
+    /// WCAG 2.x relative luminance of an opaque sRGB colour.
+    fn luminance(c: Color32) -> f64 {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.040_45 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+    }
+
+    /// WCAG contrast ratio between two opaque colours (1 to 21).
+    fn contrast(a: Color32, b: Color32) -> f64 {
+        let (la, lb) = (luminance(a), luminance(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    #[test]
+    fn contrast_ratio_matches_the_wcag_reference_points() {
+        assert!((contrast(Color32::BLACK, Color32::WHITE) - 21.0).abs() < 1e-9);
+        assert!((contrast(Color32::WHITE, Color32::WHITE) - 1.0).abs() < 1e-9);
+        // #767676 on white is the classic 4.54:1 AA reference.
+        assert!((contrast(Color32::from_gray(0x76), Color32::WHITE) - 4.54).abs() < 0.01);
+    }
+
+    /// Every theme's body, weak and strong text reads at WCAG AA (4.5:1) on
+    /// every background it is drawn on, and each widget state's text reads
+    /// on its own fill.
+    #[test]
+    fn every_theme_keeps_text_readable_at_wcag_aa() {
+        const AA: f64 = 4.5;
+        for kind in ThemeKind::ALL {
+            let t = Theme::of(kind);
+            let v = t.visuals();
+            let texts = [
+                ("text", v.text_color()),
+                ("weak", v.weak_text_color()),
+                ("strong", v.strong_text_color()),
+            ];
+            let backgrounds = [
+                ("theme panel", t.panel_fill),
+                ("panel", v.panel_fill),
+                ("window", v.window_fill),
+                ("extreme", v.extreme_bg_color),
+                ("faint", v.faint_bg_color),
+                ("noninteractive", v.widgets.noninteractive.bg_fill),
+            ];
+            for (tn, tc) in texts {
+                for (bn, bc) in backgrounds {
+                    let r = contrast(tc, bc);
+                    assert!(r >= AA, "{kind:?}: {tn} text {tc:?} on {bn} {bc:?} is {r:.2}:1");
+                }
+            }
+            for (wn, w) in [
+                ("noninteractive", v.widgets.noninteractive),
+                ("inactive", v.widgets.inactive),
+                ("hovered", v.widgets.hovered),
+                ("active", v.widgets.active),
+                ("open", v.widgets.open),
+            ] {
+                let r = contrast(w.fg_stroke.color, w.bg_fill);
+                assert!(r >= AA, "{kind:?}: {wn} widget text on its fill is {r:.2}:1");
+            }
+        }
+    }
     #[test]
     fn titles_are_capitals_only_in_cyber() {
         assert_eq!(Theme::classic().title("Bench PSU").text(), "Bench PSU");
