@@ -8,8 +8,11 @@ raster). The letters are built from polygons, so the SVGs need no font.
     .venv/bin/python assets/brand/tools/build_brand.py assets/brand
 
 Writes ohmforge-{icon,mark,stacked,horizontal,splash}.svg, ohmforge.ico and
-png/. `shapely` is needed for the SVGs; `cairosvg` and `Pillow` add the
-raster outputs. Licence: CC-BY-SA-4.0.
+png/ under the brand folder. When the output directory is named `brand`
+(the repo path `assets/brand`), also refreshes the web favicons,
+`social-preview.png` (1280x640) in `assets/`, and the mdBook favicon in
+`docs/theme/`. `shapely` is needed for the SVGs; `cairosvg` and `Pillow`
+add the raster outputs. Licence: CC-BY-SA-4.0.
 """
 import random
 import sys
@@ -296,6 +299,106 @@ def write_rasters(out):
     print("wrote", dest)
 
 
+def social_preview_svg():
+    """GitHub / README social preview: 1280x640, word left, full mark right."""
+    W, Hh = 1280, 640
+    word_scale = 1.35
+    ww = word_width("OHMFORGE") * word_scale
+    wh = CAP * word_scale
+    wx, wy = 100, (Hh - wh) / 2 - 8
+    wm, _ = wordmark(wx, wy, word_scale)
+    rule_y = wy + wh + 32
+    rule = (
+        f'<g fill="none" stroke-width="3">'
+        f'<path d="M{wx:g} {rule_y} H{wx + ww:g}" stroke="#34343c"/>'
+        f'<path d="M{wx:g} {rule_y} h90" stroke="{CYAN}"/>'
+        f'<path d="M{wx + ww - 140:g} {rule_y} h140" stroke="{MAGENTA}"/>'
+        f"</g>"
+    )
+    mark_size = 400
+    ms = mark_size / 256
+    mx = W - mark_size - 80
+    my = (Hh - mark_size) / 2
+    body = (
+        f'<rect width="{W}" height="{Hh}" fill="{INK}"/>\n  '
+        f'{wm}\n  {rule}\n  '
+        f'<g transform="translate({mx:g} {my:g}) scale({ms:.4f})">\n  {mark_group(True)}\n</g>'
+    )
+    return svg(W, Hh, body, "Ohmforge")
+
+
+def _flatten_on_ink(im):
+    """Composite an RGBA image onto the brand ink and return RGB (web favicons)."""
+    from PIL import Image
+    ink = Image.new("RGBA", im.size, (0x06, 0x06, 0x08, 255))
+    return Image.alpha_composite(ink, im.convert("RGBA")).convert("RGB")
+
+
+# Web / README sizes written next to assets/brand, in assets/.
+WEB_PNGS = (
+    ("favicon-16.png", 16),
+    ("favicon-32.png", 32),
+    ("apple-touch-icon.png", 180),
+    ("icon-192.png", 192),
+    ("icon-512.png", 512),
+)
+FAVICON_ICO_SIZES = (16, 32, 48)
+SOCIAL_SIZE = (1280, 640)
+
+
+def write_web_assets(assets, brand):
+    """Favicons, app icons and the 1280x640 social preview, all from Logo D."""
+    try:
+        import cairosvg
+        from PIL import Image
+    except ImportError:
+        print("cairosvg / Pillow missing: skipped favicons and social-preview", file=sys.stderr)
+        return
+    icon_svg_path = brand / "ohmforge-icon.svg"
+    for name, size in WEB_PNGS:
+        dest = assets / name
+        tmp = dest.with_suffix(".rgba.png")
+        cairosvg.svg2png(url=str(icon_svg_path), write_to=str(tmp),
+                         output_width=size, output_height=size)
+        _flatten_on_ink(Image.open(tmp)).save(dest, format="PNG", optimize=True)
+        tmp.unlink(missing_ok=True)
+        print("wrote", dest)
+    frames = []
+    for size in FAVICON_ICO_SIZES:
+        tmp = assets / f".favicon-ico-{size}.png"
+        cairosvg.svg2png(url=str(icon_svg_path), write_to=str(tmp),
+                         output_width=size, output_height=size)
+        frames.append(Image.open(tmp).convert("RGBA"))
+        tmp.unlink(missing_ok=True)
+    frames.sort(key=lambda im: im.size[0], reverse=True)
+    ico = assets / "favicon.ico"
+    frames[0].save(ico, format="ICO", sizes=[im.size for im in frames], append_images=frames[1:])
+    print("wrote", ico)
+    preview_svg = assets / "social-preview.svg"
+    preview_svg.write_text(social_preview_svg(), encoding="utf-8", newline="\n")
+    raw = assets / ".social-preview-raw.png"
+    cairosvg.svg2png(url=str(preview_svg), write_to=str(raw),
+                     output_width=SOCIAL_SIZE[0], output_height=SOCIAL_SIZE[1])
+    dest = assets / "social-preview.png"
+    _flatten_on_ink(Image.open(raw)).save(dest, format="PNG", optimize=True)
+    raw.unlink(missing_ok=True)
+    preview_svg.unlink(missing_ok=True)
+    print("wrote", dest)
+    # mdBook skeleton favicon, next to docs/book.toml
+    docs_theme = assets.parent / "docs" / "theme"
+    if docs_theme.parent.is_dir():
+        docs_theme.mkdir(exist_ok=True)
+        png32 = assets / "favicon-32.png"
+        if png32.exists():
+            (docs_theme / "favicon.png").write_bytes(png32.read_bytes())
+            print("wrote", docs_theme / "favicon.png")
+        src_icon = brand / "ohmforge-icon.svg"
+        if src_icon.exists():
+            (docs_theme / "favicon.svg").write_text(src_icon.read_text(encoding="utf-8"),
+                                                    encoding="utf-8", newline="\n")
+            print("wrote", docs_theme / "favicon.svg")
+
+
 def main(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -310,6 +413,8 @@ def main(out):
         (out / name).write_text(text, encoding="utf-8", newline="\n")
         print("wrote", out / name, len(text), "bytes")
     write_rasters(out)
+    if out.name == "brand":
+        write_web_assets(out.parent, out)
 
 
 if __name__ == "__main__":
