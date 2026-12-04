@@ -10,6 +10,8 @@ layout = "dashboard"        # or "classic"
 
 An unknown name falls back to Classic and keeps every other setting. Tests always start in Classic.
 
+The same `config.toml` also holds `[console]` and `[scope]`. `[scope] event_headroom` (default 3, range 1 to 16) sizes the waveform-viewer sample ring when a PWM records extra edge samples; raise it if the status strip says a scope trace is dropping history.
+
 The theme is presentation only. Every number, unit, warning and waveform is the same in both looks; a theme never rounds, smooths, clamps or invents a reading.
 
 ## Style rules

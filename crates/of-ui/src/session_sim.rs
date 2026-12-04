@@ -52,6 +52,19 @@ fn led_probe(kind: DemoKind) -> Result<Signal, String> {
     probe.signal().parse().map_err(|e| format!("{}: {e}", file_stem(kind)))
 }
 
+/// The file's `LED current` or `Load current` probe name, for status text.
+fn led_probe_name(kind: DemoKind) -> String {
+    parsed(kind)
+        .ok()
+        .and_then(|file| {
+            file.probes
+                .iter()
+                .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()))
+                .map(|p| p.name().to_owned())
+        })
+        .unwrap_or_else(|| "LED current".to_owned())
+}
+
 /// The circuit file stem of `kind` (`circuits/demos/<stem>.circuit.toml`).
 pub(crate) fn file_stem(kind: DemoKind) -> &'static str {
     match kind {
@@ -152,6 +165,9 @@ pub(crate) struct StartOptions {
     /// Keep the file's ESP32-C3 supply current (`false` forces
     /// `quiescent_a = 0`, as the parity runs do on both paths).
     pub idle_draw: bool,
+    /// Event-sample capacity multiplier for the scope rings (default
+    /// [`crate::trace::EVENT_HEADROOM`]).
+    pub event_headroom: usize,
 }
 
 impl Default for StartOptions {
@@ -160,6 +176,7 @@ impl Default for StartOptions {
             supply: None,
             position: 0.5,
             idle_draw: true,
+            event_headroom: crate::trace::EVENT_HEADROOM,
         }
     }
 }
@@ -472,26 +489,28 @@ impl SessionSim {
             ..opts
         };
         let s = build_session(kind, opts)?;
-        let mut sim = Self::run(kind, s)?;
+        let mut sim = Self::run_inner(kind, s, false, opts.event_headroom)?;
         sim.position = opts.position.clamp(0.0, 1.0);
         sim.supply = opts.supply.unwrap_or_default().sanitized();
         Ok(sim)
     }
 
     /// Run an already built `Session` of `kind`.
+    #[cfg(test)]
     pub(crate) fn run(kind: DemoKind, s: Session) -> Result<Self, String> {
-        Self::run_inner(kind, s, false)
+        Self::run_inner(kind, s, false, crate::trace::EVENT_HEADROOM)
     }
 
     /// [`Self::run`] with the GPIO edge log on from the start (parity).
     #[cfg(test)]
     pub(crate) fn run_logged(kind: DemoKind, s: Session) -> Result<Self, String> {
-        Self::run_inner(kind, s, true)
+        Self::run_inner(kind, s, true, crate::trace::EVENT_HEADROOM)
     }
 
-    fn run_inner(kind: DemoKind, s: Session, edge_log: bool) -> Result<Self, String> {
+    fn run_inner(kind: DemoKind, s: Session, edge_log: bool, event_headroom: usize) -> Result<Self, String> {
         let style = Loop::of(kind);
-        let mut meas = MeasurementService::new(SamplePlan::default());
+        let headroom = crate::trace::checked_event_headroom(event_headroom).unwrap_or(crate::trace::EVENT_HEADROOM);
+        let mut meas = MeasurementService::with_event_headroom(SamplePlan::default(), headroom);
         let led = meas.watch_default(led_probe(kind)?);
         let scope = Scope {
             channel: led,
@@ -506,11 +525,11 @@ impl SessionSim {
                 ScopeTrace::Raw
             },
         };
-        let mut meters = MeasurementService::new(SamplePlan::default());
+        let mut meters = MeasurementService::with_event_headroom(SamplePlan::default(), headroom);
         let meter_ref = meters.watch_default(led_probe(kind)?);
-        let mut settled = MeasurementService::new(SamplePlan::default());
+        let mut settled = MeasurementService::with_event_headroom(SamplePlan::default(), headroom);
         let psu = PsuReadout::watch(&mut settled, "PSU");
-        let mut bench = MeasurementService::new(SamplePlan::default());
+        let mut bench = MeasurementService::with_event_headroom(SamplePlan::default(), headroom);
         let (file_scopes, file_meters) = file_instruments(kind, &mut bench)?;
         let led_glow = led_channels(kind, &mut bench)?;
         let mut d = Self {
@@ -830,6 +849,33 @@ impl SessionSim {
         if self.style == Loop::Button {
             self.next_sample = SimTime::from_secs_f64(self.meas.next_due().max(0.0));
         }
+    }
+
+    /// Resize the instrument rings for a new `[scope] event_headroom`.
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn set_event_headroom(&mut self, event_headroom: usize) {
+        let n = crate::trace::checked_event_headroom(event_headroom).unwrap_or(crate::trace::EVENT_HEADROOM);
+        self.meas.set_event_headroom(n);
+        self.meters.set_event_headroom(n);
+        self.settled.set_event_headroom(n);
+        self.bench.set_event_headroom(n);
+    }
+
+    /// A status-strip warning when the LED scope no longer reaches the left edge.
+    pub(crate) fn scope_history_warning(&self) -> Option<String> {
+        let now = self.time();
+        let dropping = self
+            .meas
+            .channel(self.led)
+            .is_some_and(|c| c.ring.drops_visible_history(now));
+        if !dropping {
+            return None;
+        }
+        Some(format!(
+            "Scope trace {} is dropping history; raise scope event_headroom",
+            led_probe_name(self.kind)
+        ))
     }
 
     /// Instantaneous LED current (mA).
@@ -1932,6 +1978,68 @@ mod tests {
         let baud = s.uart_baud().unwrap_or(115_200.0).max(1.0);
         s.advance(s.time() + 20.0 / baud).unwrap();
         assert_eq!(s.cpu().soc.bus.uart0.pop_rx(), b'Z');
+    }
+
+    /// The PWM demos record an event sample at every LEDC edge between the
+    /// 50 us grid samples. The ring once had room for the grid only, so a 5 kHz
+    /// fade filled it with 80 ms of history and the 100 ms plot started a
+    /// division late (the trace began 20 ms in from the left edge).
+    #[test]
+    fn pwm_demos_keep_the_scope_until_the_left_edge() {
+        let visible = crate::trace::DEFAULT_VISIBLE_WINDOW;
+        for kind in [DemoKind::Dimmer, DemoKind::Fade] {
+            let Some(mut s) = start(kind, StartOptions::default()) else {
+                continue;
+            };
+            // Frames of 16 ms, as the GUI worker advances at 1x.
+            let mut t = 0.0;
+            while t < 0.25 {
+                t += 16e-3;
+                s.advance(t).unwrap();
+            }
+            let pts = s.trace();
+            let left = s.time() - visible;
+            assert!(
+                pts[0].0 <= left + crate::trace::SAMPLE_STEP * 2.0,
+                "{kind:?}: trace starts at {:.4} s but the plot's left edge is {left:.4} s ({} samples, ring {})",
+                pts[0].0,
+                pts.len(),
+                s.trace_capacity()
+            );
+        }
+    }
+
+    /// The overflow notice names the LED current probe. With the default
+    /// headroom of 3 the fade keeps its history; with 1 it does not, and the
+    /// warning asks the user to raise `[scope] event_headroom`.
+    #[test]
+    fn fade_scope_warns_when_event_headroom_is_too_small() {
+        let visible = crate::trace::DEFAULT_VISIBLE_WINDOW;
+        for (headroom, should_warn) in [(1usize, true), (crate::trace::EVENT_HEADROOM, false)] {
+            let Some(mut s) = start(
+                DemoKind::Fade,
+                StartOptions {
+                    event_headroom: headroom,
+                    ..StartOptions::default()
+                },
+            ) else {
+                continue;
+            };
+            s.set_scope_window(visible);
+            let mut t = 0.0;
+            while t < 0.25 {
+                t += 16e-3;
+                s.advance(t).unwrap();
+            }
+            let warn = s.scope_history_warning();
+            if should_warn {
+                let text = warn.expect("headroom 1 must warn");
+                assert!(text.contains("LED current"), "{text}");
+                assert!(text.contains("event_headroom"), "{text}");
+            } else {
+                assert_eq!(warn, None, "headroom {headroom} warned: {warn:?}");
+            }
+        }
     }
 
     #[test]

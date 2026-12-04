@@ -26,6 +26,9 @@ pub struct AppPrefs {
     /// Theme and layout (Classic unless the user picks another).
     #[serde(default)]
     pub appearance: AppearancePrefs,
+    /// Waveform viewer (scope ring headroom).
+    #[serde(default)]
+    pub scope: ScopePrefs,
 }
 
 /// The look of the app. Presentation only: no theme changes a reading.
@@ -140,6 +143,33 @@ impl AppearancePrefs {
     }
 }
 
+/// Waveform-viewer settings.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScopePrefs {
+    /// Capacity multiplier for rings that also record exact PWM-edge samples
+    /// (default [`of_instruments::ring::EVENT_HEADROOM`], 1 to
+    /// [`of_instruments::ring::EVENT_HEADROOM_MAX`]). Raise it when the
+    /// status strip says a scope trace is dropping history.
+    pub event_headroom: usize,
+}
+
+impl Default for ScopePrefs {
+    fn default() -> Self {
+        Self {
+            event_headroom: of_instruments::ring::EVENT_HEADROOM,
+        }
+    }
+}
+
+impl ScopePrefs {
+    /// The stored multiplier, or the default when the file's value is out of range.
+    pub fn event_headroom(&self) -> usize {
+        of_instruments::ring::checked_event_headroom(self.event_headroom)
+            .unwrap_or(of_instruments::ring::EVENT_HEADROOM)
+    }
+}
+
 /// Log console settings (see [`crate::console::log::Settings`]).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -202,6 +232,7 @@ impl Default for AppPrefs {
             show_current_flow: false,
             console: ConsolePrefs::default(),
             appearance: AppearancePrefs::default(),
+            scope: ScopePrefs::default(),
         }
     }
 }
@@ -252,7 +283,13 @@ pub fn load_from(path: &Path) -> AppPrefs {
         return AppPrefs::default();
     };
     match toml::from_str::<AppPrefs>(&text) {
-        Ok(prefs) => prefs,
+        Ok(mut prefs) => {
+            if let Err(err) = of_instruments::ring::checked_event_headroom(prefs.scope.event_headroom) {
+                eprintln!("Ohmforge preferences: {err} ({})", path.display());
+                prefs.scope.event_headroom = of_instruments::ring::EVENT_HEADROOM;
+            }
+            prefs
+        }
         Err(err) => {
             eprintln!("Ohmforge preferences: {err} ({})", path.display());
             AppPrefs::default()
@@ -467,6 +504,49 @@ mod tests {
                 ..AppPrefs::default()
             }
         );
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn scope_event_headroom_defaults_to_three_and_round_trips() {
+        let path = temp_prefs_path("scope-headroom");
+        assert_eq!(
+            AppPrefs::default().scope.event_headroom(),
+            of_instruments::ring::EVENT_HEADROOM
+        );
+        // A file from before the setting keeps the default.
+        fs::write(&path, "show_startup_animation = false\n").unwrap();
+        let old = load_from(&path);
+        assert!(!old.show_startup_animation);
+        assert_eq!(old.scope.event_headroom(), of_instruments::ring::EVENT_HEADROOM);
+        let prefs = AppPrefs {
+            scope: ScopePrefs { event_headroom: 8 },
+            ..AppPrefs::default()
+        };
+        save_to(&path, &prefs).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[scope]"), "{text}");
+        assert!(text.contains("event_headroom = 8"), "{text}");
+        assert_eq!(load_from(&path), prefs);
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+
+    #[test]
+    fn scope_event_headroom_out_of_range_keeps_the_other_settings() {
+        let path = temp_prefs_path("scope-headroom-bad");
+        fs::write(&path, "show_startup_animation = false\n[scope]\nevent_headroom = 0\n").unwrap();
+        let back = load_from(&path);
+        assert!(!back.show_startup_animation);
+        assert_eq!(back.scope.event_headroom(), of_instruments::ring::EVENT_HEADROOM);
+        fs::write(&path, "show_startup_animation = false\n[scope]\nevent_headroom = 99\n").unwrap();
+        let back = load_from(&path);
+        assert!(!back.show_startup_animation);
+        assert_eq!(back.scope.event_headroom(), of_instruments::ring::EVENT_HEADROOM);
+        let err = of_instruments::ring::checked_event_headroom(0).unwrap_err();
+        assert!(err.contains("[scope] event_headroom"), "{err}");
+        assert!(err.contains("got 0"), "{err}");
         let _ = fs::remove_file(&path);
         let _ = fs::remove_dir(path.parent().unwrap());
     }
