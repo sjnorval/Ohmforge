@@ -16,8 +16,33 @@ pub const DEFAULT_TIME_DIV: f64 = 20e-3;
 /// simulated time; the analog solver's `max_step` is 5 µs, so continuous ramps are
 /// not resolved finer than that. The scope may sample down to 1 µs when zoomed in.
 pub const MIN_SAMPLE_STEP: f64 = 1e-6;
-/// Hard cap on ring length so a 5 s window cannot grow without bound.
+/// Hard cap on grid samples in a ring so a 5 s window cannot grow without bound.
 pub const MAX_TRACE_SAMPLES: usize = 32_768;
+/// Capacity multiplier for rings that also record exact event instants (every
+/// PWM edge, [`crate::service::SamplePlan::EveryAndEvents`]) between grid samples.
+/// A 5 kHz fade adds about one event sample for every two grid samples, so
+/// without the room the oldest samples were evicted long before the plot's left
+/// edge and the trace began a division late. The default is
+/// [`EVENT_HEADROOM`]; a service or the desktop `[scope] event_headroom`
+/// preference may raise it as far as [`EVENT_HEADROOM_MAX`].
+pub const EVENT_HEADROOM: usize = 3;
+/// Smallest [`EVENT_HEADROOM`] a config may set (grid-only, no extra room).
+pub const EVENT_HEADROOM_MIN: usize = 1;
+/// Largest [`EVENT_HEADROOM`] a config may set.
+pub const EVENT_HEADROOM_MAX: usize = 16;
+
+/// Accept `value` as an event-sample capacity multiplier, or a message that
+/// names `[scope] event_headroom` when it is outside
+/// [`EVENT_HEADROOM_MIN`]..=[`EVENT_HEADROOM_MAX`].
+pub fn checked_event_headroom(value: usize) -> Result<usize, String> {
+    if (EVENT_HEADROOM_MIN..=EVENT_HEADROOM_MAX).contains(&value) {
+        Ok(value)
+    } else {
+        Err(format!(
+            "[scope] event_headroom must be between {EVENT_HEADROOM_MIN} and {EVENT_HEADROOM_MAX} (got {value})"
+        ))
+    }
+}
 /// Default spacing of recorded samples (seconds) when the window fits it.
 pub const SAMPLE_STEP: f64 = 50e-6;
 /// Window used for the LED current readout (seconds) when a PWM period is not yet known.
@@ -68,16 +93,21 @@ pub fn sample_step_for_window(visible: f64, retain: f64) -> f64 {
     preferred.max(min_step)
 }
 
-fn cap_for(window: f64, sample_step: f64) -> usize {
+fn cap_for(window: f64, sample_step: f64, headroom: usize) -> usize {
     let step = if sample_step > 0.0 { sample_step } else { SAMPLE_STEP };
-    let needed = ((window.max(0.0) / step).ceil() as usize).saturating_add(8).max(16);
-    needed.min(MAX_TRACE_SAMPLES)
+    let headroom = headroom.max(1);
+    let needed = ((window.max(0.0) / step).ceil() as usize)
+        .saturating_add(8)
+        .max(16)
+        .saturating_mul(headroom);
+    needed.min(MAX_TRACE_SAMPLES.saturating_mul(headroom))
 }
 
 /// Fixed-capacity ring of `(t, value)` samples for the live scope.
 ///
 /// Memory is bounded by [`TraceBuf::capacity`], which is derived from the
 /// time window and sample step, and never exceeds [`MAX_TRACE_SAMPLES`].
+/// Rings that also take event samples have `headroom` times the room.
 /// Samples older than the window are dropped, and if the ring is full the
 /// oldest sample is overwritten, so a long run cannot grow the buffer.
 #[derive(Clone, Debug)]
@@ -88,14 +118,24 @@ pub struct TraceBuf {
     len: usize,
     window: f64,
     sample_step: f64,
+    headroom: usize,
+    /// Visible plot span (seconds). 0 means overflow is not reported.
+    visible: f64,
 }
 
 impl TraceBuf {
     /// A buffer that holds `window` seconds at `sample_step` spacing.
     pub fn with_window(window: f64, sample_step: f64) -> Self {
+        Self::with_headroom(window, sample_step, 1)
+    }
+
+    /// [`Self::with_window`] with `headroom` times the capacity, for a ring that
+    /// takes event samples between its grid samples ([`EVENT_HEADROOM`]).
+    pub fn with_headroom(window: f64, sample_step: f64, headroom: usize) -> Self {
         let window = window.max(0.0);
         let step = if sample_step > 0.0 { sample_step } else { SAMPLE_STEP };
-        let cap = cap_for(window, step);
+        let headroom = headroom.max(1);
+        let cap = cap_for(window, step, headroom);
         Self {
             buf: vec![(0.0, 0.0); cap],
             cap,
@@ -103,6 +143,8 @@ impl TraceBuf {
             len: 0,
             window,
             sample_step: step,
+            headroom,
+            visible: 0.0,
         }
     }
 
@@ -132,9 +174,11 @@ impl TraceBuf {
     /// Change the visible plot span: updates retention and the preferred sample step.
     /// Capacity may grow or shrink, but never past [`MAX_TRACE_SAMPLES`].
     pub fn set_visible_window(&mut self, visible: f64) {
+        let visible = visible.max(0.0);
         let retain = retention_window(visible);
         let step = sample_step_for_window(visible, retain);
         self.set_retention(retain, step);
+        self.visible = visible;
     }
 
     /// Change the time window and sample step. Capacity may be reallocated,
@@ -142,17 +186,34 @@ impl TraceBuf {
     pub fn set_retention(&mut self, window: f64, sample_step: f64) {
         let window = window.max(0.0);
         let step = if sample_step > 0.0 { sample_step } else { SAMPLE_STEP };
-        let cap = cap_for(window, step);
+        let cap = cap_for(window, step, self.headroom);
         self.window = window;
         self.sample_step = step;
         if cap != self.cap {
             let pts: Vec<(f64, f64)> = self.iter().collect();
-            *self = Self::with_window(window, step);
+            let visible = self.visible;
+            *self = Self::with_headroom(window, step, self.headroom);
+            self.visible = visible;
             for (t, v) in pts {
                 self.push(t, v);
             }
         } else if let Some((t, _)) = self.last() {
             self.trim(t);
+        }
+    }
+
+    /// Change the event-sample capacity multiplier and keep the samples.
+    pub fn set_headroom(&mut self, headroom: usize) {
+        let headroom = headroom.max(EVENT_HEADROOM_MIN);
+        if headroom == self.headroom {
+            return;
+        }
+        let pts: Vec<(f64, f64)> = self.iter().collect();
+        let visible = self.visible;
+        *self = Self::with_headroom(self.window, self.sample_step, headroom);
+        self.visible = visible;
+        for (t, v) in pts {
+            self.push(t, v);
         }
     }
 
@@ -186,6 +247,16 @@ impl TraceBuf {
         } else {
             Some(self.buf[(self.start + self.len - 1) % self.cap])
         }
+    }
+
+    /// True when the oldest sample is newer than the left edge of the
+    /// visible plot ending at `now`, so the trace no longer reaches it.
+    pub fn drops_visible_history(&self, now: f64) -> bool {
+        if self.visible <= 0.0 || self.len == 0 {
+            return false;
+        }
+        let left = (now - self.visible).max(0.0);
+        self.buf[self.start].0 > left + self.sample_step * 2.0
     }
 
     /// Push `(t, v)` and drop samples older than the window or past capacity.

@@ -100,6 +100,8 @@ pub(crate) struct Snapshot {
     /// The file's scopes and multimeters (the 555 demos; empty otherwise).
     pub file_scopes: crate::session_sim::ScopeTraces,
     pub file_meters: Vec<(String, String, String)>,
+    /// Status-strip warning when the scope ring has dropped visible history.
+    pub scope_warning: Option<String>,
     /// Bumped on every boot/reset so the UI can drop stale UART.
     pub generation: u64,
     /// Every net's voltage and every part's pin currents at `time` (time
@@ -149,6 +151,7 @@ impl Snapshot {
             meter_readings: Vec::new(),
             file_scopes: Vec::new(),
             file_meters: Vec::new(),
+            scope_warning: None,
             generation: 0,
             circuit: CircuitState::default(),
         }
@@ -164,11 +167,17 @@ pub(crate) struct LiveSession {
 
 impl LiveSession {
     /// Start `kind`, built from its embedded circuit file ([`SessionSim`]).
+    #[cfg(test)]
     pub(crate) fn start(kind: DemoKind) -> Self {
+        Self::start_with(kind, crate::trace::EVENT_HEADROOM)
+    }
+
+    /// [`Self::start`] with a `[scope] event_headroom` multiplier.
+    pub(crate) fn start_with(kind: DemoKind, event_headroom: usize) -> Self {
         let (tx, rx) = mpsc::channel();
         let shared = Arc::new(Mutex::new(Snapshot::empty(kind, SupplySettings::default())));
         let shared_w = Arc::clone(&shared);
-        let thread = thread::spawn(move || worker(rx, shared_w, kind));
+        let thread = thread::spawn(move || worker(rx, shared_w, kind, event_headroom));
         Self {
             tx,
             shared,
@@ -208,6 +217,7 @@ struct Worker {
     booting: bool,
     generation: u64,
     scope_visible: f64,
+    event_headroom: usize,
     meters: Vec<(u64, Multimeter)>,
     /// The last snapshot of a running simulation: the instruments keep
     /// showing it while an error has paused the run.
@@ -236,6 +246,7 @@ impl Worker {
         let opts = StartOptions {
             supply: Some(self.supply),
             position: self.pot,
+            event_headroom: self.event_headroom,
             ..StartOptions::default()
         };
         self.sim = SessionSim::start(self.kind, opts);
@@ -427,9 +438,10 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
     snap.logic = s.logic();
     snap.layout = s.layout();
     snap.circuit = s.circuit_state(&snap.layout);
+    snap.scope_warning = s.scope_history_warning();
 }
 
-fn worker(rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, start: DemoKind) {
+fn worker(rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, start: DemoKind, event_headroom: usize) {
     let mut w = Worker {
         kind: start,
         sim: Err("starting".into()),
@@ -444,6 +456,7 @@ fn worker(rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, start: DemoKind) 
         booting: true,
         generation: 0,
         scope_visible: DEFAULT_VISIBLE_WINDOW,
+        event_headroom,
         meters: Vec::new(),
         last_good: None,
     };
@@ -736,7 +749,7 @@ mod tests {
         let n = sim.trace().len();
         assert!(n <= cap, "trace grew past the ring capacity: {n} > {cap}");
         assert!(n > 8, "trace should still hold a window of samples, got {n}");
-        assert!(cap <= crate::trace::MAX_TRACE_SAMPLES);
+        assert!(cap <= crate::trace::MAX_TRACE_SAMPLES * of_instruments::ring::EVENT_HEADROOM);
     }
 
     /// At 1x the LED blink demo keeps pace with the wall clock, so its

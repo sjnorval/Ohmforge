@@ -60,6 +60,7 @@ impl Footprint for ViewFrame {
         let s = &self.snap;
         size_of::<Self>()
             + s.error.as_deref().map_or(0, str_bytes)
+            + s.scope_warning.as_deref().map_or(0, str_bytes)
             + s.layout
                 .iter()
                 .map(|p| str_bytes(&p.refdes) + p.pins.iter().map(|(a, b)| str_bytes(a) + str_bytes(b)).sum::<usize>())
