@@ -100,6 +100,8 @@ cargo run -p of-app --features gui -- --no-splash   # skip the EILIi load screen
 # tick Current flow in the header for voltage-tinted wires with moving current dots (hover a wire for V and I)
 ```
 
+Desktop preferences live in `config.toml` in the platform config directory (`%APPDATA%\Ohmforge` on Windows, `~/Library/Application Support/Ohmforge` on macOS, `~/.config/ohmforge` on Linux). `[appearance]` stores the theme and layout; `[console]` the log console; `[scope] event_headroom` (default 3, range 1 to 16) sizes the waveform-viewer ring when a PWM records extra edge samples. If the ring still drops history that should be on the plot, the status strip tells you to raise that key. An out-of-range value keeps the default and is named in the error (`[scope] event_headroom must be between 1 and 16`).
+
 On Windows, build from a shell with the MSVC Build Tools environment loaded (see `AGENTS.md` section 9).
 
 New to Ohmforge? [Your first schematic](docs/src/guide/first-schematic.md) previews the planned workflow for creating a new schematic from scratch (coming soon; it does not work yet) and ends with what works today: the demos, SPICE netlists with `ohmforge run`, and adding parts.

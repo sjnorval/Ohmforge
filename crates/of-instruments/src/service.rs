@@ -7,7 +7,10 @@
 //! event when the plan asks for events. Every channel is sampled at the same
 //! instant, or none is (a failed probe records nothing).
 
-use crate::ring::{SAMPLE_STEP, SampleClock, TRACE_WINDOW, TraceBuf, retention_window, sample_step_for_window};
+use crate::ring::{
+    EVENT_HEADROOM, SAMPLE_STEP, SampleClock, TRACE_WINDOW, TraceBuf, checked_event_headroom, retention_window,
+    sample_step_for_window,
+};
 use crate::signal::Signal;
 
 /// Why a signal could not be sampled.
@@ -83,15 +86,23 @@ pub struct MeasurementService {
     plan: SamplePlan,
     clock: SampleClock,
     channels: Vec<Option<Channel>>,
+    event_headroom: usize,
 }
 
 impl MeasurementService {
     /// An empty service whose grid starts at `t = 0`.
     pub fn new(plan: SamplePlan) -> Self {
+        Self::with_event_headroom(plan, EVENT_HEADROOM)
+    }
+
+    /// [`Self::new`] with a custom event-sample capacity multiplier
+    /// ([`EVENT_HEADROOM`] by default; see [`checked_event_headroom`]).
+    pub fn with_event_headroom(plan: SamplePlan, event_headroom: usize) -> Self {
         Self {
             plan,
             clock: SampleClock::new(0.0, plan.step()),
             channels: Vec::new(),
+            event_headroom: checked_event_headroom(event_headroom).unwrap_or(EVENT_HEADROOM),
         }
     }
 
@@ -108,9 +119,40 @@ impl MeasurementService {
         }
         self.channels.push(Some(Channel {
             signal,
-            ring: TraceBuf::with_window(window, self.clock.step()),
+            ring: TraceBuf::with_headroom(window, self.clock.step(), self.ring_headroom()),
         }));
         ChannelId(self.channels.len() - 1)
+    }
+
+    /// Ring capacity multiplier: event samples land between grid samples.
+    fn ring_headroom(&self) -> usize {
+        match self.plan {
+            SamplePlan::Every(_) => 1,
+            SamplePlan::EveryAndEvents(_) => self.event_headroom,
+        }
+    }
+
+    /// Event-sample capacity multiplier used by [`SamplePlan::EveryAndEvents`] rings.
+    pub fn event_headroom(&self) -> usize {
+        self.event_headroom
+    }
+
+    /// Resize every event-sampled ring for a new multiplier.
+    pub fn set_event_headroom(&mut self, event_headroom: usize) {
+        let event_headroom = checked_event_headroom(event_headroom).unwrap_or(EVENT_HEADROOM);
+        self.event_headroom = event_headroom;
+        if !matches!(self.plan, SamplePlan::EveryAndEvents(_)) {
+            return;
+        }
+        for c in self.channels.iter_mut().flatten() {
+            c.ring.set_headroom(event_headroom);
+        }
+    }
+
+    /// Signals whose rings no longer reach the left edge of the visible plot ending at `now`.
+    pub fn dropping_visible(&self, now: f64) -> impl Iterator<Item = &crate::signal::Signal> + '_ {
+        self.channels()
+            .filter_map(move |(_, c)| c.ring.drops_visible_history(now).then_some(&c.signal))
     }
 
     /// Watch `signal` with the default scope retention ([`TRACE_WINDOW`]).
@@ -348,7 +390,7 @@ mod tests {
         let mut svc = MeasurementService::new(SamplePlan::default());
         let a = svc.watch_default(sig("i(R1)"));
         let b = svc.watch_default(sig("v(vdd)"));
-        let mut want = TraceBuf::default_scope();
+        let mut want = TraceBuf::with_headroom(TRACE_WINDOW, SAMPLE_STEP, EVENT_HEADROOM);
         want.set_visible_window(1e-3);
         svc.set_visible_window(1e-3, 0.0);
         for id in [a, b] {
@@ -361,6 +403,80 @@ mod tests {
         let mut src = fake();
         src.t = want.sample_step();
         assert!(svc.on_step(&mut src, false).unwrap());
+    }
+
+    /// Event samples (every PWM edge, here 5 kHz) between the grid samples
+    /// must not evict history that is still inside the retention window.
+    #[test]
+    fn event_samples_do_not_evict_the_visible_window() {
+        let mut svc = MeasurementService::new(SamplePlan::default());
+        let id = svc.watch_default(sig("i(R1)"));
+        let mut src = fake();
+        let visible = crate::ring::DEFAULT_VISIBLE_WINDOW;
+        let end = 0.3;
+        let mut k = 0u32;
+        loop {
+            let t = f64::from(k) * 50e-6;
+            if t >= end {
+                break;
+            }
+            src.t = t;
+            svc.on_step(&mut src, false).unwrap();
+            if k.is_multiple_of(2) {
+                // A 5 kHz PWM: an edge every 100 us, 7 us off the grid.
+                src.t = t + 7e-6;
+                svc.record(&mut src).unwrap();
+            }
+            k += 1;
+        }
+        let ring = &svc.channel(id).unwrap().ring;
+        let first = ring.to_vec()[0].0;
+        let last = ring.last().unwrap().0;
+        assert!(first <= last - visible, "ring starts {first}, last {last}");
+        assert!(ring.len() <= ring.capacity());
+        assert!(!ring.drops_visible_history(last));
+    }
+
+    #[test]
+    fn a_tight_event_ring_reports_dropped_visible_history() {
+        let mut svc = MeasurementService::with_event_headroom(SamplePlan::default(), 1);
+        let id = svc.watch_default(sig("i(R1)"));
+        svc.set_visible_window(crate::ring::DEFAULT_VISIBLE_WINDOW, 0.0);
+        let mut src = fake();
+        let end = 0.3;
+        let mut k = 0u32;
+        loop {
+            let t = f64::from(k) * 50e-6;
+            if t >= end {
+                break;
+            }
+            src.t = t;
+            svc.on_step(&mut src, false).unwrap();
+            if k.is_multiple_of(2) {
+                src.t = t + 7e-6;
+                svc.record(&mut src).unwrap();
+            }
+            k += 1;
+        }
+        let last = svc.channel(id).unwrap().ring.last().unwrap().0;
+        assert!(svc.channel(id).unwrap().ring.drops_visible_history(last));
+        assert_eq!(svc.dropping_visible(last).count(), 1);
+    }
+
+    #[test]
+    fn event_headroom_names_the_setting_when_out_of_range() {
+        use crate::ring::{EVENT_HEADROOM, EVENT_HEADROOM_MAX, EVENT_HEADROOM_MIN, checked_event_headroom};
+        assert_eq!(checked_event_headroom(EVENT_HEADROOM).unwrap(), EVENT_HEADROOM);
+        assert_eq!(checked_event_headroom(EVENT_HEADROOM_MIN).unwrap(), 1);
+        assert_eq!(checked_event_headroom(EVENT_HEADROOM_MAX).unwrap(), EVENT_HEADROOM_MAX);
+        for bad in [0_usize, EVENT_HEADROOM_MAX + 1] {
+            let err = checked_event_headroom(bad).unwrap_err();
+            assert!(err.contains("[scope] event_headroom"), "{err}");
+            assert!(err.contains(&bad.to_string()), "{err}");
+        }
+        // Out of range falls back to the default rather than panicking.
+        let svc = MeasurementService::with_event_headroom(SamplePlan::default(), 0);
+        assert_eq!(svc.event_headroom(), EVENT_HEADROOM);
     }
 
     #[test]

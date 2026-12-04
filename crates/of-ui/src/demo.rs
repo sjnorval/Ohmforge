@@ -152,7 +152,7 @@ impl OhmforgeDemo {
         };
         let mut demo = Self {
             kind: DemoKind::Blink,
-            session: LiveSession::start(DemoKind::Blink),
+            session: LiveSession::start_with(DemoKind::Blink, prefs.scope.event_headroom()),
             monitor,
             serial_panel: SerialMonitorPanel::default(),
             uart_cursor: 0,
@@ -1479,10 +1479,9 @@ impl OhmforgeDemo {
     /// Warnings and errors from the loaded circuit, latched for the status
     /// strip (so nothing pops in and out per frame), and logged as they
     /// appear and clear.
-    fn update_status(&mut self, snap: &Snapshot) {
-        let status = snap.supply_status;
+    fn status_messages(&self, snap: &Snapshot) -> Vec<Message> {
         let mut current = Vec::new();
-        if let Some(warn) = supply::rating_warning(&status, &self.supply, &self.rail) {
+        if let Some(warn) = supply::rating_warning(&snap.supply_status, &self.supply, &self.rail) {
             current.push(Message::warning(Source::Psu, warn));
         }
         // `booting` is the worker's placeholder while it builds the first sim, not an error.
@@ -1492,6 +1491,14 @@ impl OhmforgeDemo {
                 format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
             ));
         }
+        if let Some(warn) = snap.scope_warning.as_ref() {
+            current.push(Message::warning(Source::Meters, warn.clone()));
+        }
+        current
+    }
+
+    fn update_status(&mut self, snap: &Snapshot) {
+        let current = self.status_messages(snap);
         // Only the selected demo's own snapshots speak: the first ones
         // after a switch still carry the previous demo's supply.
         if snap.kind == self.kind && !snap.booting {
@@ -1609,6 +1616,9 @@ impl OhmforgeDemo {
                     Source::Engine,
                     format!("Simulation paused: {error}. Change a setting or press Reset to rebuild."),
                 ));
+            }
+            if let Some(warn) = view_snap.scope_warning.as_ref() {
+                shown.push(Message::warning(Source::Meters, warn.clone()));
             }
             let mut strip = StatusLog::default();
             strip.update(0.0, &shown);
