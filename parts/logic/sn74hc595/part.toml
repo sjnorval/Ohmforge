@@ -16,9 +16,11 @@
 #   4.5 and 6 V: RCLK→QA..QH tpd 50/17/14 ns, SRCLK→QH' 50/17/14 ns, tt
 #   28/8/6 ns; ten 40/15/13 ns and tdis 42/23/20 ns through the enable path.
 # - Cpd 400 pF for the package (no load), interpreted as the supply charge
-#   per SRCLK/RCLK cycle (clocks tied, SER toggling every clock) over VCC;
-#   the clock tree's internal charge cpd_clk is that less what the nine
-#   output stages' crowbar draws (see the datasheet test).
+#   per SRCLK/RCLK cycle (clocks tied, SER toggling every clock) over VCC,
+#   TI's procedure for outputs switching from one clock (SCAA035B); the
+#   clock tree's internal charge cpd_clk is that less what the nine output
+#   stages draw (crowbar and their own nodes: 109 pF, converged at any
+#   tolerance and integration method; see the datasheet test).
 # - Ci 3 pF per input. Static ICC 0 (only an 8 uA maximum at 6 V is given).
 # - Clamp diodes on every input and output to both rails: assumed values
 #   (is 1e-14 A, rs 5 ohm); the datasheet gives only the ±20 mA rating.
@@ -152,7 +154,7 @@ tq_a = { typ = 0.01e-9, unit = "s", note = "gate-drive edge scale (fit at its fl
 tq_c = { typ = 0.390e-9, unit = "s" }
 ci = { typ = 3e-12, unit = "F", note = "input capacitance" }
 cpd_out = { typ = 0.0, unit = "F", note = "internal charge per output rising edge" }
-cpd_clk = { typ = 300e-12, unit = "F", note = "clock-tree charge per SRCLK rising edge (Cpd less the outputs' crowbar)" }
+cpd_clk = { typ = 289e-12, unit = "F", note = "clock-tree charge per SRCLK rising edge (Cpd less the output stages' 109 pF)" }
 clamp_is = { typ = 1e-14, unit = "A", note = "assumed" }
 clamp_rs = { typ = 5.0, unit = "Ω", note = "assumed" }
 
