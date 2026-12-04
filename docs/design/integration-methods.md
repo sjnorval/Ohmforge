@@ -1,6 +1,6 @@
 # Integration methods: trapezoidal, Gear-2 and TR-BDF2
 
-Status: implemented on `feat/b2-i2c` (#121, in review). TR-BDF2 is the default for sessions, circuit files and the desktop demos; trapezoidal and Gear-2 stay selectable.
+Status: implemented on `main` via #121. TR-BDF2 is the default for sessions, circuit files and the desktop demos; trapezoidal and Gear-2 stay selectable.
 Date: 2026-12-04.
 Licence: CC-BY-SA-4.0, like the other docs.
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §4 (analog engine, companion models and step control); [`engine-components.md`](engine-components.md) (sessions and circuit files); [`AGENTS.md`](../../AGENTS.md) (“Transient”, the solver summary); code in `crates/of-analog/src/integrate.rs` (`Method`, `Integrator`) and `crates/of-analog/src/analysis/tran.rs` (`Stepper`).
