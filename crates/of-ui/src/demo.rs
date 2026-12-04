@@ -3617,6 +3617,19 @@ mod render_tests {
         );
     }
 
+    /// Fail only when simulated time has stopped moving, not when a slow
+    /// runner takes a long wall time to advance a little sim time.
+    fn assert_sim_advancing(last_time: &mut f64, last_progress: &mut std::time::Instant, now: f64) {
+        if now > *last_time {
+            *last_time = now;
+            *last_progress = std::time::Instant::now();
+        }
+        assert!(
+            last_progress.elapsed().as_secs() < 60,
+            "simulation stalled: live time has not advanced for 60 s (last t={last_time})"
+        );
+    }
+
     /// UART and logic panels are part of the circuit view: they must show
     /// the pinned moment, not keep scrolling with the live simulation.
     #[test]
@@ -3638,14 +3651,25 @@ mod render_tests {
             out.textures_delta.clear();
             painted_text(&out.shapes)
         };
-        let started = std::time::Instant::now();
         app.select(DemoKind::Clock555);
+        let mut last_time = app.session.snapshot().time;
+        let mut last_progress = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
-            if app.session.snapshot().uart.len() >= 8 && app.snapshots.len() >= 2 {
+            let live = app.session.snapshot();
+            if live.uart.len() >= 8 && app.snapshots.len() >= 2 {
                 break;
             }
-            assert!(started.elapsed().as_secs() < 40, "clock demo produced no UART");
+            // The greeting is printed after a 2 ms rail wait; two snapshots
+            // are taken on egui time once the worker has finished booting.
+            // Cap sim time so a running demo that never prints still fails.
+            assert!(
+                live.time < 2.0,
+                "clock demo produced no UART within 2 s of sim time (uart {}, snapshots {})",
+                live.uart.len(),
+                app.snapshots.len()
+            );
+            assert_sim_advancing(&mut last_time, &mut last_progress, live.time);
             std::thread::sleep(Duration::from_millis(5));
         }
         app.log(Level::Info, Source::Ui, "Serial pin", None);
@@ -3657,8 +3681,9 @@ mod render_tests {
         let before = stored.snap.uart.len();
         // The firmware prints once per 100 ms gate of sim time, so judge the
         // wait in sim time: a loaded runner can simulate at 0.002x real time.
-        // The wall-clock limit only catches a stalled simulation.
-        let waited = std::time::Instant::now();
+        // Fail only if simulated time itself stops advancing.
+        let mut last_time = app.session.snapshot().time;
+        let mut last_progress = std::time::Instant::now();
         loop {
             frame(&mut app, Vec::new());
             let live = app.session.snapshot();
@@ -3669,7 +3694,7 @@ mod render_tests {
                 live.time - stored.snap.time < 0.5,
                 "UART did not grow within 0.5 s of sim time past the snapshot"
             );
-            assert!(waited.elapsed().as_secs() < 300, "simulation stalled before UART grew");
+            assert_sim_advancing(&mut last_time, &mut last_progress, live.time);
             std::thread::sleep(Duration::from_millis(5));
         }
         app.console.select(id);
