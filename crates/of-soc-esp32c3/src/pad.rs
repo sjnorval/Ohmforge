@@ -180,4 +180,34 @@ mod tests {
         let (hs, ls) = pin_legs(both);
         assert!((hs - R_PULL).abs() < 1e-9 && (ls - R_PULL).abs() < 1e-9);
     }
+
+    /// The ESP32-C3 datasheet (v2.5, Table 5-4) allows at most 50 nA of
+    /// input current at 3.3 V; a reverse-biased clamp is one diode's
+    /// saturation current plus the solver's 1 pS gmin across the junction,
+    /// a few picoamps. Driven high, driven low or floating, at normal pin
+    /// levels the clamps must stay far below the datasheet's limit.
+    #[test]
+    fn reverse_biased_clamps_leak_only_picoamps() {
+        use of_analog::analysis::operating_point;
+        use of_analog::devices::{SourceValue, VoltageSource};
+        use of_analog::{GROUND, Options};
+        for out in [PinOut::driven(true, 2), PinOut::driven(false, 2), PinOut::HIZ] {
+            let mut c = Circuit::new();
+            let vdd = c.node("vdd");
+            let pad = c.node("pad");
+            c.add(VoltageSource::new("vsup", vdd, GROUND, SourceValue::dc(3.3)))
+                .unwrap();
+            add_pin_drivers(&mut c, "U1", 4, pad, vdd, GROUND, out).unwrap();
+            add_pin_clamps(&mut c, "U1", 4, pad, vdd, GROUND).unwrap();
+            let op = operating_point(&mut c, &Options::default()).unwrap();
+            let v = op.get("v(pad)").unwrap();
+            let (up, down) = clamp_names("U1", 4);
+            for name in [up, down] {
+                let i = op
+                    .get(&format!("i({name})"))
+                    .unwrap_or_else(|| panic!("no i({name}) in {:?}", op.names));
+                assert!(i.abs() < 10e-12, "{out:?}: pad at {v} V, {name} carries {i:e} A");
+            }
+        }
+    }
 }
