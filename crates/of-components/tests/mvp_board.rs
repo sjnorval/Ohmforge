@@ -50,7 +50,7 @@ fn mvp_board_from_parts_matches_ngspice() {
     let mut warnings = Vec::new();
     add_deck(&mut b.circuit, &stim, &BuildEnv::default(), &mut warnings).unwrap();
     let opts = Options {
-        trtol: 1.0,
+        trtol: Some(1.0),
         reltol: 1e-4,
         ..Options::default()
     };

@@ -29,8 +29,9 @@ pub struct Options {
     pub itl2: usize,
     /// Newton iteration limit per transient time point.
     pub itl4: usize,
-    /// Truncation-error tolerance factor (larger allows bigger steps).
-    pub trtol: f64,
+    /// Truncation-error tolerance factor (larger allows bigger steps);
+    /// `None` takes the method's default, [`Options::trtol`].
+    pub trtol: Option<f64>,
     /// Integration method.
     pub method: Method,
     /// Largest Newton step for node voltages in the damped-Newton fallback (V).
@@ -49,7 +50,7 @@ impl Default for Options {
             itl1: 100,
             itl2: 50,
             itl4: 10,
-            trtol: 7.0,
+            trtol: None,
             method: Method::Trapezoidal,
             damping_step: 0.5,
             gmin_steps: 10,
@@ -58,6 +59,21 @@ impl Default for Options {
 }
 
 impl Options {
+    /// The truncation-error factor in use: the one set, else SPICE's 7 for
+    /// trapezoidal and Gear-2 and 1 for TR-BDF2. SPICE's 7 lets a step's
+    /// estimated error reach seven times the tolerance; trapezoidal errors
+    /// alternate in sign and largely cancel, so that holds edges close
+    /// (see `docs/design/integration-methods.md`). TR-BDF2's BDF2 stage
+    /// damps, so its errors keep their sign and add up along an edge: at 7
+    /// its 74HC595 edges are up to 2 % late against the converged reference,
+    /// at 1 every measured edge is within 1 % and closer than trapezoidal's.
+    pub fn trtol(&self) -> f64 {
+        self.trtol.unwrap_or(match self.method {
+            Method::TrBdf2 => 1.0,
+            Method::Trapezoidal | Method::Gear2 => 7.0,
+        })
+    }
+
     /// Apply `.options` values from a netlist (unknown keys are ignored).
     pub fn apply(&mut self, opts: &std::collections::BTreeMap<String, f64>) {
         for (k, &v) in opts {
@@ -69,8 +85,14 @@ impl Options {
                 "itl1" => self.itl1 = v as usize,
                 "itl2" => self.itl2 = v as usize,
                 "itl4" => self.itl4 = v as usize,
-                "trtol" => self.trtol = v,
-                "method" => self.method = if v == 2.0 { Method::Gear2 } else { Method::Trapezoidal },
+                "trtol" => self.trtol = Some(v),
+                "method" => {
+                    self.method = match v as i64 {
+                        2 => Method::Gear2,
+                        3 => Method::TrBdf2,
+                        _ => Method::Trapezoidal,
+                    }
+                }
                 _ => {}
             }
         }

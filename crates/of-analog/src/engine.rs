@@ -739,4 +739,65 @@ mod tests {
             }
         }
     }
+
+    /// Under Gear-2 and TR-BDF2 a step reads the states two points back
+    /// (TR-BDF2's BDF2 stage: its stage point and the step's start), so the
+    /// re-evaluated device currents need that history too: a capacitor with
+    /// ESR (an internal node) charging through 1 kΩ must draw at its plate
+    /// what the resistor delivers, and nothing may be left at its internal
+    /// node (the pins sum to zero).
+    #[test]
+    fn l_stable_device_currents_keep_kcl_on_a_charging_capacitor() {
+        for method in [Method::Gear2, Method::TrBdf2] {
+            kcl_on_a_charging_capacitor(method);
+        }
+    }
+
+    fn kcl_on_a_charging_capacitor(method: Method) {
+        let mut ckt = Circuit::new();
+        let src = ckt.node("src");
+        let out = ckt.node("out");
+        ckt.add(PinDriver::new("drv", src, GROUND, 0.0, 1e-3)).unwrap();
+        ckt.add(Resistor::new("r1", src, out, 1_000.0)).unwrap();
+        ckt.add(Capacitor::new("c1", out, GROUND, 1e-6, None).with_parasitics(0.5, 0.0))
+            .unwrap();
+        let mut eng = AnalogEngine::new(
+            "analog",
+            ckt,
+            Options {
+                method,
+                ..Options::default()
+            },
+            EngineConfig {
+                max_step: 20e-6,
+                ..EngineConfig::default()
+            },
+        )
+        .unwrap();
+        eng.set("drv", "v", 5.0).unwrap();
+        let mut k = Kernel::new(SimTime::from_us(50));
+        let id = k.add_engine(Box::new(eng));
+        for step in 1..=10u64 {
+            // RC = 1 ms: still charging, about 5 mA down to 3 mA.
+            k.run_until(SimTime::from_us(50 * step)).unwrap();
+            let eng = k.engine_as::<AnalogEngine>(id).unwrap();
+            let cur = eng.device_currents(&|n| n == "c1" || n == "r1");
+            let at = |dev: &str, node: &str| {
+                cur.iter()
+                    .find(|(d, _)| d == dev)
+                    .and_then(|(_, c)| c.iter().find(|(n, _)| n == node))
+                    .map_or(0.0, |(_, i)| *i)
+            };
+            let (into_c, from_r, back) = (at("c1", "out"), -at("r1", "out"), at("c1", "0"));
+            assert!(into_c > 1e-3, "{method:?} step {step}: capacitor current {into_c}");
+            assert!(
+                (into_c - from_r).abs() < 1e-9 * from_r,
+                "{method:?} step {step}: c1 {into_c} vs r1 {from_r}"
+            );
+            assert!(
+                (into_c + back).abs() < 1e-9 * into_c,
+                "{method:?} step {step}: c1 pins {into_c} and {back}"
+            );
+        }
+    }
 }

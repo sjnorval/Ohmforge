@@ -1,5 +1,5 @@
-//! `[sim] method` picks the analog integration method: `"trapezoidal"`
-//! (the default, left out when saved) or `"gear2"`.
+//! `[sim] method` picks the analog integration method: `"trbdf2"`
+//! (the default, left out when saved), `"gear2"` or `"trapezoidal"`.
 
 use of_circuit::{SimMethod, parse, same_content, save};
 
@@ -11,23 +11,32 @@ fn with_sim(sim: &str) -> String {
 }
 
 #[test]
-fn the_default_is_trapezoidal_and_is_not_written() {
+fn the_default_is_trbdf2_and_is_not_written() {
     let f = parse(&with_sim("")).unwrap();
-    assert_eq!(f.sim.method, SimMethod::Trapezoidal);
-    let f = parse(&with_sim("[sim]\nmethod = \"trapezoidal\"\nseed = 2\n")).unwrap();
-    assert_eq!(f.sim.method, SimMethod::Trapezoidal);
+    assert_eq!(f.sim.method, SimMethod::TrBdf2);
+    let f = parse(&with_sim("[sim]\nmethod = \"trbdf2\"\nseed = 2\n")).unwrap();
+    assert_eq!(f.sim.method, SimMethod::TrBdf2);
     let text = save(&f);
     assert!(text.contains("[sim]\nseed = 2\n") && !text.contains("method"), "{text}");
 }
 
 #[test]
 fn gear2_survives_save_and_reload() {
-    let a = parse(&with_sim("[sim]\nmax_step = 1e-5\nmethod = \"gear2\"\n")).unwrap();
+    let a = parse(&with_sim("[sim]\nmethod = \"gear2\"\n")).unwrap();
     assert_eq!(a.sim.method, SimMethod::Gear2);
     let text = save(&a);
-    assert!(text.contains("max_step = 1e-5\nmethod = \"gear2\"\n"), "{text}");
+    assert!(text.contains("method = \"gear2\"\n"), "{text}");
+    assert_eq!(parse(&text).unwrap().sim.method, SimMethod::Gear2);
+}
+
+#[test]
+fn trapezoidal_survives_save_and_reload() {
+    let a = parse(&with_sim("[sim]\nmax_step = 1e-5\nmethod = \"trapezoidal\"\n")).unwrap();
+    assert_eq!(a.sim.method, SimMethod::Trapezoidal);
+    let text = save(&a);
+    assert!(text.contains("max_step = 1e-5\nmethod = \"trapezoidal\"\n"), "{text}");
     let b = parse(&text).unwrap();
-    assert_eq!(b.sim.method, SimMethod::Gear2);
+    assert_eq!(b.sim.method, SimMethod::Trapezoidal);
     assert!(same_content(&a, &b));
     assert_eq!(save(&b), text, "stable");
     // `same_content` tells the methods apart.

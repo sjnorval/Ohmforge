@@ -25,6 +25,7 @@ fn params(max_iter: usize, init: bool, src: f64, diag: f64, tran: Option<TranSpe
         load,
         max_iter,
         damping: None,
+        lu_tag: None,
     }
 }
 

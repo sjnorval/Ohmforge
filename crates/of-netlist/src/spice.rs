@@ -308,7 +308,7 @@ pub struct Deck {
     /// Analyses in card order.
     pub analyses: Vec<Analysis>,
     /// `.options` values (flags are stored as 1.0); `method=gear` is stored
-    /// as `method` = 2.0, `method=trap` as 1.0.
+    /// as `method` = 2.0, `method=trbdf2` as 3.0, `method=trap` as 1.0.
     pub options: BTreeMap<String, f64>,
     /// `.ic v(node)=value` initial conditions.
     pub initial_conditions: BTreeMap<String, f64>,
@@ -840,6 +840,7 @@ fn parse_directive(card: &Card, params: &BTreeMap<String, f64>, deck: &mut Deck)
                     })?;
                     let v = match (key.as_str(), raw.as_str()) {
                         ("method", "gear") => 2.0,
+                        ("method", "trbdf2" | "tr-bdf2") => 3.0,
                         ("method", "trap" | "trapezoidal") => 1.0,
                         _ => value_of(raw, params, line)?,
                     };

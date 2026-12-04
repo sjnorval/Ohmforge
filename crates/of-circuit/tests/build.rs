@@ -230,14 +230,14 @@ fn sim_method_reaches_the_session_config() {
     use of_engine::Method;
 
     let f = parse(LED).unwrap();
-    assert_eq!(session_config(&f).method, Method::Trapezoidal);
+    assert_eq!(session_config(&f).method, Method::TrBdf2);
     let src = LED.replace(
         "[circuit]\nname = \"LED\"\n",
-        "[circuit]\nname = \"LED\"\n\n[sim]\nmethod = \"gear2\"\n",
+        "[circuit]\nname = \"LED\"\n\n[sim]\nmethod = \"trapezoidal\"\n",
     );
     let f = parse(&src).unwrap();
-    assert_eq!(session_config(&f).method, Method::Gear2);
-    // And it builds and holds the operating point under Gear-2.
+    assert_eq!(session_config(&f).method, Method::Trapezoidal);
+    // And it builds and holds the operating point under the trapezoidal rule.
     let mut b = build(&src, &f, &parts(), &registry(), &EmbeddedResolver::new()).unwrap();
     let v0 = b.session.value("v(anode)").unwrap();
     b.session.run_until(SimTime::from_ms(1)).unwrap();

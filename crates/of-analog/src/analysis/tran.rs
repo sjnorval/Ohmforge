@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::circuit::{Circuit, LoadParams, Mode, TranSpec};
-use crate::integrate::{Integrator, Method, States};
+use crate::integrate::{GAMMA, Integrator, Method, States, TRBDF2_ERROR};
 use crate::results::{TranStats, Waveforms};
 
 use super::dc::solve_op;
@@ -102,9 +102,31 @@ fn truncation_step(integ: &Integrator, t_new: f64, states: &States, hist: &VecDe
         let volt_tol = opts.abstol + opts.reltol * i0.abs().max(i1.abs());
         let charge_tol = opts.reltol * q0.abs().max(q1.abs()).max(CHGTOL) / integ.h;
         let tol = volt_tol.max(charge_tol);
-        let del = opts.trtol * tol / opts.abstol.max(factor * dd[0].abs());
+        let del = opts.trtol() * tol / opts.abstol.max(factor * dd[0].abs());
         let step = if order == 2 { del.sqrt() } else { del };
         best = best.min(step);
+    }
+    best
+}
+
+/// [`truncation_step`] for a TR-BDF2 step of `h`: Bank et al.'s estimate
+/// from the derivatives at the step's start (`start`), its trapezoidal
+/// stage (`stage`) and its end (`end`). Their second divided difference
+/// over `t`, `t + GAMMA h`, `t + h` is `q''' / 2`, so the estimate needs no
+/// history and holds on the first step after a corner. The error is put in
+/// [`truncation_step`]'s (SPICE's) terms, the third divided difference
+/// `q''' / 6`, so `trtol` means the same for every method.
+fn truncation_step_trbdf2(h: f64, start: &[f64], stage: &[f64], end: &[f64], charges: &[bool], opts: &Options) -> f64 {
+    let g = GAMMA;
+    let mut best = f64::INFINITY;
+    for (k, _) in charges.iter().enumerate().filter(|(_, c)| **c) {
+        let (f0, fg, f1) = (start[k + 1], stage[k + 1], end[k + 1]);
+        let q3 = 2.0 * (f0 / g - fg / (g * (1.0 - g)) + f1 / (1.0 - g)) / (h * h);
+        let volt_tol = opts.abstol + opts.reltol * f0.abs().max(f1.abs());
+        let charge_tol = opts.reltol * start[k].abs().max(end[k].abs()).max(CHGTOL) / h;
+        let tol = volt_tol.max(charge_tol);
+        let del = opts.trtol() * tol / opts.abstol.max(-TRBDF2_ERROR * (q3 / 6.0).abs());
+        best = best.min(del.sqrt());
     }
     best
 }
@@ -190,6 +212,10 @@ pub(crate) struct Stepper {
     prev_integ: Option<Integrator>,
     /// And the one before that.
     prev2_integ: Option<Integrator>,
+    /// The states two points before the last accepted one: a Gear-2 step
+    /// reads them (`States::prev2` while it was solved), and `rotate`
+    /// drops them, so re-evaluating that step needs this copy.
+    q_before_prev2: Vec<f64>,
 }
 
 /// Earlier steps and weights for reading currents out of a trapezoidal run.
@@ -273,7 +299,9 @@ impl Stepper {
             last_integ: None,
             prev_integ: None,
             prev2_integ: None,
+            q_before_prev2: Vec::new(),
         };
+        st.q_before_prev2.clone_from(&st.states.prev2);
         st.bp = st.next_bp(ckt);
         Ok(st)
     }
@@ -292,6 +320,7 @@ impl Stepper {
                 // before it in `prev2`: undo that.
                 s.now.clone_from(&self.states.prev);
                 s.prev.clone_from(&self.states.prev2);
+                s.prev2.clone_from(&self.q_before_prev2);
                 (load_params(Mode::Tran, self.t, self.tran), integ)
             }
             None => {
@@ -469,6 +498,7 @@ impl Stepper {
                 load,
                 max_iter: 4 * opts.itl4,
                 damping: Some(opts.damping_step),
+                lu_tag: None,
             }
         };
         self.x_new.copy_from_slice(x_pred);
@@ -557,10 +587,17 @@ impl Stepper {
             self.h = (0.1 * self.h.min(self.bp - self.t)).max(10.0 * h_min);
         }
         let mut clip: Option<f64> = None;
+        // A TR-BDF2 step's trapezoidal stage moves `prev`/`prev2` to the
+        // stage point; a retried step puts them back first.
+        let mut staged: Option<(Vec<f64>, Vec<f64>)> = None;
         let mut redo = 0;
         let mut sw_redo = 0;
         let h0 = self.h;
         loop {
+            if let Some((p, p2)) = staged.take() {
+                self.states.prev = p;
+                self.states.prev2 = p2;
+            }
             let mut h = self.h.min(self.max_step);
             let h_free = h;
             let mut hit = false;
@@ -580,7 +617,6 @@ impl Stepper {
                 hit = false;
                 at_target = true;
             }
-            let integ = Integrator::new(opts.method, self.order, h, self.h_prev);
             let t_new = if hit {
                 bp
             } else if at_target {
@@ -589,13 +625,65 @@ impl Stepper {
                 t + h
             };
             let k_pred = (self.order as usize).min(self.hist.len() - 1);
-            let x_pred = predict(&self.hist, k_pred, t_new);
+            let integ = if opts.method == Method::TrBdf2 && self.order == 2 {
+                // Trapezoidal stage to t + GAMMA h.
+                let h1 = GAMMA * h;
+                let t_g = t + h1;
+                let tr = Integrator::new(Method::Trapezoidal, 2, h1, self.h_prev);
+                self.x_new.copy_from_slice(&predict(&self.hist, k_pred, t_g));
+                self.x_new[0] = 0.0;
+                let p = NrParams {
+                    load: load_params(Mode::Tran, t_g, self.tran),
+                    max_iter: opts.itl4,
+                    damping: None,
+                    // Both stages share the coefficient 2 / (GAMMA h): one
+                    // factorisation can serve several stages and steps.
+                    lu_tag: Some(tr.ag0),
+                };
+                match newton(ckt, &mut self.x_new, &mut self.states, &tr, opts, p) {
+                    NrOutcome::Converged(k) => self.stats.newton_iterations += k,
+                    NrOutcome::Singular(v) => return Err(singular_error(ckt, Some(v))),
+                    NrOutcome::NoConvergence => {
+                        self.stats.newton_iterations += opts.itl4;
+                        self.stats.rejected_newton += 1;
+                        // Backward Euler from here, as after any failed step.
+                        self.h = h / 8.0;
+                        self.order = 1;
+                        if self.h < h_min {
+                            return Err(AnalysisError::TimestepTooSmall {
+                                time: t,
+                                reason: "Newton did not converge".into(),
+                            });
+                        }
+                        continue;
+                    }
+                }
+                // BDF2 stage from t and the stage point: `prev2` is the
+                // step's start, `prev` the stage.
+                let stage = self.states.now.clone();
+                let start = std::mem::replace(&mut self.states.prev, stage);
+                let before = std::mem::replace(&mut self.states.prev2, start);
+                staged = Some((self.states.prev2.clone(), before));
+                Integrator::new(Method::TrBdf2, 2, h - h1, h1)
+            } else {
+                Integrator::new(opts.method, self.order, h, self.h_prev)
+            };
+            let x_pred = match &staged {
+                // The BDF2 stage starts from the line through the step's
+                // start and its stage point: fresher than the history.
+                Some(_) => {
+                    let r = (t_new - t) / (GAMMA * h) - 1.0;
+                    self.x_new.iter().zip(&self.x).map(|(g, s)| g + r * (g - s)).collect()
+                }
+                None => predict(&self.hist, k_pred, t_new),
+            };
             self.x_new.copy_from_slice(&x_pred);
             self.x_new[0] = 0.0;
             let p = NrParams {
                 load: load_params(Mode::Tran, t_new, self.tran),
                 max_iter: opts.itl4,
                 damping: None,
+                lu_tag: staged.is_some().then_some(integ.ag0),
             };
             match newton(ckt, &mut self.x_new, &mut self.states, &integ, opts, p) {
                 NrOutcome::Converged(k) => {
@@ -638,8 +726,45 @@ impl Stepper {
 
             // Charge-based truncation error (SPICE CKTterr), skipped on the
             // first step after a breakpoint where there is no usable history.
+            // A TR-BDF2 step's `prev` is its stage point; switches compare
+            // their state with the step's start, so put that back while they
+            // are asked.
+            let start_prev = |st: &mut States, staged: &mut Option<(Vec<f64>, Vec<f64>)>| {
+                if let Some((p, _)) = staged.as_mut() {
+                    std::mem::swap(&mut st.prev, p);
+                }
+            };
+            start_prev(&mut self.states, &mut staged);
+            let switched = ckt
+                .devices()
+                .any(|d| d.state_crossing(&self.x, &self.x_new, &self.states).is_some());
+            start_prev(&mut self.states, &mut staged);
             let mut h_lte = f64::INFINITY;
-            if self.hist.len() > self.order as usize {
+            if staged.is_some() && switched {
+                // A switch flipped inside the step: the error estimate
+                // spans the jump, and the switch handling below cuts the
+                // step at the flip and restarts the history there.
+            } else if staged.is_some() {
+                h_lte = truncation_step_trbdf2(
+                    h,
+                    &self.states.prev2,
+                    &self.states.prev,
+                    &self.states.now,
+                    &self.states.charges,
+                    opts,
+                );
+                if h_lte < 0.9 * h {
+                    self.stats.rejected_lte += 1;
+                    self.h = h_lte.max(h / 8.0);
+                    if self.h < h_min {
+                        return Err(AnalysisError::TimestepTooSmall {
+                            time: t,
+                            reason: "truncation error above tolerance".into(),
+                        });
+                    }
+                    continue;
+                }
+            } else if self.hist.len() > self.order as usize {
                 h_lte = truncation_step(&integ, t_new, &self.states, &self.hist, opts);
                 if h_lte < 0.9 * h {
                     self.stats.rejected_lte += 1;
@@ -678,6 +803,7 @@ impl Stepper {
             // over all of it, so redo the step to end within `sw_res` after
             // the control crossed its threshold (independent of max_step).
             let mut flipped = false;
+            start_prev(&mut self.states, &mut staged);
             if fired != Some(usize::MAX) {
                 let sw_res = (1e-4 * self.max_step).max(10.0 * h_min);
                 for d in ckt.devices() {
@@ -697,6 +823,7 @@ impl Stepper {
                     }
                 }
             }
+            start_prev(&mut self.states, &mut staged);
             if fired == Some(usize::MAX) {
                 redo += 1;
                 self.h = h;
@@ -722,11 +849,13 @@ impl Stepper {
             self.prev2_integ = self.prev_integ;
             self.prev_integ = self.last_integ;
             self.last_integ = Some(integ);
+            self.q_before_prev2.clone_from(&self.states.prev2);
             self.states.rotate();
             self.x.copy_from_slice(&self.x_new);
             self.stats.accepted += 1;
             self.quiescent = quiet;
-            self.h_prev = h;
+            // A TR-BDF2 step was last solved as its BDF2 stage.
+            self.h_prev = integ.h;
             let mut h_next = (2.0 * h).min(h_lte);
             let end = if hit {
                 self.stats.breakpoints += 1;
@@ -757,8 +886,10 @@ impl Stepper {
             while self.hist.len() > 4 {
                 self.hist.pop_front();
             }
-            // Second order needs three history points for its error estimate.
-            self.order = if self.hist.len() >= 3 { 2 } else { 1 };
+            // Second order needs three history points for its error estimate;
+            // TR-BDF2's needs none, only a backward Euler step after a corner.
+            let need = if opts.method == Method::TrBdf2 { 2 } else { 3 };
+            self.order = if self.hist.len() >= need { 2 } else { 1 };
             self.h = h_next;
             self.fired = all;
             return Ok(match fired {
@@ -838,5 +969,91 @@ mod tests {
         // The run carries on normally from there.
         st.step(&mut b.circuit, &b.options, 16e-3, &[], 0.0).unwrap();
         assert!(st.t > t);
+    }
+
+    /// `v(out)` minus the exact `1 - exp(-t / tau)` at every accepted step of
+    /// a 1 V step into R1-C1 (`tau`), run to `t_end` at steps of `h` (the
+    /// error control is switched off with a huge `trtol`).
+    fn rc_errors(method: &str, tau: f64, h: f64, t_end: f64) -> Vec<(f64, f64)> {
+        let deck = of_netlist::spice::parse_str(&format!(
+            "rc\nV1 in 0 DC 1\nR1 in out 1k\nC1 out 0 {c} IC=0\n.options trtol=1e12 method={method}\n.tran {h} {t_end} 0 {h} uic\n.end\n",
+            c = tau / 1e3
+        ))
+        .unwrap();
+        let mut b = crate::netlist::build(&deck).unwrap();
+        let req = b.tran_request(&b.analyses[0]).unwrap();
+        let mut st = Stepper::start(&mut b.circuit, &b.options, &req, t_end).unwrap();
+        let out = b.circuit.find_node("out").unwrap();
+        let mut errs = Vec::new();
+        while st.t < t_end - st.min_slice() {
+            st.step(&mut b.circuit, &b.options, t_end, &[], 0.0).unwrap();
+            errs.push((st.t, st.x[out] - (1.0 - (-st.t / tau).exp())));
+        }
+        errs
+    }
+
+    /// TR-BDF2 on an RC step: the error at a fixed time falls four-fold
+    /// when the step halves (second order) and keeps one sign from step to
+    /// step (no flips). With the step 20 time constants long the start-up error dies
+    /// within a few steps (L-stability), where the trapezoidal rule's
+    /// flips sign every step and barely shrinks.
+    #[test]
+    fn trbdf2_is_second_order_and_does_not_ring() {
+        let at = |h: f64| rc_errors("trbdf2", 1e-3, h, 2e-3).last().unwrap().1;
+        let (e1, e2, e3) = (at(40e-6), at(20e-6), at(10e-6));
+        for (a, b) in [(e1, e2), (e2, e3)] {
+            assert!((3.5..4.5).contains(&(a / b)), "order: {e1:e} {e2:e} {e3:e}");
+        }
+        // Smooth, not ringing: the start-up steps' error (backward Euler
+        // after the corner) crosses zero once into the method's own.
+        let e = rc_errors("trbdf2", 1e-3, 20e-6, 2e-3);
+        let flips = e.windows(2).filter(|w| w[0].1 * w[1].1 < 0.0).count();
+        assert!(flips <= 1, "{flips} sign changes: {e:?}");
+        // Settled error after 10 steps of 20 us on a 1 us RC.
+        let residue = |method: &str| rc_errors(method, 1e-6, 20e-6, 1e-3)[12].1.abs();
+        assert!(residue("trbdf2") < 1e-9, "trbdf2 {:e}", residue("trbdf2"));
+        assert!(residue("trap") > 1e-3, "trap {:e}", residue("trap"));
+    }
+
+    /// TR-BDF2's two stages share one Jacobian scale (`2 / (GAMMA h)`), so
+    /// at a steady step its Newton solves reuse one factorisation (modified
+    /// Newton) for most iterations, and a diode circuit stays as close to a
+    /// much tighter Newton tolerance's waveform as plain Newton does (0.2 mV
+    /// here; a remainder of a tenth of the tolerance per step gave 0.8 mV).
+    #[test]
+    fn trbdf2_reuses_its_factorisation() {
+        let run = |reltol: &str| {
+            let deck = of_netlist::spice::parse_str(&format!(
+                "rect\nV1 in 0 SIN(0 2 1k)\nR1 in out 1k\nD1 out 0 dm\nC1 out 0 100n\n.model dm D(is=1e-14)\n\
+                 .options method=trbdf2 reltol={reltol}\n.tran 5u 2m 0 5u\n.end\n"
+            ))
+            .unwrap();
+            let mut b = crate::netlist::build(&deck).unwrap();
+            let req = b.tran_request(&b.analyses[0]).unwrap();
+            let mut st = Stepper::start(&mut b.circuit, &b.options, &req, 2e-3).unwrap();
+            let out = b.circuit.find_node("out").unwrap();
+            let mut v = Vec::new();
+            while st.t < 2e-3 - st.min_slice() {
+                st.step(&mut b.circuit, &b.options, 2e-3, &[], 0.0).unwrap();
+                v.push((st.t, st.x[out]));
+            }
+            let f = b.circuit.system.as_ref().unwrap().stats().factorisations;
+            (v, st.stats.newton_iterations as u64, f)
+        };
+        let (v, iters, factors) = run("1e-3");
+        let (tight, _, _) = run("1e-7");
+        let at = |w: &[(f64, f64)], t: f64| {
+            crate::results::interpolate(
+                &w.iter().map(|p| p.0).collect::<Vec<_>>(),
+                &w.iter().map(|p| p.1).collect::<Vec<_>>(),
+                t,
+            )
+        };
+        for k in 1..20 {
+            let t = k as f64 * 1e-4;
+            let (a, b) = (at(&v, t), at(&tight, t));
+            assert!((a - b).abs() < 1e-3 * b.abs().max(0.1), "t {t:e}: {a} vs {b}");
+        }
+        assert!(factors * 10 < iters, "{factors} factorisations for {iters} iterations");
     }
 }

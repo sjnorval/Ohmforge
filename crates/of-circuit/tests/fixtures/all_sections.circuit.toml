@@ -8,7 +8,7 @@ description = "Every section of format 1."
 [sim]
 quantum_us = 25
 max_step = 2e-5
-method = "gear2"
+method = "trapezoidal"
 corner = "max"
 temperature_c = 85
 seed = 7

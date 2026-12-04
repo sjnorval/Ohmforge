@@ -30,9 +30,12 @@ pub struct SessionConfig {
     pub uic: bool,
     /// Node voltages at t = 0 for `uic` (node name to volts).
     pub ic: BTreeMap<String, f64>,
-    /// Integration method. Trapezoidal (the default, as in SPICE) keeps
-    /// any step-to-step oscillation of a capacitor current undamped after
-    /// a jump; Gear-2 damps it at the cost of a little numerical loss.
+    /// Integration method. TR-BDF2 (the default) and Gear-2 are L-stable:
+    /// a capacitor much faster than the step settles within a step or two.
+    /// Trapezoidal (the SPICE default) keeps such a capacitor's current
+    /// ringing step to step after a jump, undamped when the step is much
+    /// longer than its time constant. Gear-2 lags fast edges; TR-BDF2 has
+    /// half the trapezoidal rule's error.
     pub method: Method,
 }
 
@@ -43,7 +46,7 @@ impl Default for SessionConfig {
             max_step: 5e-6,
             uic: false,
             ic: BTreeMap::new(),
-            method: Method::Trapezoidal,
+            method: Method::TrBdf2,
         }
     }
 }

@@ -76,7 +76,7 @@ fn parses_firmware_schematic_symbols_keepouts_and_probes() {
     assert_eq!(f.circuit.description.as_deref(), Some("Every section of format 1."));
     assert_eq!(f.sim.quantum_us, 25);
     assert_eq!(f.sim.corner, SimCorner::Max);
-    assert_eq!(f.sim.method, of_circuit::SimMethod::Gear2);
+    assert_eq!(f.sim.method, of_circuit::SimMethod::Trapezoidal);
     let u1 = &f.components[0];
     let fw = u1.firmware.as_ref().unwrap();
     assert_eq!(fw.boot, BootKind::Rom);
