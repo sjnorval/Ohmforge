@@ -41,6 +41,7 @@
 - [Parts availability](design/parts-availability.md)
 - [AI link, sweeps and datasheets](design/ai-and-scenario-sweeps.md)
 - [Interconnects](design/interconnects.md)
+- [Integration methods](design/integration-methods.md)
 - [Buses](design/buses.md)
 - [Arduino and ESP-IDF MVP demos](design/arduino-idf-mvp-demos.md)
 - [Component stress states](design/component-stress-states.md)

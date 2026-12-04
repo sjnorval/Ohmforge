@@ -124,7 +124,7 @@ G_eq = 2C / h,    I_eq = G_eq · v_n + i_n
 1. **Topology analysis.** Build the sparse pattern once; faer's symbolic LU (ordering, fill-in) is reused until the circuit is edited.
 2. **DC operating point.** Newton-Raphson with junction voltage limiting, then gmin stepping, then source stepping if it fails to converge.
 3. **Transient step.** Stamp companion models, iterate Newton until |Δv| and |Δi| meet reltol/abstol (SPICE defaults 1e-3, 1 µV, 1 pA).
-4. **Accept or reject.** Estimate local truncation error; shrink h and retry, or accept and grow h. Trapezoidal by default, BDF2 (Gear) to damp ringing.
+4. **Accept or reject.** Estimate local truncation error; shrink h and retry, or accept and grow h. TR-BDF2 by default (a trapezoidal stage, then a BDF2 stage), trapezoidal and BDF2 (Gear) selectable; see [`design/integration-methods.md`](design/integration-methods.md).
 5. **Breakpoints.** Every digital edge, PWM transition and source corner is a breakpoint, so h lands exactly on it.
 6. **Fast paths.** Linear-only circuits skip refactorisation (Falstad trick); latent sub-circuits are bypassed when nothing changes.
 
