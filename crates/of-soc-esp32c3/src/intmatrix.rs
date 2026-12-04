@@ -35,6 +35,8 @@ pub mod source {
     pub const UART0: u8 = 21;
     /// LED PWM controller.
     pub const LEDC: u8 = 23;
+    /// I2C controller 0 (`I2C_EXT0_INTR`).
+    pub const I2C_EXT0: u8 = 29;
     /// RTC core (includes the RTC watchdog interrupt).
     pub const RTC_CORE: u8 = 27;
     /// Timer group 0, timer 0.

@@ -87,6 +87,9 @@ pub struct SparseSystem {
     last_values: Vec<f64>,
     symbolic: Option<SymbolicLu<usize>>,
     lu: Option<Lu<usize, f64>>,
+    /// What the caller says the factorisation in `lu` was made for (see
+    /// [`Self::tag_lu`]); cleared by every new factorisation.
+    lu_tag: Option<f64>,
     stats: MatrixStats,
 }
 
@@ -135,6 +138,7 @@ impl SparseSystem {
             last_values: Vec::new(),
             symbolic,
             lu: None,
+            lu_tag: None,
             stats: MatrixStats::default(),
         }
     }
@@ -262,6 +266,7 @@ impl SparseSystem {
                 }
             }
             self.last_values.clone_from(&self.values);
+            self.lu_tag = None;
             self.stats.factorisations += 1;
         }
         let rhs = &mut b[1..=n];
@@ -274,6 +279,33 @@ impl SparseSystem {
             return Err(LinearError::Singular(Some(bad + 1)));
         }
         Ok(())
+    }
+
+    /// Label the current factorisation (an integration coefficient), so a
+    /// later caller can ask whether it was made for the same step scale.
+    pub fn tag_lu(&mut self, tag: f64) {
+        if self.lu.is_some() {
+            self.lu_tag = Some(tag);
+        }
+    }
+
+    /// The label given to the current factorisation, if any.
+    pub fn lu_tag(&self) -> Option<f64> {
+        self.lu.as_ref().and(self.lu_tag)
+    }
+
+    /// Solve `A0 x = b` in place with the last factorisation `A0`, whatever
+    /// the assembled values are now (a modified-Newton step). `false` when
+    /// there is no factorisation or the result is not finite (`b` is then
+    /// garbage and the caller should factor).
+    pub fn solve_with_last_lu(&mut self, b: &mut [f64]) -> bool {
+        let n = self.n;
+        b[0] = 0.0;
+        let Some(lu) = &self.lu else { return false };
+        let rhs = &mut b[1..=n];
+        lu.solve_in_place(faer::MatMut::from_column_major_slice_mut(rhs, n, 1));
+        self.stats.reused += 1;
+        rhs.iter().all(|v| v.is_finite())
     }
 
     /// A row or column with no non-zero values, if any (cheap diagnosis).

@@ -4,7 +4,7 @@ Status: in progress. B1 (bus ports, the I2C transaction and pin levels and the I
 Date: 2026-11-23.
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §5 (bus traffic as real edges; accuracy tiers Functional, Timed and Electrical), §9 (logic analyser with decoders and VCD export), §10 (fault injection: I2C NACK, clock stretching); [`engine-components.md`](engine-components.md) §3b (component API, active components), §3c (UART0 as a port; “future I2C/SPI/RMT become ports of the same kind”), §3f (instruments); [`rfcs/0001-component-api.md`](../../rfcs/0001-component-api.md); [`editor-integration.md`](editor-integration.md) §4b (I2 virtual serial port); [`interconnects.md`](interconnects.md) (line capacitance and length); [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md) (bus faults as sweep variables, design-review rules); [`component-stress-states.md`](component-stress-states.md); UX decision d4 ([`UX-Research/decisions/logic-decode.md`](../UX-Research/decisions/logic-decode.md)); [`COMPONENTS.md`](../COMPONENTS.md) (parts blocked on I2C, SPI and TWAI).
 
-Stefan asked for I2C, SPI, UART and CAN bus simulation. Most of this is already planned in outline: the P3 peripherals item names I2C and SPI, `DESIGN_AND_PLAN.md` asks for real edges and three accuracy tiers, d4 asks for protocol decode panels, and `COMPONENTS.md` lists the parts waiting on each bus. What was missing is a design that ties them together, the rest of UART, and CAN at all (the ESP32 calls its CAN controller TWAI, “two-wire automotive interface”; it is not on the P3 list). This note is that design. It cross-references the existing items rather than duplicating them.
+The user asked for I2C, SPI, UART and CAN bus simulation. Most of this is already planned in outline: the P3 peripherals item names I2C and SPI, `DESIGN_AND_PLAN.md` asks for real edges and three accuracy tiers, d4 asks for protocol decode panels, and `COMPONENTS.md` lists the parts waiting on each bus. What was missing is a design that ties them together, the rest of UART, and CAN at all (the ESP32 calls its CAN controller TWAI, “two-wire automotive interface”; it is not on the P3 list). This note is that design. It cross-references the existing items rather than duplicating them.
 
 ## 1. Current state
 
@@ -17,7 +17,7 @@ Stefan asked for I2C, SPI, UART and CAN bus simulation. Most of this is already 
 | SPI | `of-soc-esp32c3::spi_mem`, `flash` | SPI0/SPI1 flash controllers and a 4 MiB NOR chip for booting. **No general-purpose SPI (GPSPI2)** |
 | I2C, TWAI, RMT | — | Not modelled; no register blocks (`COMPONENTS.md` “Not modelled on the C3”) |
 | Digital kernel | `of-digital` | Placeholder with a 4-state `Logic` type (`Low`, `High`, `HighZ`, `Unknown`); no scheduler yet |
-| Bus devices | `parts/sensors/bosch-bme280` | `part.toml` has `i2c_addresses = [0x76, 0x77]` and `model = "rust:bme280"`, but only the supply load is simulated |
+| Bus devices | `parts/sensors/bosch-bme280`, `parts/sensors/bosch-bme280-lga`, `parts/memory/microchip-24lc02b` | The GY-BME280 breakout (`rust:bme280`, regulator and level shifter in the solver), the bare BME280 (`rust:bme280-lga`) and the 24LC02B (`rust:24lc02b`) have I2C models at the pin level (B2) |
 | Logic analyser | Roadmap P2 “logic analyser with UART decode” (not done); d4 (decode panels for I²C, SPI, UART, 1-Wire, WS2812; VCD export) | Planned |
 | Plans | ROADMAP P3 “Peripherals: I2C, SPI, RMT, DAC (C3 and classic ESP32)”; `DESIGN_AND_PLAN.md` §5 accuracy tiers, §10 fault injection | TWAI/CAN not planned anywhere; `COMPONENTS.md` notes the CAN transceiver is blocked on it |
 
@@ -75,7 +75,7 @@ flowchart LR
 - **Controller**: the C3's single I2C controller, master and slave modes, standard (100 kHz), fast (400 kHz) and fast-plus (1 MHz) rates set by firmware, command-list operation as the TRM describes, clock stretching, arbitration loss, timeouts, NACK and the matching interrupts.
 - **Electrical (pin level)**: SDA and SCL are open-drain: pads pull low or release; pull-up resistors (external, or the C3's weak internal pull-ups) and the bus capacitance set the rise time. The NXP I2C-bus specification (UM10204, freely downloadable from NXP) gives the limits checked: rise time at most 1000 ns (standard mode), 300 ns (fast mode) and 120 ns (fast-mode plus), and bus capacitance at most 400 pF (550 pF for fast-mode plus); the minimum pull-up follows from the 3 mA (20 mA for fast-mode plus) sink current at V_OL. The design review warns when the pull-up and capacitance give a rise time outside the limit for the configured rate. Bus capacitance comes from pin capacitance in the limits table plus wire and trace capacitance from [`interconnects.md`](interconnects.md) W4.
 - **Device behaviour**: address match and NACK on an absent address, register auto-increment, clock stretching by slow devices, repeated start.
-- **Devices first**: BME280 (in the library; I2C behaviour to add), MPU-6050 on a GY-521 breakout (Stefan's module; new part with accelerometer and gyro values scriptable from a stimulus file), SSD1306 OLED, PCF8574 backpack for HD44780, INA219, ADS1115, MCP4725 (all in `COMPONENTS.md`).
+- **Devices first**: BME280 (bare and on the GY-BME280 breakout, B2), MPU-6050 on a GY-521 breakout (the user's module; new part with accelerometer and gyro values scriptable from a stimulus file), SSD1306 OLED, PCF8574 backpack for HD44780, INA219, ADS1115, MCP4725 (all in `COMPONENTS.md`).
 
 ### 4b. SPI
 
@@ -119,7 +119,7 @@ Faults per bus, as `FaultKind` extensions and sweep variables ([`ai-and-scenario
 
 | Item | Phase | Work | Depends on | Acceptance criteria |
 |---|---|---|---|---|
-| **B0** Design | P2 (now) | This document; roadmap, README, mdBook and changelog pointers. | — | Reviewed and merged by Stefan. No code change. |
+| **B0** Design | P2 (now) | This document; roadmap, README, mdBook and changelog pointers. | — | Reviewed and merged by the user. No code change. |
 | **B1** Bus ports and device framework | P3 | Typed bus ports in `of-component-api` through RFC 0002; transaction-level routing in `of-engine` (the first slice keeps the I2C router, `I2cBus`, in `of-components` until circuit files name buses); shared bit-level front ends; per-bus level setting (moved to B2 with circuit-file bus naming). | E2, E3; E4 for circuit files; `of-digital` scheduler or pad events | A scripted master exchanges bytes with a test device at both levels and the decoded traffic matches. |
 | **B2** I2C | P3 (the I2C half of “Peripherals”) | C3 I2C controller (master, then slave); circuit-file bus naming and the per-bus level setting; open-drain pads, pull-ups and rise-time checks against UM10204; BME280 I2C behaviour; MPU-6050 (GY-521) part and model. | B1 | The esp-hal and ESP-IDF BME280 and MPU-6050 examples read plausible values; at pin level, 10 kΩ / 400 pF fails the rise-time check; 1.5 kΩ / 100 pF passes; an absent address NACKs. |
 | **B3** SPI | P3 (the SPI half of “Peripherals”) | GPSPI2 master (modes 0 to 3, CS, DMA), then slave; SD card (SPI mode) and ST7735 models. | B1 | An ESP-IDF SD card example mounts a FAT image and reads a file; the ST7735 shows the frame the firmware draws; each SPI mode is tested against a reference device. |
@@ -138,7 +138,7 @@ Classic ESP32 and S3 buses follow their SoC items (P3 QEMU sidecar, P4 own Xtens
 | Driver behaviour depends on undocumented controller details | Firmware hangs | Test with unmodified esp-hal and ESP-IDF drivers; compare with a real C3 in the P5 hardware-in-the-loop lab |
 | Multi-chip sessions are new | B6 slips | Scripted CAN node first; second C3 when multi-chip sessions land |
 
-Decided (23 November 2026, Stefan):
+Decided (23 November 2026, by the user):
 
 - **Bus ports** (former open question 1). A new RFC 0002 defines the bus ports; RFC 0001 is not amended.
 - **Default level** (former open question 2). Transaction level by default, with pin level available per bus.

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The integration method is the solver’s guess between steps</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-paper-2: #ececec;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-soft:    #5a6580;
+      --color-accent:  #bf4520;
+      --color-rule:    rgba(45,49,66,0.12);
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Numbered panels · Ohmforge transient solver</p>
+    <h1>The integration method is the solver’s guess between steps</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trap-vs-gear2-title trap-vs-gear2-desc">
+        <title id="trap-vs-gear2-title">The integration method is the solver’s guess between steps</title>
+        <desc id="trap-vs-gear2-desc">Ohmforge estimates how capacitors and inductors change between time steps; four panels show why that guess is needed for a fast LED, how trapezoidal averaging rings and invents a fake supply current, how Gear2 stops the ring but lags on 74HC595 edges, and how TR-BDF2 combines both as the chosen fix.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Purpose -->
+        <text x="40" y="52" fill="#2d3142" font-size="28" font-weight="400" font-family="'Instrument Serif', 'Noto Serif', serif">The integration method is the solver’s guess between steps</text>
+        <text x="40" y="76" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">Ohmforge’s simulator jumps forward in time. At each step it must estimate how capacitors and inductors changed in between.</text>
+        <text x="40" y="94" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">That estimating rule is the integration method. The four panels below show what each rule does, what problem it solves, and what it costs.</text>
+        <line x1="40" y1="108" x2="1240" y2="108" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+
+        <!-- ===================== 01 ===================== -->
+        <rect x="40" y="120" width="592" height="256" rx="6" fill="#ececec" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="56" y="140" fill="#4f5d75" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">01</text>
+        <text x="84" y="142" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Why a guess is needed</text>
+
+        <text x="56" y="162" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">THE SITUATION</text>
+        <text x="56" y="178" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">In the blink demo, a time step can be up to 5 µs. The LED has a tiny</text>
+        <text x="56" y="194" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">internal capacitance — 20 pF behind about 37 Ω — that settles in about</text>
+        <text x="56" y="210" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">0.75 ns, roughly 6700 times faster than one step.</text>
+
+        <!-- Schematic -->
+        <text x="56" y="234" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">SCHEMATIC  ·  BLINK LED, NOT A FULL NETLIST</text>
+        <rect x="56" y="244" width="64" height="32" rx="4" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="88" y="264" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">GPIO</text>
+        <line x1="120" y1="260" x2="136" y2="260" stroke="#4f5d75" stroke-width="1.2"/>
+        <rect x="136" y="244" width="72" height="32" rx="4" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="172" y="264" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">≈ 37 Ω</text>
+        <line x1="208" y1="260" x2="224" y2="260" stroke="#4f5d75" stroke-width="1.2"/>
+        <rect x="224" y="244" width="56" height="32" rx="4" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="252" y="264" fill="#2d3142" font-size="10" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">LED</text>
+        <line x1="252" y1="276" x2="252" y2="292" stroke="#4f5d75" stroke-width="1.2"/>
+        <rect x="224" y="292" width="56" height="28" rx="4" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="252" y="310" fill="#2d3142" font-size="9" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">20 pF</text>
+        <line x1="252" y1="320" x2="252" y2="332" stroke="#4f5d75" stroke-width="1.2"/>
+        <line x1="240" y1="332" x2="264" y2="332" stroke="#2d3142" stroke-width="1.2"/>
+        <line x1="244" y1="336" x2="260" y2="336" stroke="#2d3142" stroke-width="1.2"/>
+        <line x1="248" y1="340" x2="256" y2="340" stroke="#2d3142" stroke-width="1.2"/>
+        <text x="272" y="336" fill="#5a6580" font-size="8" font-family="'Geist', system-ui, sans-serif">GND</text>
+
+        <!-- Timeline -->
+        <text x="352" y="234" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">TIME  ·  ONE STEP VS SETTLE</text>
+        <rect x="352" y="248" width="256" height="16" rx="2" fill="#2d3142"/>
+        <text x="480" y="260" fill="#f5f5f5" font-size="8" font-weight="500" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">one step, up to 5 µs</text>
+        <rect x="352" y="280" width="8" height="16" rx="1" fill="#4f5d75"/>
+        <text x="364" y="292" fill="#2d3142" font-size="9" font-family="'Geist', system-ui, sans-serif">0.75 ns settle, enlarged</text>
+        <text x="352" y="316" fill="#5a6580" font-size="8" font-family="'Geist', system-ui, sans-serif">At true scale this bar would be 1/6700 of the</text>
+        <text x="352" y="328" fill="#5a6580" font-size="8" font-family="'Geist', system-ui, sans-serif">step — a hairline the solver never sees.</text>
+        <text x="352" y="352" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">It has to guess what the capacitor did</text>
+        <text x="352" y="368" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">inside a step it cannot look into.</text>
+
+        <!-- ===================== 02 ===================== -->
+        <rect x="648" y="120" width="592" height="256" rx="6" fill="#ececec" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="664" y="140" fill="#4f5d75" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">02</text>
+        <text x="692" y="142" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Trapezoidal averages the start and the end</text>
+
+        <text x="664" y="162" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">DOES</text>
+        <text x="712" y="162" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Averages the slope at both ends of the step.</text>
+        <text x="664" y="178" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">SOLVES</text>
+        <text x="712" y="178" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Slow changes stay accurate. On real fast edges, errors mostly cancel.</text>
+        <text x="664" y="194" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">COSTS</text>
+        <text x="712" y="194" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">If a part settles much faster than a step, the guess overshoots, then</text>
+        <text x="712" y="210" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">overshoots back, flipping every step (factor −0.9994, so it barely dies down).</text>
+
+        <!-- Current plot -->
+        <text transform="rotate(-90 680 264)" x="680" y="264" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.10em" text-anchor="middle">CURRENT (µA)</text>
+        <line x1="704" y1="228" x2="1216" y2="228" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+        <line x1="704" y1="256" x2="1216" y2="256" stroke="rgba(45,49,66,0.20)" stroke-width="1"/>
+        <line x1="704" y1="284" x2="1216" y2="284" stroke="rgba(45,49,66,0.08)" stroke-width="0.8"/>
+        <line x1="704" y1="216" x2="704" y2="296" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="704" y1="296" x2="1216" y2="296" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <text x="696" y="232" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">55</text>
+        <text x="696" y="260" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">0</text>
+        <text x="696" y="288" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end">−55</text>
+
+        <polyline points="704,256 1216,256" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <polyline points="704,228 776,284 848,228 920,284 992,228 1064,284 1136,228 1208,284"
+                  fill="none" stroke="#bf4520" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="704" cy="228" r="3.5" fill="#bf4520"/>
+        <circle cx="776" cy="284" r="3.5" fill="#bf4520"/>
+        <circle cx="848" cy="228" r="3.5" fill="#bf4520"/>
+        <circle cx="920" cy="284" r="3.5" fill="#bf4520"/>
+        <circle cx="992" cy="228" r="3.5" fill="#bf4520"/>
+        <circle cx="1064" cy="284" r="3.5" fill="#bf4520"/>
+        <circle cx="1136" cy="228" r="3.5" fill="#bf4520"/>
+        <circle cx="1208" cy="284" r="3.5" fill="#bf4520"/>
+
+        <text x="704" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">0</text>
+        <text x="776" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">1</text>
+        <text x="848" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">2</text>
+        <text x="920" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">3</text>
+        <text x="992" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">4</text>
+        <text x="1064" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">5</text>
+        <text x="1136" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">6</text>
+        <text x="1208" y="308" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">7</text>
+        <text x="960" y="320" fill="#5a6580" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.10em" text-anchor="middle">SOLVER STEP  ·  EACH UP TO 5 µs  ·  AMPLITUDE MEASURED</text>
+
+        <text x="664" y="340" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Real current is about 0. Trapezoidal alternates at ±55 µA (measured).</text>
+        <text x="664" y="356" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">The supply then reads 1.27–1.79 µA more than the LED draws — impossible by Kirchhoff.</text>
+        <text x="664" y="372" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">A 3.3 pA clamp leak moved that fake current; recorded readings drifted by 50 nA.</text>
+
+        <!-- ===================== 03 ===================== -->
+        <rect x="40" y="392" width="592" height="256" rx="6" fill="#ececec" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
+        <text x="56" y="412" fill="#4f5d75" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">03</text>
+        <text x="84" y="414" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">Gear2 leans on the end of the step</text>
+
+        <text x="56" y="434" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">DOES</text>
+        <text x="104" y="434" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Uses the end of the step plus the previous point. Fast wiggles die at once.</text>
+        <text x="56" y="450" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">SOLVES</text>
+        <text x="104" y="450" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">The fake gap is gone. Blink supply minus LED is a flat 6.49 pA of real leakage.</text>
+        <text x="56" y="466" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">COSTS</text>
+        <text x="104" y="466" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">On genuine fast edges, where the solver does take small steps, it runs late</text>
+        <text x="104" y="482" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">and the errors add up. The 74HC595 output switches in about 6 to 55 ns.</text>
+
+        <text x="56" y="506" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">2 V tPHL  ·  MEASURED CROSSING TIMES (ns)</text>
+
+        <!-- Time axis 54.40 to 55.40 ns; x = 72 + (t-54.4)*528 -->
+        <line x1="72" y1="548" x2="600" y2="548" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="72" y1="544" x2="72" y2="552" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="177.6" y1="544" x2="177.6" y2="552" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="283.2" y1="544" x2="283.2" y2="552" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="388.8" y1="524" x2="388.8" y2="572" stroke="#5a6580" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="494.4" y1="544" x2="494.4" y2="552" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <line x1="600" y1="544" x2="600" y2="552" stroke="rgba(45,49,66,0.25)" stroke-width="1"/>
+        <text x="72" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">54.4</text>
+        <text x="177.6" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">54.6</text>
+        <text x="283.2" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">54.8</text>
+        <text x="388.8" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">55.0</text>
+        <text x="494.4" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">55.2</text>
+        <text x="600" y="566" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">55.4</text>
+
+        <!-- 54.52 -> 135.36; 54.70 -> 230.4; 55.00 -> 388.8; 55.16 -> 473.28 -->
+        <line x1="135.36" y1="520" x2="135.36" y2="548" stroke="#bf4520" stroke-width="1.8"/>
+        <circle cx="135.36" cy="520" r="3.5" fill="#bf4520"/>
+        <line x1="230.4" y1="520" x2="230.4" y2="548" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <circle cx="230.4" cy="520" r="3.5" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+        <line x1="473.28" y1="520" x2="473.28" y2="548" stroke="#7c8f6f" stroke-width="1.2"/>
+        <circle cx="473.28" cy="520" r="3.5" fill="#7c8f6f"/>
+
+        <line x1="72" y1="588" x2="94" y2="588" stroke="#bf4520" stroke-width="1.8"/>
+        <circle cx="83" cy="588" r="3.5" fill="#bf4520"/>
+        <text x="102" y="592" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Trap 54.52 · close</text>
+
+        <line x1="248" y1="588" x2="270" y2="588" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <circle cx="259" cy="588" r="3.5" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1.2"/>
+        <text x="278" y="592" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">True 54.70</text>
+
+        <line x1="368" y1="580" x2="368" y2="596" stroke="#5a6580" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="376" y="592" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Limit 55.0</text>
+
+        <line x1="468" y1="588" x2="490" y2="588" stroke="#7c8f6f" stroke-width="1.2"/>
+        <circle cx="479" cy="588" r="3.5" fill="#7c8f6f"/>
+        <text x="498" y="592" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Gear2 55.16 · late</text>
+
+        <text x="56" y="620" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Gear2 crosses after the 55.0 ns limit. Trapezoidal stays close to true.</text>
+        <text x="56" y="636" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Also measured at 6 V: fall time 6.77 ns vs about 6.55 ns true (limit 6.72).</text>
+
+        <!-- ===================== 04 ===================== -->
+        <rect x="648" y="392" width="592" height="256" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.5"/>
+        <text x="664" y="412" fill="#bf4520" font-size="8" font-weight="600" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">04</text>
+        <text x="692" y="414" fill="#2d3142" font-size="14" font-weight="600" font-family="'Geist', system-ui, sans-serif">TR-BDF2, the chosen fix</text>
+
+        <text x="664" y="434" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">DOES</text>
+        <text x="712" y="434" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Splits every step into two parts, with γ = 2 − √2.</text>
+        <text x="664" y="450" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">SOLVES</text>
+        <text x="712" y="450" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Aims to keep trapezoidal edge accuracy and Gear2’s damping.</text>
+        <text x="664" y="466" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">COSTS</text>
+        <text x="712" y="466" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Not measured here. This is the method chosen to get both.</text>
+
+        <text x="664" y="498" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">ONE SOLVER STEP, IN TWO PARTS  ·  SCHEMATIC</text>
+
+        <rect x="664" y="512" width="232" height="80" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="780" y="536" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em" text-anchor="middle">PART A</text>
+        <text x="780" y="556" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Trapezoidal</text>
+        <text x="780" y="576" fill="#5a6580" font-size="9" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">follows the edge accurately</text>
+
+        <text x="916" y="556" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">then</text>
+
+        <rect x="944" y="512" width="232" height="80" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="1060" y="536" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em" text-anchor="middle">PART B</text>
+        <text x="1060" y="556" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Gear2 (BDF2)</text>
+        <text x="1060" y="576" fill="#5a6580" font-size="9" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">damps the leftover wiggle</text>
+
+        <text x="664" y="616" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">Result: edges should stay close to true, and the ±55 µA ring — and the fake</text>
+        <text x="664" y="632" fill="#2d3142" font-size="11" font-family="'Geist', system-ui, sans-serif">1.3–1.8 µA supply gap — should disappear, leaving only real picoamp leakage.</text>
+
+        <!-- Legend -->
+        <line x1="40" y1="660" x2="1240" y2="660" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="680" fill="#4f5d75" font-size="8" font-weight="500" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+
+        <line x1="148" y1="676" x2="176" y2="676" stroke="#bf4520" stroke-width="1.8"/>
+        <circle cx="162" cy="676" r="3.5" fill="#bf4520"/>
+        <text x="184" y="680" fill="#4f5d75" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Trapezoidal</text>
+
+        <line x1="316" y1="676" x2="344" y2="676" stroke="#7c8f6f" stroke-width="1.2"/>
+        <circle cx="330" cy="676" r="3.5" fill="#7c8f6f"/>
+        <text x="352" y="680" fill="#4f5d75" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Gear2 (BDF2)</text>
+
+        <line x1="496" y1="676" x2="532" y2="676" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <text x="540" y="680" fill="#4f5d75" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">True / real value</text>
+
+        <rect x="720" y="668" width="14" height="14" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="740" y="680" fill="#4f5d75" font-size="11" font-weight="600" font-family="'Geist', system-ui, sans-serif">Chosen fix</text>
+
+        <text x="1240" y="680" fill="#5a6580" font-size="8" font-family="'Geist', system-ui, sans-serif" text-anchor="end">Current amplitude and crossing times are measured. Schematics are labelled as such.</text>
+        <text x="40" y="704" fill="#5a6580" font-size="8" font-family="'Geist', system-ui, sans-serif">Axis units: capacitor current in µA versus solver step (each up to 5 µs); 74HC595 2 V tPHL in ns.</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

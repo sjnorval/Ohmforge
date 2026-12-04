@@ -32,7 +32,7 @@ Status: 26 November 2026 (Africa/Johannesburg), checked against `main` after the
 
 ## Already in the library
 
-Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench PSU (Rust models, no `[analog]` bridge kind) and four instrument profiles under `parts/instruments/`. There is no digital or protocol model in `of-components` yet (`rust:bme280` is named in the BME280 `part.toml`, but only the supply load is implemented).
+Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench PSU (Rust models, no `[analog]` bridge kind) and four instrument profiles under `parts/instruments/`. The I²C parts (`rust:bme280`, `rust:bme280-lga`, `rust:24lc02b`) are Rust models in `of_components::i2c`.
 
 | Part id | Folder | What the model does |
 |---|---|---|
@@ -53,11 +53,14 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `ti.l293dne` | `parts/drivers/l293d` | L293DNE quadruple half-H driver with clamp diodes, fitted to TI SLRS008D |
 | `mabuchi.fa-130ra-2270` | `parts/motors/mabuchi-fa-130ra` | FA-130RA-2270 brushed DC motor, 1.5 V, fitted to the Mabuchi performance table |
 | `ams.ams1117-3.3` | `parts/regulators/ams1117` | AMS1117-3.3 1 A LDO macromodel (`ams1117.lib`), checked against the datasheet and ngspice |
+| `torex.xc6206p332mr` | `parts/regulators/torex-xc6206` | XC6206P332MR 3.3 V 200 mA LDO macromodel (`xc6206.lib`), checked against Torex ETR03005-008b: 1 µA supply current, dropout, foldback limit |
 | `ti.ne555` | `parts/timers/ne555` | NE555 timer macromodel (`ne555.lib`), checked against TI SLFS022K |
-| `bosch.bme280` | `parts/sensors/bosch-bme280` | GY-BME280 supply load only; I2C behaviour is not implemented |
+| `bosch.bme280` | `parts/sensors/bosch-bme280` | GY-BME280 breakout (`rust:bme280`): the BME280 behind the module's XC6206 regulator, 10 kΩ pull-ups and 2N7002DW I2C level shifter, all in the analog solver |
+| `bosch.bme280-lga` | `parts/sensors/bosch-bme280-lga` | BME280 bare LGA on I2C (`rust:bme280-lga`) |
+| `microchip.24lc02b` | `parts/memory/microchip-24lc02b` | 24LC02B I2C EEPROM (`rust:24lc02b`) |
 | `generic.pushbutton` | `parts/switches/pushbutton-6mm` | 6 mm tactile push button (SPST-NO) as an ideal switch: 0.1 Ω closed, 100 MΩ open, pressed and released at run time; bounce is a sequence of presses and releases |
 | `bourns.ptv09a-b103` | `parts/passives/bourns-ptv09a` | Bourns PTV09A 10 kΩ ±20 % linear potentiometer: two resistors split at the wiper (`position` 0 to 1), turned at run time |
-| `espressif.esp32-c3` | `parts/mcu/esp32-c3` | ESP32-C3 as an engine component (`rust:esp32c3`); GPIO, ADC, LEDC, UART0 and datasheet supply current |
+| `espressif.esp32-c3` | `parts/mcu/esp32-c3` | ESP32-C3 as an engine component (`rust:esp32c3`); GPIO, ADC, LEDC, UART0, I2C0, datasheet supply current, and pad ESD clamps with a warning outside -0.3 V to VDD + 0.3 V |
 | `bench.psu` | `parts/bench/psu` | Bench power supply (CV with a current limit); bench equipment, omitted from the BOM |
 
 These parts are already used in the blinky co-simulation (resistor + red LED), the esp-hal button co-simulation (push button on GPIO9 with the internal pull-up, LED on GPIO8; `crates/of-soc-esp32c3/tests/esp_hal_button.rs`), the esp-hal ADC/PWM co-simulation (potentiometer wiper on GPIO2, PWM-dimmed LED on GPIO8; `tests/esp_hal_adc_pwm.rs`) and in the MVP analog board check (USB 5 V stimulus, AMS1117, both capacitors, NPN switch and LEDs).
@@ -157,7 +160,7 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 - [ ] **DHT11** — Digital protocol (single-wire, not 1-Wire) plus a supply load; GPIO. P2. GPIO inputs (open drain with pull-up) now exist; needs a protocol model with honest bit timing so the start pulse and the data bits can be sampled.
 - [ ] **DHT22 / AM2302** — Digital protocol, same interface as the DHT11; GPIO. P2. Same protocol-model and timing dependency.
 - [ ] **DS18B20** — Digital protocol (1-Wire) plus a supply load; 1-Wire on GPIO, sometimes parasitic power. P2. Open drain, pulls and GPIO inputs now exist; needs a 1-Wire device model with its slot timing. There is no 1-Wire peripheral to wait for; this is bit-banged.
-- [x] **BME280** (`bosch.bme280`, GY-BME280 breakout) — Both intended; only the analog supply load exists today; I2C. P2. The `part.toml` lists I2C addresses 0x76/0x77 and names `rust:bme280`, but `of-components` has no I2C model, and the C3 I2C peripheral is not modelled (phase P3).
+- [x] **BME280** (`bosch.bme280`, GY-BME280 breakout; `bosch.bme280-lga`, bare LGA) — Both intended; I2C. P2. The bare LGA (`rust:bme280-lga`) has the datasheet's registers, modes, timing and compensation on I2C pins, read by esp-hal firmware through the C3's I2C0. The breakout (`rust:bme280`) wires that model through the module's XC6206 regulator, 10 kΩ pull-ups and 2N7002DW level shifter in the analog solver, with the SDO address jumper and the trimming parameters as settings; esp-hal firmware reads it at 3.3 V and a 5 V controller at 5 V.
 - [ ] **MPU6050** (or a later MPU/ICM 6-axis IMU) — Digital protocol plus a supply load; I2C (sometimes SPI). P2. Blocked on I2C (and SPI if that path is offered).
 - [ ] **HC-SR04 ultrasonic** — Digital (trigger pulse, echo pulse width) with optional analog supply current; GPIO. P2. GPIO inputs now exist; needs the sensor's echo model. Measuring the pulse width needs only GPIO plus a timer.
 - [ ] **PIR motion** (HC-SR501 class) — Digital level, optional analog supply; GPIO. P2. GPIO inputs now exist; needs a part with a scriptable output.
@@ -233,7 +236,7 @@ Checklist tiers below are the P1/P2/P3 *component* priorities, not roadmap phase
 | Boards and interconnect | 10 | 0 | 5 | 3 | 2 |
 | **Total** | **84** | **9** | **17** | **48** | **19** |
 
-The twelve circuit library parts are: the chip resistor, MLCC, tantalum capacitor, red/green/blue 0603 LEDs, small-signal NPN, AMS1117-3.3, the NE555 timer, the BME280 supply load, the tactile push button and the potentiometer. The tree also has `espressif.esp32-c3`, `bench.psu`, and instrument profiles for the Fluke 87V, Rigol DS1054Z, Rigol DP832 and Saleae Logic 8.
+The twelve circuit library parts are: the chip resistor, MLCC, tantalum capacitor, red/green/blue 0603 LEDs, small-signal NPN, AMS1117-3.3, the NE555 timer, the GY-BME280 breakout, the tactile push button and the potentiometer. The tree also has `espressif.esp32-c3`, `bench.psu`, and instrument profiles for the Fluke 87V, Rigol DS1054Z, Rigol DP832 and Saleae Logic 8.
 
 ## Suggested order
 

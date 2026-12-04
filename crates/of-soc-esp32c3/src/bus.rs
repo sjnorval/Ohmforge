@@ -10,6 +10,7 @@ use crate::csr::C3Csrs;
 use crate::efuse::Efuse;
 use crate::flash::SpiFlash;
 use crate::gpio::Gpio;
+use crate::i2c::{I2c, Line};
 use crate::intmatrix::{IntMatrix, source};
 use crate::ledc::{Ledc, SignalChange};
 use crate::map::{self, within};
@@ -73,6 +74,8 @@ pub struct SocBus {
     pub intmatrix: IntMatrix,
     /// LED PWM controller.
     pub ledc: Ledc,
+    /// I2C controller 0.
+    pub i2c: I2c,
     /// SAR ADC digital controller (one-time sampling).
     pub saradc: SarAdc,
     /// UART0 configuration (the bytes it sends are in `uart_tx`).
@@ -99,6 +102,9 @@ pub const STRAP_SPI_BOOT: u32 = 0x0c;
 /// `GPIO_STRAP_REG` for download mode (GPIO9 low, GPIO8 high).
 pub const STRAP_DOWNLOAD: u32 = 0x04;
 const GPIO_STRAP: u32 = 0x38;
+/// `SYSTEM_PERIP_RST_EN0_REG` and its `I2C_EXT0_RST` bit.
+const PERIP_RST_EN0: u32 = 0x18;
+const PERIP_RST_I2C_EXT0: u32 = 1 << 7;
 
 impl SocBus {
     /// Power-on state: zeroed memories, an erased 4 MiB flash, peripherals
@@ -109,7 +115,7 @@ impl SocBus {
 
     /// Power-on state with the given flash chip.
     pub fn with_flash(flash: SpiFlash) -> Self {
-        Self {
+        let mut bus = Self {
             rom: vec![0; map::IROM_INTERNAL.1 as usize],
             sram: vec![0; map::IRAM.1 as usize],
             rtc: vec![0; map::RTC_FAST.1 as usize],
@@ -129,6 +135,7 @@ impl SocBus {
             rtc_cntl: RtcCntl::new(),
             intmatrix: IntMatrix::new(),
             ledc: Ledc::new(),
+            i2c: I2c::new(),
             saradc: SarAdc::new(),
             uart0: Uart::new(),
             uart_tx: Vec::new(),
@@ -138,6 +145,17 @@ impl SocBus {
             sync: false,
             pins_dirty: false,
             input_horizon: None,
+        };
+        bus.sync_i2c_signals();
+        bus
+    }
+
+    /// Put I2C0's SCL and SDA output levels on the GPIO matrix signals
+    /// (idle: released, high), after power-on or a reset that cleared
+    /// either side.
+    fn sync_i2c_signals(&mut self) {
+        for line in [Line::Scl, Line::Sda] {
+            self.gpio.set_output_signal(line.signal(), self.i2c.output(line));
         }
     }
 
@@ -330,6 +348,8 @@ impl SocBus {
         self.intmatrix = IntMatrix::new();
         // With the GPIO matrix (its signal levels are cleared too).
         self.ledc = Ledc::new();
+        self.i2c.reset();
+        self.sync_i2c_signals();
         self.saradc.reset();
         self.deferred.clear();
         self.pins_dirty = true;
@@ -346,6 +366,7 @@ impl SocBus {
             self.timg[1].next_event(),
             self.rtc_cntl.next_event(),
             self.ledc.next_event(),
+            self.i2c.next_event(),
             self.saradc.next_event(),
             self.uart0.next_event(uart::APB_HZ),
         ]
@@ -357,6 +378,9 @@ impl SocBus {
     fn advance(&mut self, now: SimTime) -> Option<WatchdogReset> {
         self.systimer.advance(now);
         self.ledc.advance(now);
+        let lim = self.i2c_limit(now);
+        self.route_i2c_inputs(lim);
+        self.i2c.advance(lim);
         self.saradc.advance(now);
         self.uart0.advance(now, uart::APB_HZ);
         let mut resets = Vec::new();
@@ -394,6 +418,7 @@ impl SocBus {
                     map::TIMG1_BASE => self.timg[1].write(off, v, now),
                     map::RTC_CNTL_BASE => self.rtc_cntl.write(off, v, now),
                     map::LEDC_BASE => self.ledc.write(off, v, now),
+                    map::I2C0_BASE => self.i2c.write(off, v, now),
                     map::APB_SARADC_BASE => self.saradc.write(off, v, now),
                     _ => None,
                 };
@@ -416,6 +441,7 @@ impl SocBus {
             | st(g1 & 2, source::TG1_WDT)
             | st(u32::from(self.rtc_cntl.irq()), source::RTC_CORE)
             | st(u32::from(self.ledc.irq()), source::LEDC)
+            | st(u32::from(self.i2c.irq()), source::I2C_EXT0)
             | st(u32::from(self.saradc.irq()), source::APB_ADC)
             | st(u32::from(gpio_cpu), source::GPIO)
             | st(u32::from(gpio_nmi), source::GPIO_NMI)
@@ -433,6 +459,58 @@ impl SocBus {
         self.update_sources();
     }
 
+    /// How far I2C0 may run at hart time `now`: line levels from outside
+    /// are known up to the input horizon.
+    fn i2c_limit(&self, now: SimTime) -> SimTime {
+        self.input_horizon.map_or(now, |h| h.min(now))
+    }
+
+    /// Whether I2C0 has work due at or before `now` that waits for line
+    /// levels beyond the input horizon (the hart must not run past it).
+    pub fn i2c_blocked(&self, now: SimTime) -> bool {
+        self.i2c
+            .next_event()
+            .is_some_and(|t| t <= now && t > self.i2c_limit(now))
+    }
+
+    /// Tell I2C0 where its SCL and SDA inputs come from (a linked pin, a
+    /// GPIO matrix constant, or its own output) and their levels at `t`.
+    fn route_i2c_inputs(&mut self, t: SimTime) {
+        for line in [Line::Scl, Line::Sda] {
+            let sig = line.signal();
+            match self.gpio.input_route(sig) {
+                Some(Ok(pin)) if self.gpio.is_external(pin) => {
+                    self.i2c.set_loopback(line, false, t);
+                    let level = self.gpio.peripheral_input(sig).unwrap_or(true);
+                    self.i2c.set_input(line, level, t);
+                }
+                Some(Err(level)) => {
+                    self.i2c.set_loopback(line, false, t);
+                    self.i2c.set_input(line, level, t);
+                }
+                _ => self.i2c.set_loopback(line, true, t),
+            }
+        }
+    }
+
+    /// A pad level from outside changes at `at` (before it is applied):
+    /// bring I2C0 up to `at` with the old levels.
+    pub fn before_pin_input(&mut self, at: SimTime) {
+        self.route_i2c_inputs(at);
+        self.i2c.advance(at);
+    }
+
+    /// After a pad level from outside changed at `at`: hand I2C0 its new
+    /// input levels.
+    pub fn after_pin_input(&mut self, at: SimTime) {
+        self.route_i2c_inputs(at);
+    }
+
+    /// I2C0 output changes since the last call, in time order.
+    pub fn take_i2c_changes(&mut self) -> Vec<crate::i2c::SignalChange> {
+        self.i2c.take_changes()
+    }
+
     /// Interrupt lines for the hart: the controller's winning interrupt.
     pub fn cpu_lines(&self) -> u32 {
         self.intmatrix.cpu_lines()
@@ -445,6 +523,7 @@ impl SocBus {
             map::TIMG0_BASE | map::TIMG1_BASE => Timg::is_reg(off),
             map::RTC_CNTL_BASE => RtcCntl::is_reg(off),
             map::LEDC_BASE => Ledc::is_reg(off),
+            map::I2C0_BASE => I2c::is_reg(off),
             map::APB_SARADC_BASE => SarAdc::is_reg(off),
             _ => false,
         }
@@ -467,6 +546,7 @@ impl SocBus {
             map::TIMG1_BASE => self.timg[1].read(off),
             map::RTC_CNTL_BASE => self.rtc_cntl.read(off),
             map::LEDC_BASE => self.ledc.read(off),
+            map::I2C0_BASE => self.i2c.read(off),
             map::APB_SARADC_BASE => self.saradc.read(off),
             map::INTERRUPT_BASE => self.intmatrix.read(off),
             map::SYSTEM_BASE => self.system.read(off),
@@ -487,6 +567,10 @@ impl SocBus {
     fn periph_write(&mut self, addr: u32, v: u32) {
         let block = addr & !(map::BLOCK - 1);
         let off = addr - block;
+        if block == map::SYSTEM_BASE && off == PERIP_RST_EN0 && v & PERIP_RST_I2C_EXT0 != 0 {
+            // SYSTEM_I2C_EXT0_RST: esp-hal's FSM reset on the C3.
+            self.i2c.reset();
+        }
         let handled = match block {
             map::GPIO_BASE if off == GPIO_STRAP => Some(()),
             map::GPIO_BASE => self.gpio.write(off, v).map(|()| self.pins_dirty = true),
@@ -499,6 +583,7 @@ impl SocBus {
             | map::TIMG1_BASE
             | map::RTC_CNTL_BASE
             | map::LEDC_BASE
+            | map::I2C0_BASE
             | map::APB_SARADC_BASE
                 if Self::timed_reg(block, off) =>
             {
@@ -584,10 +669,13 @@ impl Bus for SocBus {
 
     fn defer_load(&mut self, addr: u32, now: SimTime) -> bool {
         use crate::gpio::reg;
+        let word = addr & !3;
         self.input_horizon.is_some_and(|h| now > h)
-            && (addr & !3)
+            && (word
                 .checked_sub(map::GPIO_BASE)
                 .is_some_and(|off| matches!(off, reg::IN | reg::STATUS | reg::PCPU_INT | reg::PCPU_NMI_INT))
+                // I2C0's state depends on line levels while it runs.
+                || (word & !(map::BLOCK - 1) == map::I2C0_BASE && self.i2c.active()))
     }
 
     fn take_sync_request(&mut self) -> bool {

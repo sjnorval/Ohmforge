@@ -558,14 +558,25 @@ fn qh_prime_cascades_into_a_second_part() {
     }
 }
 
+/// The charge integrator of [`cpd`] (F).
+const CQ: f64 = 1e-9;
+
 /// Supply charge per clock cycle over VCC (F): clocks tied at 1 MHz, SER
-/// toggling every clock (so every output toggles), no load.
+/// toggling every clock (so every output toggles), no load. This is TI's
+/// Cpd measurement (SCAA035B, “Cpd measurement procedures”: for circuits
+/// switching from one clock, switch all outputs, no load, Cpd = ICC /
+/// (VCC fI)), with the average ICC taken as the charge a 1 nF integrator
+/// collects from VCC's current over 16 cycles. TI measures at 1 MHz, or
+/// 10 MHz for 3-state parts like this one; the model draws no static
+/// current, so its charge per cycle does not depend on the frequency. The
+/// integrator ends near 30 V: with 1 F it would hold some 30 nV, below the
+/// solver's 1 µV node tolerance, and read whatever the steps left there.
 fn cpd(vcc: f64) -> f64 {
     let n = 16;
     let rises: Vec<f64> = (0..n + 4).map(|k| 1e-6 + k as f64 * 1e-6).collect();
     let ser_edges: Vec<f64> = rises.iter().map(|t| t - 0.5e-6).collect();
     let deck = format!(
-        "{}{}VSRCLR srclr 0 DC {vcc}\nVOE oe 0 DC 0\nF1 0 q VCC 1\nCQ q 0 1\nRQ q 0 1e15\n",
+        "{}{}VSRCLR srclr 0 DC {vcc}\nVOE oe 0 DC 0\nF1 0 q VCC 1\nCQ q 0 {CQ:e}\nRQ q 0 1e15\n",
         pwl("ser", vcc, false, &ser_edges),
         pulses("srclk", vcc, &rises, 0.5e-6),
     );
@@ -575,7 +586,7 @@ fn cpd(vcc: f64) -> f64 {
     let q1 = s.value("v(q)").unwrap();
     s.run_until(SimTime::from_secs_f64(t2)).unwrap();
     let q2 = s.value("v(q)").unwrap();
-    (q2 - q1).abs() / (n as f64 * vcc)
+    CQ * (q2 - q1).abs() / (n as f64 * vcc)
 }
 
 #[test]

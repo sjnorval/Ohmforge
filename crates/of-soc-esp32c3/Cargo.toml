@@ -23,4 +23,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 of-components.workspace = true
+of-instruments.workspace = true
 of-parts.workspace = true

@@ -99,20 +99,29 @@ impl SimCorner {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SimMethod {
-    /// Trapezoidal rule (the SPICE default).
-    #[default]
+    /// Trapezoidal rule (the SPICE default). Not L-stable: a capacitor
+    /// whose time constant is much shorter than the step (an LED's junction
+    /// at a 5 µs step) keeps ringing step to step after a jump, and that
+    /// ringing shows in the supply current.
     Trapezoidal,
-    /// Gear second order (BDF2): damps the step-to-step ringing the
-    /// trapezoidal rule leaves after a jump, at a little numerical loss.
+    /// Gear second order (BDF2): L-stable, so those stiff modes decay
+    /// within a step or two, but its errors all lag: fast edges come out
+    /// late at SPICE's step control.
     Gear2,
+    /// TR-BDF2, the default: a trapezoidal stage then a BDF2 stage in each
+    /// step. L-stable like Gear-2, with half the trapezoidal rule's error.
+    #[default]
+    #[serde(rename = "trbdf2")]
+    TrBdf2,
 }
 
 impl SimMethod {
-    /// The file spelling (`trapezoidal`, `gear2`).
+    /// The file spelling (`trapezoidal`, `gear2`, `trbdf2`).
     pub fn as_str(self) -> &'static str {
         match self {
             SimMethod::Trapezoidal => "trapezoidal",
             SimMethod::Gear2 => "gear2",
+            SimMethod::TrBdf2 => "trbdf2",
         }
     }
 }
@@ -125,7 +134,7 @@ pub struct SimSettings {
     pub quantum_us: u64,
     /// Analog max step (s).
     pub max_step: f64,
-    /// Integration method; `trapezoidal` by default.
+    /// Integration method; `trbdf2` by default.
     pub method: SimMethod,
     /// Parameter corner.
     pub corner: SimCorner,
@@ -147,7 +156,7 @@ impl Default for SimSettings {
         Self {
             quantum_us: 50,
             max_step: 5e-6,
-            method: SimMethod::Trapezoidal,
+            method: SimMethod::TrBdf2,
             corner: SimCorner::Typ,
             temperature_c: None,
             seed: 0,

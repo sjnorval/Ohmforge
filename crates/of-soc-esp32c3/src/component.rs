@@ -4,14 +4,16 @@ use std::collections::BTreeMap;
 
 use of_analog::devices::Resistor;
 use of_analog::{AnalogEngine, Edge};
-use of_component_api::{AttachCtx, Component, ComponentInfo, ElabCtx, ElabError, PinKind, PinSpec, SolutionView};
+use of_component_api::{
+    AttachCtx, Component, ComponentInfo, ElabCtx, ElabError, Health, PinKind, PinSpec, SolutionView,
+};
 use of_core::{Engine, SimTime};
 use of_engine::{ComponentSpec, Firmware, Registry};
 use of_firmware::ElfImage;
 
 use crate::engine::{Esp32c3Engine, PinLink, adc_request_code, adc_value_code, initial_input_level, input_code};
 use crate::gpio::{GPIO_COUNT, PinOut, VIH_FRACTION, VIL_FRACTION};
-use crate::pad::{add_pin_drivers, hook_pin};
+use crate::pad::{LATCH_UP_TEST_A, VIH_MAX_ABOVE_VDD, VIL_MIN, add_pin_clamps, add_pin_drivers, clamp_names, hook_pin};
 use crate::rom::{RomImage, boot_from_rom};
 use crate::soc::Esp32c3;
 
@@ -34,6 +36,10 @@ pub const QUIESCENT_A: f64 = 23e-3;
 /// Table 5-8, 16 mA (peripheral clocks disabled; 21 mA with all enabled).
 /// For firmware that sleeps in `wfi` between interrupts.
 pub const QUIESCENT_WFI_A: f64 = 16e-3;
+
+/// A pin over its input range warns again at most this often (simulated
+/// time), so an I²C line pulled to 5 V does not warn on every bit.
+pub const CLAMP_WARN_INTERVAL: SimTime = SimTime::from_ms(1000);
 
 /// Port name for UART0 (TX/RX) that a UART console instrument can attach to.
 pub const UART0_PORT: &str = "uart0";
@@ -117,10 +123,15 @@ pub struct Esp32c3Component {
     analog_target: u32,
     /// Net name for 3V3 after elaborate.
     vdd_net: Option<String>,
+    /// Net name for GND after elaborate.
+    gnd_net: Option<String>,
     /// GPIO number → circuit net name, for ADC `sample_on` and input watches.
     gpio_nets: BTreeMap<u8, String>,
     /// Supply current drawn while running (A); 0 adds no load device.
     quiescent_a: f64,
+    /// Per GPIO: when it last warned of an input outside its range, and
+    /// whether the latch-up note was given.
+    clamp_warned: BTreeMap<u8, (SimTime, bool)>,
 }
 
 fn pin_specs(refdes: &str, pins: &[&str]) -> Result<Vec<PinSpec>, ElabError> {
@@ -195,8 +206,10 @@ impl Esp32c3Component {
             adc_pads: Vec::new(),
             analog_target: 1,
             vdd_net: None,
+            gnd_net: None,
             gpio_nets: BTreeMap::new(),
             quiescent_a: QUIESCENT_A,
+            clamp_warned: BTreeMap::new(),
         })
     }
 
@@ -441,6 +454,7 @@ impl Component for Esp32c3Component {
         let vdd = cx.pin_node("3V3")?;
         let gnd = cx.pin_node("GND")?;
         self.vdd_net = Some(net_of(cx.circuit_mut(), vdd));
+        self.gnd_net = (gnd != 0).then(|| net_of(cx.circuit_mut(), gnd));
         self.gpios.clear();
         self.adc_pads.clear();
         self.gpio_nets.clear();
@@ -458,6 +472,7 @@ impl Component for Esp32c3Component {
             let initial = self.soc.as_ref().map_or(PinOut::HIZ, |soc| soc.pin(usize::from(num)));
             add_pin_drivers(cx.circuit_mut(), &self.info.refdes, num, gpio, vdd, gnd, initial)
                 .map_err(ElabError::msg)?;
+            add_pin_clamps(cx.circuit_mut(), &self.info.refdes, num, gpio, vdd, gnd).map_err(ElabError::msg)?;
             self.gpios.push(num);
             self.gpio_nets.insert(num, net);
             if num <= 5 {
@@ -511,28 +526,115 @@ impl Component for Esp32c3Component {
         // `-i(hs)` (3V3 into the pad) and `-i(ls)` (the pad into GND).
         // A pad sourcing an LED draws that current through 3V3, and a pad
         // sinking one returns it through GND.
+        // The ESD clamps (`pad::add_pin_clamps`) carry current from the
+        // pin out of 3V3 (above the rail) and from GND out of the pin
+        // (below ground); `i(name)` is anode to cathode.
         let mut from_vdd = i_q;
         let mut to_gnd = i_q;
         // Pin order follows `info.pins`: 3V3 first, then GND, then GPIOs.
         for (k, pin) in self.info.pins.iter().enumerate().skip(2) {
             let Some(num) = parse_gpio(&pin.name) else { continue };
             let (hs, ls) = crate::pad::pin_driver_names(&self.info.refdes, num);
+            let (esd_vdd, esd_gnd) = clamp_names(&self.info.refdes, num);
             let leg = |name: &str| view.value(&format!("i({name})")).map_or(0.0, |i| -i);
             let (up, down) = (leg(&hs), leg(&ls));
-            from_vdd += up;
-            to_gnd += down;
+            let (c_up, c_down) = (-leg(&esd_vdd), -leg(&esd_gnd));
+            from_vdd += up - c_up;
+            to_gnd += down - c_down;
             if let Some(slot) = out.get_mut(k) {
-                // Into the pin from the wire: what the pad sinks less what it sources.
-                *slot = down - up;
+                // Into the pin from the wire: what the pad sinks less what it
+                // sources, plus what the clamps take.
+                *slot = down - up + c_up - c_down;
             }
         }
         out[0] = from_vdd;
         out[1] = -to_gnd;
     }
 
+    /// An input outside VIL min to VIH max (datasheet v2.5, Table 5-4) is a
+    /// warning naming the pin, its voltage and the clamp current (one line
+    /// per pin); again at
+    /// most every [`CLAMP_WARN_INTERVAL`] per pin, and once more if the
+    /// current passes the ±200 mA latch-up test current. Never an error.
+    fn commit(&mut self, view: &dyn SolutionView, t: SimTime) -> Health {
+        let Some(vdd_net) = &self.vdd_net else {
+            return Health::Ok;
+        };
+        let Some(vdd) = view.value(&format!("v({vdd_net})")) else {
+            return Health::Ok;
+        };
+        let gnd = self
+            .gnd_net
+            .as_ref()
+            .and_then(|n| view.value(&format!("v({n})")))
+            .unwrap_or(0.0);
+        let mut notes = Vec::new();
+        for &num in &self.gpios {
+            let Some(net) = self.gpio_nets.get(&num) else { continue };
+            let Some(v) = view.value(&format!("v({net})")) else {
+                continue;
+            };
+            let (esd_vdd, esd_gnd) = clamp_names(&self.info.refdes, num);
+            let (hi, lo) = (vdd + VIH_MAX_ABOVE_VDD, gnd + VIL_MIN);
+            let (i, side) = if v > hi {
+                let i = view.value(&format!("i({esd_vdd})")).unwrap_or(0.0);
+                (
+                    i,
+                    format!("exceeds the ESP32-C3's maximum input of VDD + {VIH_MAX_ABOVE_VDD} V = {hi:.2} V"),
+                )
+            } else if v < lo {
+                let i = view.value(&format!("i({esd_gnd})")).unwrap_or(0.0);
+                (i, format!("is below the ESP32-C3's minimum input of {VIL_MIN} V"))
+            } else {
+                continue;
+            };
+            let refdes = &self.info.refdes;
+            let into = if v > hi {
+                "into the clamp to 3V3"
+            } else {
+                "out through the clamp from GND"
+            };
+            let (last, latch_noted) = self
+                .clamp_warned
+                .get(&num)
+                .copied()
+                .map_or((None, false), |(at, l)| (Some(at), l));
+            let due = last.is_none_or(|at| t.0.saturating_sub(at.0) >= CLAMP_WARN_INTERVAL.0);
+            let latch = i.abs() > LATCH_UP_TEST_A && !latch_noted;
+            if due || latch {
+                notes.push(format!(
+                    "{refdes} GPIO{num}: {v:.2} V {side} (datasheet Table 5-4); {} {into}",
+                    format_current(i.abs())
+                ));
+                if i.abs() > LATCH_UP_TEST_A {
+                    notes.push(format!(
+                        "{refdes} GPIO{num}: the clamp current is above the 200 mA latch-up test current (datasheet Table 5-11)"
+                    ));
+                }
+                let at = if due { t } else { last.unwrap_or(t) };
+                self.clamp_warned
+                    .insert(num, (at, latch_noted || i.abs() > LATCH_UP_TEST_A));
+            }
+        }
+        if notes.is_empty() {
+            Health::Ok
+        } else {
+            Health::Warning(notes.join("\n"))
+        }
+    }
+
     fn take_engine(&mut self) -> Option<Box<dyn Engine>> {
         // Input levels come from `attach` (or `build_engine`); without them
         // inputs start low.
         self.make_engine().map(|e| Box::new(e) as Box<dyn Engine>)
+    }
+}
+
+/// A current for a warning: µA below 1 mA, else mA.
+fn format_current(i: f64) -> String {
+    if i < 1e-3 {
+        format!("{:.0} µA", i * 1e6)
+    } else {
+        format!("{:.2} mA", i * 1e3)
     }
 }

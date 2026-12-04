@@ -19,6 +19,9 @@
 //! just meet UM10204 (VOL = 0.4 V at 3 mA, Ci = 10 pF); they model no
 //! particular datasheet part.
 
+pub mod bme280;
+pub mod eeprom;
+pub mod gy_bme280;
 pub mod phy;
 
 use std::sync::{Arc, Mutex};
@@ -59,6 +62,15 @@ impl I2cBus {
     /// Add a target.
     pub fn add(&mut self, target: Box<dyn I2cTarget>) {
         self.targets.push(target);
+    }
+
+    /// Set the bus time on every target ([`I2cTarget::at`]): the router
+    /// itself has no clock, so a time-dependent model (an EEPROM write
+    /// cycle) sees time pass only through this.
+    pub fn at(&mut self, now: SimTime) {
+        for t in &mut self.targets {
+            t.at(now);
+        }
     }
 
     /// The targets, in the order added.
@@ -265,12 +277,24 @@ struct Nets {
 
 impl Nets {
     fn read(cx: &mut dyn ElabCtx) -> Result<Self, ElabError> {
+        Self::read_with(cx, "VDD")
+    }
+
+    /// As [`Self::read`] with the supply on pin `vdd` (a datasheet name such
+    /// as `VCC`).
+    fn read_with(cx: &mut dyn ElabCtx, vdd: &str) -> Result<Self, ElabError> {
+        Self::read_pins(cx, "SDA", "SCL", vdd)
+    }
+
+    /// As [`Self::read`] with the datasheet's pin names for data, clock and
+    /// the interface supply (such as `SDI`, `SCK` and `VDDIO`).
+    fn read_pins(cx: &mut dyn ElabCtx, sda: &str, scl: &str, vdd: &str) -> Result<Self, ElabError> {
         let mut n = Self::default();
-        for (k, pin) in ["SDA", "SCL"].into_iter().enumerate() {
+        for (k, pin) in [sda, scl].into_iter().enumerate() {
             let v = cx.pin_node(pin)?;
             n.line[k] = crate::net_name(cx.circuit_mut(), v);
         }
-        let v = cx.pin_node("VDD")?;
+        let v = cx.pin_node(vdd)?;
         n.vdd = crate::net_name(cx.circuit_mut(), v);
         Ok(n)
     }
@@ -345,6 +369,20 @@ fn attach_pads(
     pad: OpenDrainPad,
     drives: bool,
 ) -> Result<(u32, u32, bool, bool), ElabError> {
+    attach_pads_at(cx, refdes, name, nets, pad, drives, (VIL_FRACTION, VIH_FRACTION))
+}
+
+/// As [`attach_pads`] with the part's own input thresholds as fractions of
+/// its supply, `(VIL, VIH)`.
+fn attach_pads_at(
+    cx: &mut dyn AttachCtx,
+    refdes: &str,
+    name: &str,
+    nets: &Nets,
+    pad: OpenDrainPad,
+    drives: bool,
+    (vil, vih): (f64, f64),
+) -> Result<(u32, u32, bool, bool), ElabError> {
     let id = cx
         .own_engine_id()
         .ok_or_else(|| ElabError::msg(format!("{refdes}: no engine id for the I²C front end")))?;
@@ -364,7 +402,7 @@ fn attach_pads(
     let analog: &mut AnalogEngine = cx.analog();
     for line in LINES {
         let signal = nets.signal(line);
-        for (edge, fraction, high) in [(Edge::Rising, VIH_FRACTION, true), (Edge::Falling, VIL_FRACTION, false)] {
+        for (edge, fraction, high) in [(Edge::Rising, vih, true), (Edge::Falling, vil, false)] {
             analog
                 .watch_relative(&signal, &reference, fraction, edge, id, level_code(line, high))
                 .map_err(|e| ElabError::msg(format!("{refdes}: {e}")))?;
@@ -628,6 +666,7 @@ impl Engine for TargetEngine {
     fn on_event(&mut self, ev: &Event, cx: &mut SyncCtx<'_>) -> Result<(), EngineError> {
         if let Some((line, high)) = decode_level(ev.code) {
             let mut dev = self.device.lock().expect("i2c target");
+            dev.at(ev.at);
             if let Some(sink) = self.phy.line(line, high, dev.as_mut()) {
                 // SDA changes tVD after SCL low (the output stage's delay).
                 cx.schedule(

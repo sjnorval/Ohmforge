@@ -1,0 +1,110 @@
+# Bosch Sensortec BME280 humidity, pressure and temperature sensor, the
+# bare 8-pin LGA (2.5 × 2.5 mm), on I²C.
+# Datasheet: BST-BME280-DS001-24 (revision 1.24, February 2024): Table 35
+# pin description (1 GND, 2 CSB, 3 SDI, 4 SCK, 5 SDO, 6 VDDIO, 7 GND,
+# 8 VDD), Table 1 to Table 3 operating range and resolution, §5 registers,
+# §6.2 I²C, Table 32 and Table 33 interface parameters, §9 measurement
+# time. The two GND pins carry their pin number (GND_1, GND_7) and are
+# tied inside the model. For I²C tie CSB to VDDIO; SDO picks the address
+# (GND 0x76, VDDIO 0x77). The GY-BME280 breakout is `bosch.bme280`.
+#
+# Ohmforge's model (crates/of-components/src/i2c/bme280.rs, model
+# `rust:bme280-lga`): the registers, modes, measurement timing, IIR filter
+# and data shadowing of the datasheet, with the ambient `temperature`
+# (°C), `pressure` (Pa) and `humidity` (%RH) as parameters; each
+# conversion yields the raw values the part's compensation formulas map
+# back to them.
+# - Trimming parameters: every real part has its own and Bosch publishes
+#   none for the BME280. The default set is typical, NOT Bosch-published:
+#   dig_T1..dig_P9 are the BMP280 datasheet's calculation example
+#   (BST-BMP280-DS001 §3.12, same registers and formulas), dig_H1..dig_H6
+#   values in the range real parts read. Set a real part's with the
+#   parameters dig_t1 .. dig_h6 (integers in their register's range) or
+#   paste its register dump: calib_88 = "88 6B ..." (26 hex bytes from
+#   0x88) and calib_e1 = "..." (7 bytes from 0xE1).
+# - Supply current (§9.5, Table 1): IDDSL 0.1 µA asleep, IDDSB 0.2 µA in
+#   standby, 205 µA for a measurement's first millisecond, then IDDT
+#   350 µA, IDDP 714 µA and IDDH 340 µA for each part of it.
+# - SDI: open drain at the VOL limit, 0.2·VDDIO at 3 mA with VDDIO =
+#   1.62 V (108 Ω); output 140 ns after SCK falls, SDI input delayed 100 ns
+#   against SCK (§6.4.2).
+# - Inputs: VIL 0.2·VDDIO, VIH 0.8·VDDIO (Table 32). Pin capacitance is
+#   not in the datasheet: 10 pF (UM10204's limit) is assumed.
+# - CSB: internal 120 kΩ pull-up to VDDIO; CSB low selects SPI (not
+#   modelled), after which the part ignores I²C until VDD is cycled.
+# - Start-up: first communication 2 ms after VDD rises above 1.58 V, and
+#   after a soft reset.
+# - Not modelled: sensor noise, the SPI interface, the maximum measurement
+#   time (the typical one is used).
+# Benches: crates/of-instruments/tests/i2c_bme280.rs and
+# crates/of-soc-esp32c3/tests/esp_hal_bme280.rs.
+format = 1
+
+[part]
+id = "bosch.bme280-lga"
+name = "BME280 humidity, pressure and temperature sensor (LGA)"
+category = "sensor/environmental"
+datasheet = "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf"
+model = "rust:bme280-lga"
+verification = "datasheet"
+api = 1
+capabilities = ["rust.model", "symbol.schematic"]
+
+[[pin]]
+number = "1"
+name = "GND_1"
+kind = "ground"
+[[pin]]
+number = "2"
+name = "CSB"
+kind = "input"
+[[pin]]
+number = "3"
+name = "SDI"
+kind = "io"
+[[pin]]
+number = "4"
+name = "SCK"
+kind = "input"
+[[pin]]
+number = "5"
+name = "SDO"
+kind = "io"
+[[pin]]
+number = "6"
+name = "VDDIO"
+kind = "power"
+[[pin]]
+number = "7"
+name = "GND_7"
+kind = "ground"
+[[pin]]
+number = "8"
+name = "VDD"
+kind = "power"
+
+[electrical]
+vdd = { min = 1.71, typ = 1.8, max = 3.6, unit = "V", note = "Table 1" }
+vddio = { min = 1.2, typ = 1.8, max = 3.6, unit = "V", note = "Table 1" }
+vil = { max = 0.2, unit = "VDDIO", note = "Table 32" }
+vih = { min = 0.8, unit = "VDDIO", note = "Table 32" }
+vol = { max = 0.2, unit = "VDDIO", note = "SDI, IOL = 3 mA, VDDIO = 1.62 V; Table 32" }
+r_csb = { min = 70e3, typ = 120e3, max = 190e3, unit = "Ω", note = "CSB pull-up; Table 32" }
+cb = { max = 400e-12, unit = "F", note = "Table 32" }
+t_startup = { max = 2e-3, unit = "s", note = "Table 1" }
+i2c_addresses = [0x76, 0x77]
+
+[[variant]]
+label = "BME280, LGA-8"
+mpn = "BME280"
+manufacturer = "Bosch Sensortec"
+
+[license]
+data = "CC-BY-SA-4.0"
+artwork = "CC-BY-SA-4.0"
+
+[symbol]
+class = "box"
+title = "BME280"
+body = [0.0, 0.0, 80.0, 104.0]
+# A box takes its pins (and their labels) from the placement.

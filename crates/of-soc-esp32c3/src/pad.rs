@@ -1,9 +1,25 @@
-//! GPIO pad half-bridge for the analog solver (high-side to 3V3, low-side to GND).
+//! GPIO pad half-bridge for the analog solver (high-side to 3V3, low-side to GND),
+//! and the pad's input protection.
 //!
 //! Moved out of `of-ui` for E3 so the ESP32-C3 component owns the return path
 //! through its own supply pins (design §3c).
+//!
+//! Input protection: the ESP32-C3's GPIOs are not 5 V tolerant. The
+//! datasheet (ESP32-C3 Series Datasheet v2.5) allows an input up to
+//! VIH max = VDD + 0.3 V and down to VIL min = -0.3 V (Table 5-4, VDD being
+//! the pin's power domain), and power pins up to 3.6 V (Table 5-1). Above
+//! VDD the pad's ESD diode to its supply conducts; below GND the one from
+//! GND. Each pad has both as junction diodes in the solver, so a 5 V
+//! pull-up through 10 kΩ drives real current into 3V3 and the pin settles
+//! about one diode drop above the rail, as on a real chip. Espressif
+//! publishes no curve for these diodes and no injection-current limit, so
+//! the diode is a generic silicon junction ([`clamp_model`]); the datasheet's
+//! only current figure is the JESD78 latch-up qualification, a ±200 mA
+//! trigger current (Table 5-11). The current lands on the 3V3 net: a
+//! supply that can source but not sink (an LDO) is back-powered when the
+//! clamps inject more than the rail's loads draw, and its voltage rises.
 
-use of_analog::devices::PinDriver;
+use of_analog::devices::{Diode, DiodeModel, PinDriver};
 use of_analog::{AnalogEngine, Circuit, CircuitError, SetParam, Var};
 
 use crate::engine::all_pin_codes;
@@ -44,6 +60,50 @@ pub fn pin_legs(out: PinOut) -> (f64, f64) {
         R_FLOAT
     };
     (hs, ls)
+}
+
+/// Maximum input above the pin's supply: VIH max = VDD + 0.3 V
+/// (datasheet v2.5, Table 5-4).
+pub const VIH_MAX_ABOVE_VDD: f64 = 0.3;
+/// Minimum input: VIL min = -0.3 V (Table 5-4).
+pub const VIL_MIN: f64 = -0.3;
+/// The JESD78 latch-up trigger current the part is qualified to, ±200 mA
+/// (Table 5-11). Not a rating for continuous injection, which Espressif
+/// does not give.
+pub const LATCH_UP_TEST_A: f64 = 0.2;
+
+/// The ESD clamp diodes' model: a generic silicon junction (IS 1e-14 A,
+/// N 1, RS 10 Ω), about 0.60 V at 0.1 mA and 0.67 V at 1 mA. Espressif
+/// publishes no curve; this is an assumption, not a fit.
+pub fn clamp_model() -> DiodeModel {
+    DiodeModel {
+        is: 1e-14,
+        n: 1.0,
+        rs: 10.0,
+        ..DiodeModel::default()
+    }
+}
+
+/// Names of the clamp diodes for `pin` on `refdes`: pad to 3V3, GND to pad.
+pub fn clamp_names(refdes: &str, pin: u8) -> (String, String) {
+    let base = refdes.to_ascii_lowercase();
+    (format!("{base}_gpio{pin}_esd_vdd"), format!("{base}_gpio{pin}_esd_gnd"))
+}
+
+/// The pad's ESD diodes: anode at the pad, cathode at `vdd`; anode at
+/// `gnd`, cathode at the pad.
+pub fn add_pin_clamps(
+    circuit: &mut Circuit,
+    refdes: &str,
+    pin: u8,
+    gpio: Var,
+    vdd: Var,
+    gnd: Var,
+) -> Result<(), CircuitError> {
+    let (up, down) = clamp_names(refdes, pin);
+    circuit.add(Diode::new(&up, gpio, vdd, clamp_model(), 1.0, false))?;
+    circuit.add(Diode::new(&down, gnd, gpio, clamp_model(), 1.0, false))?;
+    Ok(())
 }
 
 /// Names of the high-side and low-side pin drivers for `pin` on `refdes`.
@@ -119,5 +179,35 @@ mod tests {
         };
         let (hs, ls) = pin_legs(both);
         assert!((hs - R_PULL).abs() < 1e-9 && (ls - R_PULL).abs() < 1e-9);
+    }
+
+    /// The ESP32-C3 datasheet (v2.5, Table 5-4) allows at most 50 nA of
+    /// input current at 3.3 V; a reverse-biased clamp is one diode's
+    /// saturation current plus the solver's 1 pS gmin across the junction,
+    /// a few picoamps. Driven high, driven low or floating, at normal pin
+    /// levels the clamps must stay far below the datasheet's limit.
+    #[test]
+    fn reverse_biased_clamps_leak_only_picoamps() {
+        use of_analog::analysis::operating_point;
+        use of_analog::devices::{SourceValue, VoltageSource};
+        use of_analog::{GROUND, Options};
+        for out in [PinOut::driven(true, 2), PinOut::driven(false, 2), PinOut::HIZ] {
+            let mut c = Circuit::new();
+            let vdd = c.node("vdd");
+            let pad = c.node("pad");
+            c.add(VoltageSource::new("vsup", vdd, GROUND, SourceValue::dc(3.3)))
+                .unwrap();
+            add_pin_drivers(&mut c, "U1", 4, pad, vdd, GROUND, out).unwrap();
+            add_pin_clamps(&mut c, "U1", 4, pad, vdd, GROUND).unwrap();
+            let op = operating_point(&mut c, &Options::default()).unwrap();
+            let v = op.get("v(pad)").unwrap();
+            let (up, down) = clamp_names("U1", 4);
+            for name in [up, down] {
+                let i = op
+                    .get(&format!("i({name})"))
+                    .unwrap_or_else(|| panic!("no i({name}) in {:?}", op.names));
+                assert!(i.abs() < 10e-12, "{out:?}: pad at {v} V, {name} carries {i:e} A");
+            }
+        }
     }
 }

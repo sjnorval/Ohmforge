@@ -1,17 +1,55 @@
-# Example part. Schema: crates/of-parts/src/lib.rs
+# The GY-BME280 breakout: a Bosch BME280 on the common 4-pin purple
+# "GYBMEP" board (pins VIN, GND, SCL, SDA; this pack names VIN "VDD").
+#
+# Ohmforge's model (crates/of-components/src/i2c/gy_bme280.rs, model
+# `rust:bme280`) puts the module's own circuit in the solver around the
+# `bosch.bme280-lga` chip model, so the supply current, the bus loading,
+# the shifted lines and the rise times are simulated:
+# - U4 XC6206P332MR 3.3 V LDO (marking 662K; `torex.xc6206p332mr`), VIN to
+#   the 3.3 V rail; C1 1 µF on VIN, C2 4.7 µF and C3 100 nF on 3.3 V.
+# - IC2 BME280 with VDD and VDDIO on 3.3 V, C4 100 nF, CSB tied to 3.3 V
+#   (I²C only), SDO to GND through solder jumper S1 (address 0x76; the
+#   parameter address = 0x77 models S1 moved to 3.3 V).
+# - IC6 2N7002DW (marking K72) as two bidirectional level shifters (NXP
+#   AN10441): gates on 3.3 V, sources on the sensor side, drains on the
+#   header. The onsemi 2N7002 fit moved to the Diodes 2N7002DW datasheet.
+# - R3, R4 10 kΩ from SCL, SDA to VIN; R5, R6 10 kΩ from the sensor-side
+#   lines to 3.3 V. So the header's SCL and SDA idle at VIN: with a 3.3 V
+#   controller (an ESP32) keep VIN at 3.3 V; VIN = 5 V suits a 5 V
+#   controller.
+# Parameters: temperature (°C), pressure (Pa), humidity (%RH), the
+# sensor's trimming parameters dig_t1 .. dig_h6 or its register dump
+# calib_88 / calib_e1 (see `bosch.bme280-lga`), and address.
+#
+# Sources: schematic of the board, AdriRobot "Sensore BME280 pressione,
+# umidità, temperatura"
+# (https://www.adrirobot.it/sensore-bme280-pressione-umidita-temperatura/,
+# August 2026; summarised by open-electronics.org, October 2026), checked
+# against photos of the board (662K regulator, K72 MOSFET pair, 103
+# resistor array); Torex XC6206 datasheet ETR03005-008b; Diodes 2N7002DW
+# datasheet DS30120; Bosch BST-BME280-DS001-24.
+# Other boards: the 6-pin "GY-BME280-3.3" (VCC GND SCL SDA CSB SDO) has no
+# regulator or shifter, only pull-ups and decoupling (sellers list 10 kΩ;
+# some list other values): build it from `bosch.bme280-lga`. Regulator
+# copies by other makers carry the same 662K marking and draw 3 to 7 µA
+# instead of 1 µA.
+#
+# The [analog] load below is the supply load the parts bridge (the
+# analog-only board path) uses for this pack; the circuit engine uses the
+# model above.
 format = 1
 
 [part]
 id = "bosch.bme280"
-name = "BME280 temperature, humidity, pressure sensor"
+name = "GY-BME280 breakout (BME280 with 3.3 V regulator and I2C level shifter)"
 category = "sensor/environmental"
 datasheet = "https://www.bosch-sensortec.com/products/environmental-sensors/humidity-sensors-bme280/"
-model = "rust:bme280"          # or "wasm:bme280.wasm" or "spice:model.lib"
+model = "rust:bme280"
 verification = "datasheet"      # datasheet | bench-measured | community
 api = 1
 capabilities = ["analog.primitive", "symbol.schematic"]
 
-# Pins of the GY-BME280 breakout (the bare LGA package has 8 pins).
+# Header pins of the GY-BME280 breakout (silkscreen VIN GND SCL SDA).
 [[pin]]
 number = "1"
 name = "VDD"
@@ -30,11 +68,13 @@ name = "SDA"
 kind = "io"
 
 [electrical]
-vdd = { min = 1.71, typ = 3.3, max = 3.6, unit = "V" }
-idd_active = { typ = 3.6e-6, unit = "A", note = "1 Hz humidity + temperature" }
+vin = { min = 1.8, typ = 3.3, max = 6.0, unit = "V", note = "the XC6206's input range; below about 3.4 V the regulator is in dropout and the sensor runs at VIN less a few mV" }
+idd_sleep = { typ = 1.1e-6, unit = "A", note = "VIN 5 V, sensor asleep: regulator 1 µA (Torex) plus IDDSL 0.1 µA; regulator copies draw 3 to 7 µA" }
+idd_active = { typ = 3.6e-6, unit = "A", note = "sensor alone, 1 Hz humidity + temperature (BME280 datasheet)" }
 i2c_addresses = [0x76, 0x77]
+pull_up = { typ = 10e3, unit = "ohm", note = "per line, to VIN on the header side and to 3.3 V on the sensor side" }
 
-# Supply load seen by the analog solver: the average 1 Hz current at 3.3 V
+# Supply load seen by the parts bridge: the average 1 Hz current at 3.3 V
 # as an equivalent resistance. The I2C pins belong to the digital model.
 [analog]
 kind = "load"
@@ -42,14 +82,10 @@ pins = ["VDD", "GND"]
 params = { voltage = 3.3, current = { typ = 3.6e-6, max = 714e-6, unit = "A", note = "typ: 1 Hz forced mode; max: peak during a pressure measurement" } }
 
 [[variant]]                     # what you actually buy
-label = "GY-BME280 breakout, 3.3 V"
-mpn = "BME280"
-manufacturer = "Bosch Sensortec"
+label = "GY-BME280 breakout, 4 pins (GYBMEP)"
+mpn = "GY-BME280"
+manufacturer = "generic"
 footprint = "Module:GY-BME280"
-offers = [
-  { supplier = "lcsc", sku = "C92489", url = "https://www.lcsc.com/product-detail/C92489.html", price_zar_cents = 890 },
-  { supplier = "mouser", sku = "262-BME280", url = "https://www.mouser.com/ProductDetail/262-BME280" },
-]
 
 [license]
 data = "CC-BY-SA-4.0"

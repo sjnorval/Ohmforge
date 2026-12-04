@@ -285,6 +285,11 @@ impl Esp32c3 {
                     if self.edges.len() > edges {
                         return RunExit::SyncRequested(self.hart.pc());
                     }
+                    if self.bus.i2c_blocked(self.hart.local_time()) {
+                        // I2C0 needs line levels from beyond the input
+                        // horizon: let the circuit catch up first.
+                        return RunExit::Deferred(self.hart.pc());
+                    }
                     if stop >= deadline {
                         return exit;
                     }
@@ -331,35 +336,48 @@ impl Esp32c3 {
             // The same byte leaves on U0TXD, bit by bit.
             self.bus.uart0.queue_tx(now, byte, crate::uart::APB_HZ);
         }
-        // PWM and UART TX output changes, each at its own time.
-        let mut changes: Vec<(SimTime, Option<crate::ledc::SignalChange>, bool)> = self
-            .bus
-            .take_signal_changes()
-            .into_iter()
-            .map(|c| (c.at, Some(c), c.level))
-            .collect();
-        changes.extend(
-            self.bus
-                .uart0
-                .take_tx_edges()
-                .into_iter()
-                .map(|e| (e.at, None, e.level)),
-        );
-        changes.sort_by_key(|c| c.0);
-        for &(at, ledc, level) in &changes {
-            match ledc {
-                Some(c) => self.bus.apply_signal(c),
-                None => self.bus.gpio.set_output_signal(crate::gpio::U0TXD_OUT, level),
-            }
-            self.stamp_pins(at);
-        }
-        if !changes.is_empty() {
+        if self.apply_output_changes() {
             self.bus.inputs_changed();
         }
         self.hart.set_interrupt_lines(self.bus.cpu_lines());
         if self.bus.take_pins_dirty() {
             self.stamp_pins(now);
         }
+    }
+
+    /// Put the PWM, UART TX and I2C output changes on their GPIO matrix
+    /// signals, each at its own time, and stamp the pin edges. Returns
+    /// whether there were any.
+    fn apply_output_changes(&mut self) -> bool {
+        // (time, GPIO matrix signal, level), or an LEDC change.
+        let mut changes: Vec<(SimTime, Result<crate::ledc::SignalChange, usize>, bool)> = self
+            .bus
+            .take_signal_changes()
+            .into_iter()
+            .map(|c| (c.at, Ok(c), c.level))
+            .collect();
+        changes.extend(
+            self.bus
+                .uart0
+                .take_tx_edges()
+                .into_iter()
+                .map(|e| (e.at, Err(crate::gpio::U0TXD_OUT), e.level)),
+        );
+        changes.extend(
+            self.bus
+                .take_i2c_changes()
+                .into_iter()
+                .map(|c| (c.at, Err(c.signal), c.level)),
+        );
+        changes.sort_by_key(|c| c.0);
+        for &(at, change, level) in &changes {
+            match change {
+                Ok(c) => self.bus.apply_signal(c),
+                Err(signal) => self.bus.gpio.set_output_signal(signal, level),
+            }
+            self.stamp_pins(at);
+        }
+        !changes.is_empty()
     }
 
     /// Record a [`PinEdge`] at `at` for every pin whose output changed.
@@ -416,8 +434,22 @@ impl Esp32c3 {
     /// pin's own loopback), at the hart's current time: `GPIO_IN`, pin
     /// interrupts and the interrupt lines update at once.
     pub fn set_pin_input(&mut self, pin: usize, level: bool) {
+        self.set_pin_input_at(pin, level, self.hart.local_time());
+    }
+
+    /// Set the pad level of `pin` from outside, as of time `at` (not
+    /// before the last such change). Peripherals that follow pin levels in
+    /// time (I2C0) see the change at `at` even when the hart has run
+    /// ahead; output changes they make in response are stamped at their
+    /// own times (see [`Self::pin_edges`]).
+    pub fn set_pin_input_at(&mut self, pin: usize, level: bool, at: SimTime) {
+        self.bus.before_pin_input(at);
         self.bus.gpio.set_input(pin, level);
+        self.bus.after_pin_input(at);
         self.bus.inputs_changed();
+        if self.apply_output_changes() {
+            self.bus.inputs_changed();
+        }
         self.hart.set_interrupt_lines(self.bus.cpu_lines());
     }
 

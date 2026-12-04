@@ -352,7 +352,7 @@ impl Engine for Esp32c3Engine {
         true
     }
 
-    fn on_event(&mut self, ev: &Event, _cx: &mut SyncCtx<'_>) -> Result<(), EngineError> {
+    fn on_event(&mut self, ev: &Event, cx: &mut SyncCtx<'_>) -> Result<(), EngineError> {
         if ev.code >> 31 == 1 {
             let pad = ((ev.code >> 24) & 0x7f) as u8;
             if let Some(volts) = adc_value_code(pad).decode(ev.code) {
@@ -364,7 +364,15 @@ impl Engine for Esp32c3Engine {
             && self.inputs >> pin & 1 != 0
         {
             self.idle_to(ev.at);
-            self.soc.set_pin_input(usize::from(pin), level);
+            self.soc.set_pin_input_at(usize::from(pin), level, ev.at);
+            // A peripheral that follows the pin (I2C0) may answer at once.
+            let edges = &self.soc.pin_edges()[self.sent..];
+            self.sent = self.soc.pin_edges().len();
+            for e in edges {
+                for l in self.links.iter().filter(|l| l.pin == e.pin) {
+                    cx.schedule(e.at, l.target, pin_code(e.pin, e.out));
+                }
+            }
         }
         Ok(())
     }

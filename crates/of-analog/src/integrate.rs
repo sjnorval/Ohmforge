@@ -1,5 +1,6 @@
 //! Numerical integration of device charges: backward Euler (first step and
-//! after breakpoints), trapezoidal (default) and variable-step Gear-2 (BDF2).
+//! after breakpoints), trapezoidal (default), variable-step Gear-2 (BDF2)
+//! and TR-BDF2 (a trapezoidal stage then a BDF2 stage in each step).
 
 /// Integration method for transient analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -9,7 +10,23 @@ pub enum Method {
     Trapezoidal,
     /// Gear second order (BDF2): damps trapezoidal ringing.
     Gear2,
+    /// TR-BDF2 (Bank et al., 1985): each step is a trapezoidal stage to
+    /// `t + GAMMA h` and a BDF2 stage from `t` and that point to `t + h`.
+    /// L-stable like Gear-2, with an error constant half the trapezoidal
+    /// rule's. The stepper runs the two stages; [`Integrator::new`] with
+    /// this method gives the BDF2 stage's coefficients.
+    TrBdf2,
 }
+
+/// TR-BDF2's stage fraction, `2 - sqrt(2)`: both stages then share one
+/// Jacobian scale (`2 / (GAMMA h)` and `(2 - GAMMA) / ((1 - GAMMA) h)` are
+/// equal) and the method is L-stable.
+pub const GAMMA: f64 = 2.0 - std::f64::consts::SQRT_2;
+
+/// TR-BDF2's local truncation error constant, `(-3 GAMMA^2 + 4 GAMMA - 2) /
+/// (12 (2 - GAMMA))` (about -0.0404): the error of a step is
+/// `C h^3 q'''`.
+pub const TRBDF2_ERROR: f64 = (-3.0 * GAMMA * GAMMA + 4.0 * GAMMA - 2.0) / (12.0 * (2.0 - GAMMA));
 
 /// Charge/current history. Each device state `k` is a charge (or flux) and
 /// `k + 1` its time derivative (current or voltage).
@@ -87,7 +104,7 @@ impl Integrator {
         let (ag0, ag1, ag2) = match (order, method) {
             (1, _) => (1.0 / h, -1.0 / h, 0.0),
             (_, Method::Trapezoidal) => (2.0 / h, -2.0 / h, 0.0),
-            (_, Method::Gear2) => {
+            (_, Method::Gear2 | Method::TrBdf2) => {
                 let r = h / h_prev;
                 (
                     (1.0 + 2.0 * r) / ((1.0 + r) * h),
@@ -125,7 +142,9 @@ impl Integrator {
     /// Derivative of state `k` at the current point.
     pub fn derivative(&self, s: &States, k: usize) -> f64 {
         match (self.order, self.method) {
-            (1, _) | (_, Method::Gear2) => self.ag0 * s.now[k] + self.ag1 * s.prev[k] + self.ag2 * s.prev2[k],
+            (1, _) | (_, Method::Gear2 | Method::TrBdf2) => {
+                self.ag0 * s.now[k] + self.ag1 * s.prev[k] + self.ag2 * s.prev2[k]
+            }
             (_, Method::Trapezoidal) => self.ag0 * s.now[k] + self.ag1 * s.prev[k] - s.prev[k + 1],
         }
     }
@@ -136,6 +155,7 @@ impl Integrator {
             (1, _) => 0.5,
             (_, Method::Trapezoidal) => 1.0 / 12.0,
             (_, Method::Gear2) => 2.0 / 9.0,
+            (_, Method::TrBdf2) => -TRBDF2_ERROR,
         }
     }
 }

@@ -207,9 +207,9 @@ pub struct Gpio {
 pub const U0TXD_OUT: usize = 6;
 /// The pin whose IO MUX function 0 is U0TXD.
 pub const U0TXD_PIN: usize = 21;
-/// Peripheral output signals a modelled peripheral drives: UART0 TX (6)
-/// and the LEDC channels (45 to 50).
-const DRIVEN_SIGNALS: u128 = (0x3f << 45) | (1 << U0TXD_OUT);
+/// Peripheral output signals a modelled peripheral drives: UART0 TX (6),
+/// the LEDC channels (45 to 50) and I2C0's SCL and SDA (53, 54).
+const DRIVEN_SIGNALS: u128 = (0x3f << 45) | (0b11 << 53) | (1 << U0TXD_OUT);
 /// `GPIO_FUNCn_OUT_SEL_CFG` bits.
 const INV_SEL: u32 = 1 << 8;
 const OEN_SEL: u32 = 1 << 9;
@@ -425,6 +425,29 @@ impl Gpio {
             self.status & self.int_ena_mask(0) != 0,
             self.status & self.int_ena_mask(1) != 0,
         )
+    }
+
+    /// Where peripheral input `signal` comes from: `Some(Ok(pin))` a pin's
+    /// `GPIO_IN` level, `Some(Err(level))` a constant, `None` the IO MUX
+    /// direct path (not modelled) or no such signal.
+    pub fn input_route(&self, signal: usize) -> Option<Result<usize, bool>> {
+        let cfg = *self.in_sel.get(signal)?;
+        if cfg & (1 << 6) == 0 {
+            return None;
+        }
+        let inv = cfg & (1 << 5) != 0;
+        Some(match cfg & 0x1f {
+            IN_CONST_ONE => Err(!inv),
+            IN_CONST_ZERO => Err(inv),
+            p if (p as usize) < GPIO_COUNT => Ok(p as usize),
+            _ => Err(inv),
+        })
+    }
+
+    /// Whether `pin`'s pad level comes from outside (see
+    /// [`Self::set_external`]).
+    pub fn is_external(&self, pin: usize) -> bool {
+        pin < GPIO_COUNT && self.external >> pin & 1 != 0
     }
 
     /// The level peripheral input `signal` sees through the GPIO matrix

@@ -48,6 +48,7 @@ pub fn session_config(file: &CircuitFile) -> SessionConfig {
         method: match file.sim.method {
             SimMethod::Trapezoidal => Method::Trapezoidal,
             SimMethod::Gear2 => Method::Gear2,
+            SimMethod::TrBdf2 => Method::TrBdf2,
         },
     }
 }
