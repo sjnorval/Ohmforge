@@ -1,12 +1,17 @@
 Ohmforge
 Copyright (c) 2026 Stefan Norval and Ohmforge contributors
 
-Source code is licensed under the GNU Affero General Public License,
-version 3 or (at your option) any later version (AGPL-3.0-or-later); see
-LICENSE. Anyone who distributes Ohmforge, a modified version, or a work
-based on it, or lets users interact with it over a network (for example a
-hosted web app), must make the complete corresponding source available
-under the same licence.
+Most of the source code is licensed under the GNU Affero General Public
+License, version 3 or (at your option) any later version
+(AGPL-3.0-or-later); see LICENSE. Anyone who distributes Ohmforge, a
+modified version, or a work based on it, or lets users interact with it
+over a network (for example a hosted web app), must make the complete
+corresponding source available under the same licence.
+
+The interop and file-format crates of-netlist, of-parts, of-bom and
+of-kicad are licensed under MIT OR Apache-2.0; see LICENSE-MIT and
+LICENSE-APACHE. They must not depend on an AGPL crate in this workspace
+(including optional and dev dependencies).
 
 For use in closed-source or proprietary products, contact the copyright
 holder about a separate commercial licence.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! BOM placements for the 0.1 desktop demos.
 //!
 //! These mirror the schematic references (U1, R1/R2, D1, RV1, SW1). Bench

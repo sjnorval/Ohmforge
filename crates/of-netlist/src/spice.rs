@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! SPICE netlist subset parser.
 //!
 //! Reads the ngspice-compatible subset Ohmforge uses for tests, imports and
