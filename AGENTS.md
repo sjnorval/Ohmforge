@@ -114,7 +114,7 @@ Internal dependencies point downwards only: `of-core` depends on nothing interna
 
 ## 5. Licensing rules (hard constraints)
 
-- Code is **AGPL-3.0-or-later** (`LICENSE`; the workspace `license` field, inherited by every crate). Parts data, artwork, circuit files (`circuits/`, see `circuits/LICENSE.md`) and docs are **CC-BY-SA-4.0**; every `part.toml` needs a `[license]` block with `data = "CC-BY-SA-4.0"` and `artwork = "CC-BY-SA-4.0"`, and model files under `parts/` carry the same licence line. The copyright holder may offer a separate commercial licence (see `NOTICE`).
+- The application, analog solver, ESP32 emulation, instruments and UI are **AGPL-3.0-or-later** (`LICENSE`; the workspace `license` field, inherited unless a crate overrides it). The interop crates `of-netlist`, `of-parts`, `of-bom` and `of-kicad` are **MIT OR Apache-2.0** (`LICENSE-MIT`, `LICENSE-APACHE`) and must not depend on an AGPL workspace crate, including optional and dev-dependencies (`scripts/check-permissive-crates.py` checks this). Parts data, artwork, circuit files (`circuits/`, see `circuits/LICENSE.md`) and docs are **CC-BY-SA-4.0**; every `part.toml` needs a `[license]` block with `data = "CC-BY-SA-4.0"` and `artwork = "CC-BY-SA-4.0"`, and model files under `parts/` carry the same licence line. The copyright holder may offer a separate commercial licence for the AGPL code (see `NOTICE`).
 - **Dependencies must be AGPL-compatible:** permissive licences on the `deny.toml` allow list. Never add GPL-2.0-only, LGPL or other copyleft dependencies, and never widen the allow list to GPL without Stefan's approval. Run `cargo deny check` if cargo-deny is installed (CI always runs it).
 - Never copy or translate code from QEMU, Falstad CircuitJS, SimulIDE (GPL) or Wokwi (proprietary). Ideas and published algorithms only.
 - QEMU only ever runs as a separate process; never link or `dlopen` it.
@@ -128,6 +128,8 @@ cd E:\Work\2026\Projects\Circuit   # or D:\Experiments\Circuit on NorvalS
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo deny check                             # if cargo-deny is installed
+.\scripts\check-permissive-crates.ps1      # interop crates stay MIT OR Apache-2.0, no AGPL deps
 cargo check -p of-app --features gui
 cargo check --target wasm32-unknown-unknown -p of-core -p of-analog -p of-digital -p of-netlist -p of-parts -p of-circuit -p of-bom -p of-web -p of-cpu-riscv -p of-components -p of-firmware -p of-soc-esp32c3
 cargo check --target wasm32-unknown-unknown -p of-circuit --features engine

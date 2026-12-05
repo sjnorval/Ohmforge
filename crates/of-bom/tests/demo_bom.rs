@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! BOM v1 acceptance: dimmer CSV lists U1, RV1, R2, D1 with MPNs and ZAR,
 //! and excludes the bench PSU and instruments. The same path covers the
 //! other demo boards.

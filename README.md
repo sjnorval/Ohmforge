@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/sjnorval/Ohmforge/actions/workflows/ci.yml"><img src="https://github.com/sjnorval/Ohmforge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence: AGPL-3.0-or-later"></a>
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/interop%20crates-MIT%20OR%20Apache--2.0-green" alt="Interop crates: MIT OR Apache-2.0"></a>
 </p>
 
 An open-source, true-to-life ESP32 circuit simulator written in Rust, with built-in bill-of-materials tracking.
@@ -108,7 +109,18 @@ New to Ohmforge? [Your first schematic](docs/src/guide/first-schematic.md) previ
 
 ## Licence
 
-Code: [GNU AGPL-3.0-or-later](LICENSE). If you distribute Ohmforge or a modified version, or offer it to users over a network, you must share the full source under the same licence. For closed-source commercial use, ask about a separate commercial licence.
+The Ohmforge application, analog solver, ESP32 emulation, instruments and UI are [GNU AGPL-3.0-or-later](LICENSE). If you distribute Ohmforge or a modified version, or offer it to users over a network, you must share the full source under the same licence. For closed-source commercial use, ask about a separate commercial licence.
+
+These interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0](LICENSE-APACHE)):
+
+| Crate | Purpose |
+|---|---|
+| `of-netlist` | Circuit graph, nets, and the SPICE netlist reader |
+| `of-parts` | `part.toml` schema and loader |
+| `of-bom` | Bill of materials aggregation, costing and CSV export |
+| `of-kicad` | KiCad netlist and `.kicad_sch` export (stub) |
+
+They must not depend on any AGPL crate in this workspace (including optional and dev dependencies). CI checks that.
 
 Parts data, circuit files, artwork and docs: CC-BY-SA-4.0 ([parts/LICENSE.md](parts/LICENSE.md), [circuits/LICENSE.md](circuits/LICENSE.md)). See [NOTICE](NOTICE).
 

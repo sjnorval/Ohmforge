@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! Pack format 1: the parts of a `part.toml` that make a part a
 //! self-contained pack the core loads without a special case in Rust.
 //!

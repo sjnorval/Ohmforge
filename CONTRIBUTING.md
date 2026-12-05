@@ -16,8 +16,8 @@ Open issues with the [forms](https://github.com/sjnorval/Ohmforge/issues/new/cho
 
 ## Licence hygiene (important)
 
-- Code you contribute is licensed AGPL-3.0-or-later; part data, artwork and docs CC-BY-SA-4.0.
-- Only add dependencies with licences on the `deny.toml` allow list (permissive licences plus AGPL-3.0). **Never** add a GPL-2.0-only or LGPL dependency. `cargo deny check` enforces this.
+- Code you contribute is licensed AGPL-3.0-or-later, except for the interop crates `of-netlist`, `of-parts`, `of-bom` and `of-kicad`, which are MIT OR Apache-2.0; part data, artwork and docs CC-BY-SA-4.0.
+- Only add dependencies with licences on the `deny.toml` allow list (permissive licences plus AGPL-3.0). **Never** add a GPL-2.0-only or LGPL dependency. `cargo deny check` enforces this. Do not add an AGPL workspace crate as a dependency of `of-netlist`, `of-parts`, `of-bom` or `of-kicad` (including optional and dev-dependencies); `scripts/check-permissive-crates.py` (or the `.sh` / `.ps1` wrappers) enforces this.
 - Do not copy or translate code from GPL projects (Falstad CircuitJS, SimulIDE, QEMU) or proprietary ones (Wokwi). Ideas and published algorithms are fine; code is not.
 - QEMU integration (planned) will live in a separate repository and process; this workspace will only contain the IPC client (`of-cpu-qemu-ipc`).
 
@@ -28,6 +28,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check        # if cargo-deny is installed
+python3 scripts/check-permissive-crates.py   # python scripts/check-permissive-crates.py on Windows
 ```
 
 UI changes also need `cargo clippy -p of-ui -p of-app --features of-ui/gui,of-app/gui --all-targets -- -D warnings` and `cargo test -p of-ui --features gui`. If you change firmware under `firmware/`, rebuild its ELF with its `build.sh` (zig 0.17.1, see [`firmware/README.md`](firmware/README.md)); CI checks the committed ELFs rebuild byte for byte.

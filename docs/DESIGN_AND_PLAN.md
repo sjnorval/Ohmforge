@@ -46,7 +46,7 @@
 | Part authoring | A part-creator tool writes `part.toml` packs (symbol, pins, model, citations, MPN); later usable standalone ([`design/part-creator.md`](design/part-creator.md)) |
 | Vendor models | Unencrypted public SPICE (and later Verilog-A or IBIS) may be bound with a licence record; encrypted models are refused; restrictive models stay URL plus checksum, fetched by the user, never committed ([`design/model-and-waveform-interop.md`](design/model-and-waveform-interop.md)) |
 | Ecosystem integrations | Open tools and data sources (official KiCad libraries, Tabula, WebPlotDigitizer, JLCSearch-guided backlog, Nexar/Findchips after terms review, InvenTree/Part-DB inventory, interactive HTML BOM, WaveDrom, KiCanvas, KiBot, and others) are planned in [`design/ecosystem-integrations.md`](design/ecosystem-integrations.md); copyleft tools stay out of process or user-run; official packs never include SnapEDA or Component Search Engine content |
-| Licence | Code AGPL-3.0-or-later (commercial licence available separately); parts data and docs CC-BY-SA-4.0; QEMU, OpenVAF and other GPL or LGPL tools stay out of process |
+| Licence | App, solver and emulation AGPL-3.0-or-later (commercial licence available separately); interop crates `of-netlist`, `of-parts`, `of-bom` and `of-kicad` MIT OR Apache-2.0; parts data and docs CC-BY-SA-4.0; QEMU, OpenVAF and other GPL or LGPL tools stay out of process |
 
 ---
 
@@ -396,7 +396,7 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 
 | Item | Licence | How we use it safely |
 |---|---|---|
-| Ohmforge code | AGPL-3.0-or-later | Strong copyleft: anyone who ships it or runs it as a hosted service must share their full source; patent grant included; compatible with the permissive crates below. Closed-source use needs a separate commercial licence |
+| Ohmforge code | AGPL-3.0-or-later, except the interop crates `of-netlist`, `of-parts`, `of-bom` and `of-kicad` (MIT OR Apache-2.0) | Strong copyleft on the application, solver and emulation: anyone who ships them or runs them as a hosted service must share their full source; patent grant included; compatible with the permissive crates. Closed-source use of the AGPL code needs a separate commercial licence |
 | Parts data, artwork, docs | CC-BY-SA-4.0 | Reusable with attribution; changed or derived parts must be shared under the same licence |
 | egui, wgpu, faer, nalgebra, serde, object, gimli | MIT and/or Apache-2.0 | Link freely |
 | Espressif ROM ELFs | Apache-2.0 | May redistribute; ship LICENSE and NOTICE; prefer download-on-first-run |
@@ -423,7 +423,7 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 
 | Repository | Purpose | Licence |
 |---|---|---|
-| `ohmforge` | Workspace, app, CLI, docs, RFCs | AGPL-3.0-or-later |
+| `ohmforge` | Workspace, app, CLI, docs, RFCs | AGPL-3.0-or-later (interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad`: MIT OR Apache-2.0) |
 | `ohmforge-parts` | Community parts library (or `parts/` in-tree until it grows) | CC-BY-SA-4.0 data, AGPL models |
 | `ohmforge-qemu-bridge` | Patched Espressif QEMU speaking the Ohmforge sync protocol | GPL-2.0 |
 | `ohmforge-hil` | Hardware rig firmware, capture scripts, reference traces | AGPL-3.0-or-later |

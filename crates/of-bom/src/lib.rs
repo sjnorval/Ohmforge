@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! Bill of materials derived from placed parts.
 //!
 //! For release 0.1 the BOM is built from the desktop demo boards' placements

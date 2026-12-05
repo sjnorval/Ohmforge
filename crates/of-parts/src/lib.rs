@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! Parts library: the `part.toml` schema and a loader.
 //!
 //! Part data is licensed CC-BY-SA-4.0 (see parts/LICENSE.md).
