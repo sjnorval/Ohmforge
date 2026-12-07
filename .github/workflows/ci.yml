@@ -44,7 +44,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # Pinned ESP32-C3 ROM and espflash bootloader (never committed).
       # SHA-256 is checked by scripts/fetch-esp-rom-elfs.sh before a cache hit is reused.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/.cache/esp-rom-elfs
           key: esp-rom-elfs-20260528-caa463d3cbef2430a5a35847c1d9f2f152403b17a802050927ff60c8da54fe46-bootloader-7c04141e1fd8da5a391e8004ffe3d8ee8e20eeb5baf9bd3abc05c03a17b1ed09
@@ -68,7 +68,7 @@ jobs:
       - run: cargo test -p of-cpu-riscv --test riscv_tests -- --nocapture
       # Pinned ESP32-C3 ROM and espflash bootloader (never committed).
       # SHA-256 is checked by scripts/fetch-esp-rom-elfs.sh before a cache hit is reused.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/.cache/esp-rom-elfs
           key: esp-rom-elfs-20260528-caa463d3cbef2430a5a35847c1d9f2f152403b17a802050927ff60c8da54fe46-bootloader-7c04141e1fd8da5a391e8004ffe3d8ee8e20eeb5baf9bd3abc05c03a17b1ed09
