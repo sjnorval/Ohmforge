@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! Arithmetic expressions for `.param` and `{...}` values.
 //!
 //! Grammar (case-insensitive): numbers with SPICE suffixes (`4.7k`, `10u`),

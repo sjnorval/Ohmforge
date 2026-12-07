@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
 //! Pack (format 1) schema tests: format and API generations, capabilities,
 //! the `[symbol]` table, the BOM flag and pack-local `[[test]]` benches.
 
