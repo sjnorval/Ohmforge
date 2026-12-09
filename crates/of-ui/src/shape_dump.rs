@@ -160,7 +160,11 @@ fn draw(ui: &mut egui::Ui, case: &Case, board: &crate::wiring::Schematic, view: 
         DemoKind::ButtonPoll | DemoKind::ButtonIrq => {
             crate::button::show_schematic(ui, board, i, b, case.closed, s, view);
         }
-        DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm | DemoKind::Clock555 => {
+        DemoKind::Ne555Astable
+        | DemoKind::Ne555Monostable
+        | DemoKind::Ne555Pwm
+        | DemoKind::Clock555
+        | DemoKind::Open => {
             let file = crate::session_sim::parsed(case.kind).expect("the demo file parses");
             let led = crate::ne555::LedState {
                 duty: case.duty,

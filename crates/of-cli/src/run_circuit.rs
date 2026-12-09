@@ -31,7 +31,6 @@ use of_analog::Waveforms;
 use of_circuit::build::{Built, build, corner};
 use of_circuit::fs::{FsResolver, RomSource, load_parts_dirs, read_circuit};
 use of_components::analog::{Env, Library};
-use of_components::register_builtin;
 use of_core::{SimTime, Stop};
 use of_engine::Registry;
 use of_instruments::{LogicInput, Probeable, Signal, UartDecoder, UartEvent};
@@ -130,8 +129,7 @@ fn registry(parts: &[PathBuf], file: &of_circuit::CircuitFile) -> Result<Registr
         ..Env::default()
     };
     let mut reg = Registry::new();
-    register_builtin(&mut reg, Arc::new(lib), corner(file.sim.corner), env);
-    of_soc_esp32c3::register(&mut reg);
+    of_soc_esp32c3::register_all(&mut reg, Arc::new(lib), corner(file.sim.corner), env);
     Ok(reg)
 }
 

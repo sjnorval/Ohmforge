@@ -29,6 +29,36 @@ pub struct AppPrefs {
     /// Waveform viewer (scope ring headroom).
     #[serde(default)]
     pub scope: ScopePrefs,
+    /// Circuit files opened with Open circuit...
+    #[serde(default)]
+    pub open: OpenPrefs,
+}
+
+/// The most recent circuit files kept.
+pub const MAX_RECENT: usize = 8;
+
+/// Circuit files opened with Open circuit... (newest first).
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OpenPrefs {
+    /// Paths of the files opened last, newest first.
+    pub recent: Vec<String>,
+}
+
+impl OpenPrefs {
+    /// Put path first, once, and keep [MAX_RECENT].
+    pub fn remember(&mut self, path: &Path) {
+        let path = path.to_string_lossy().into_owned();
+        self.recent.retain(|r| *r != path);
+        self.recent.insert(0, path);
+        self.recent.truncate(MAX_RECENT);
+    }
+
+    /// The folder of the file opened last, where the dialog starts.
+    pub fn start_dir(&self) -> Option<PathBuf> {
+        let last = self.recent.first()?;
+        Path::new(last).parent().map(Path::to_path_buf)
+    }
 }
 
 /// The look of the app. Presentation only: no theme changes a reading.
@@ -233,6 +263,7 @@ impl Default for AppPrefs {
             console: ConsolePrefs::default(),
             appearance: AppearancePrefs::default(),
             scope: ScopePrefs::default(),
+            open: OpenPrefs::default(),
         }
     }
 }
@@ -559,5 +590,37 @@ mod tests {
         assert!(!splash_choice(false, false, false));
         assert!(!splash_choice(true, true, true));
         assert!(!splash_choice(true, false, false));
+    }
+
+    /// The recent files keep the newest first, once each, up to the limit,
+    /// and an older config file without them still loads.
+    #[test]
+    fn recent_circuit_files_are_newest_first_and_bounded() {
+        let mut open = OpenPrefs::default();
+        assert_eq!(open.start_dir(), None);
+        for i in 0..MAX_RECENT + 3 {
+            open.remember(Path::new(&format!("dir{i}/f{i}.circuit.toml")));
+        }
+        open.remember(Path::new("dir5/f5.circuit.toml"));
+        assert_eq!(open.recent.len(), MAX_RECENT);
+        assert_eq!(open.recent[0], "dir5/f5.circuit.toml");
+        assert_eq!(open.recent.iter().filter(|r| *r == "dir5/f5.circuit.toml").count(), 1);
+        assert_eq!(open.start_dir(), Some(PathBuf::from("dir5")));
+
+        let dir = std::env::temp_dir().join(format!("ohmforge-open-prefs-{}", std::process::id()));
+        let path = dir.join("config.toml");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, "show_current_flow = true\n").unwrap();
+        assert!(load_from(&path).open.recent.is_empty());
+        save_to(
+            &path,
+            &AppPrefs {
+                open: open.clone(),
+                ..AppPrefs::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(load_from(&path).open, open);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
