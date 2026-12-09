@@ -1965,7 +1965,7 @@ impl BomView {
         // The shared circuit adaptor (also `ohmforge bom`): bench gear such
         // as the PSU says `bom = false`; each component buys the variant
         // of its value, or is noted by reference when there is none.
-        let (bom, errors) = of_circuit::bom::bom_lenient(&file, &lib);
+        let (bom, errors) = of_circuit::bom::bom_lenient(file, &lib);
         view.notes.extend(errors.iter().map(ToString::to_string));
         view.csv = bom.to_csv();
         let priced = bom.lines.iter().filter(|l| l.unit_price_zar_cents.is_some()).count();
