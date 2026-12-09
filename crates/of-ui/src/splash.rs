@@ -557,7 +557,7 @@ mod tests {
         let image = frames.decode(0).unwrap();
         assert_eq!(image.width(), 1);
         assert_eq!(image.height(), 1);
-        assert_eq!(image.pixels[0], Color32::from_rgb(255, 0, 0));
+        assert_eq!(image.pixels()[0], Color32::from_rgb(255, 0, 0));
     }
 
     #[test]
