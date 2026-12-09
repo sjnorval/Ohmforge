@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust edition 2024, `of-core::SimTime`, egui 0.37 (behind `of-ui` `gui` feature), thiserror for `SendError`.
 
-**Spec:** `docs/superpowers/specs/2026-11-20-serial-monitor-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-11-20-serial-monitor-design.md`
 
 ## Global Constraints
 
@@ -493,7 +493,7 @@ type: decision
 domain: ux
 status: stable
 updated: 2026-11-20
-source: docs/superpowers/specs/2026-11-20-serial-monitor-design.md | DESIGN_AND_PLAN.md §9
+source: docs/archive/superpowers/specs/2026-11-20-serial-monitor-design.md | DESIGN_AND_PLAN.md §9
 confidence: high
 tags: [design, serial-monitor, uart, instruments]
 ---

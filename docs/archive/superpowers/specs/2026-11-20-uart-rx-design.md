@@ -3,7 +3,7 @@
 **Date:** 2026-11-20  
 **Status:** Approved for implementation planning  
 **Phase:** P2 (ESP32-C3 MVP)  
-**Anchors:** `docs/ROADMAP.md` (UART baud timing and RX); d7 serial monitor; `docs/superpowers/specs/2026-11-20-serial-monitor-design.md`
+**Anchors:** `docs/ROADMAP.md` (UART baud timing and RX); d7 serial monitor; `docs/archive/superpowers/specs/2026-11-20-serial-monitor-design.md`
 
 ## 1. Goal
 
