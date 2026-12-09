@@ -33,6 +33,11 @@ impl PartsIndex {
         self.parts.get(id)
     }
 
+    /// The parts by id.
+    pub fn as_map(&self) -> &BTreeMap<String, PartFile> {
+        &self.parts
+    }
+
     /// Number of parts.
     pub fn len(&self) -> usize {
         self.parts.len()

@@ -81,8 +81,15 @@ impl Library {
 
     /// Load every `part.toml` below `dir`, with their SPICE files.
     pub fn load_dir(dir: &Path) -> Result<Self, BridgeError> {
+        Self::load_dirs(&[dir])
+    }
+
+    /// Load every `part.toml` below each of `dirs`, with their SPICE files;
+    /// a part id declared twice is an error naming both files
+    /// ([`of_parts::load_dirs`]).
+    pub fn load_dirs<P: AsRef<Path>>(dirs: &[P]) -> Result<Self, BridgeError> {
         let mut lib = Self::new();
-        for (d, part) in of_parts::load_dir(dir).map_err(|e| BridgeError::Library(e.to_string()))? {
+        for (d, part) in of_parts::load_dirs(dirs).map_err(|e| BridgeError::Library(e.to_string()))? {
             lib.add_from_dir(part, &d)?;
         }
         Ok(lib)

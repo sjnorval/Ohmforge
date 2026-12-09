@@ -91,7 +91,7 @@ cargo run -p of-cli -- run crates/of-analog/tests/circuits/rc_step.cir --out rc.
 cargo run -p of-cli -- circuit check circuits/   # validate circuit files (*.circuit.toml, RFC 0003), their probe and instrument signals included
 cargo run -p of-cli -- run circuits/demos/blink.circuit.toml --log led.csv   # log the file's probes and instruments (CSV, or .vcd)
 cargo run -p of-cli -- validate-parts parts/   # check every part pack (format, capabilities, symbol, licence, BOM)
-cargo run -p of-cli -- bom dimmer --out bom.csv   # demo-board BOM as CSV (blink, dimmer, fade or button)
+cargo run -p of-cli -- bom dimmer --out bom.csv   # BOM as CSV from a circuit file (or a demo name in circuits/demos)
 cargo test -p of-soc-esp32c3          # blinky, timer-interrupt, XIP and button firmware on the ESP32-C3 model, LED and button co-simulated
 scripts/fetch-esp-rom-elfs.sh         # optional: Espressif's ESP32-C3 ROM and espflash's bootloader for the real-ROM boot tests and the pot dimmer / LED fade demos (never committed)
 cargo run -p of-app --features gui   # desktop app: load screen, then live blink, dimmer, fade, push-button, 555 timer and ESP32-C3 555 clock counter demos

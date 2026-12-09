@@ -21,11 +21,12 @@ of-core = { workspace = true, optional = true }
 of-component-api = { workspace = true, optional = true }
 of-engine = { workspace = true, optional = true }
 of-instruments = { workspace = true, optional = true }
+of-bom = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The integration tests need every feature; `cargo test --workspace` alone
 # would only enable the features other members ask for.
-of-circuit = { path = ".", features = ["fs", "demos"] }
+of-circuit = { path = ".", features = ["fs", "demos", "bom"] }
 of-components.workspace = true
 of-soc-esp32c3.workspace = true
 
@@ -38,5 +39,7 @@ engine = ["dep:of-parts", "dep:of-firmware", "dep:of-core", "dep:of-component-ap
 # Host file system: `FsResolver`, file loading, the parts-directory loader and
 # the fetched-ROM lookup. Not for wasm32.
 fs = ["engine"]
+# A circuit file's bill of materials through the permissive `of-bom` crate.
+bom = ["engine", "dep:of-bom"]
 # The shipped `circuits/demos` files and the firmware they name, embedded.
 demos = ["engine"]

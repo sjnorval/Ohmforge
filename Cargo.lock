@@ -2038,6 +2038,7 @@ dependencies = [
 name = "of-circuit"
 version = "0.0.1"
 dependencies = [
+ "of-bom",
  "of-circuit",
  "of-component-api",
  "of-components",

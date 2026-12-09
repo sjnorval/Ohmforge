@@ -46,6 +46,7 @@ gui = [
     "dep:of-analog",
     "of-circuit/fs",
     "of-circuit/demos",
+    "of-circuit/bom",
     "dep:of-component-api",
     "dep:of-engine",
     "dep:of-components",

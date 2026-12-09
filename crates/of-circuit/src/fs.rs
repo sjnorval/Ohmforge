@@ -196,9 +196,17 @@ pub fn find_circuit_files(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
 
 /// Load every `part.toml` below `dir`.
 pub fn load_parts(dir: &Path) -> Result<PartsIndex, String> {
-    let loaded = of_parts::load_dir(dir).map_err(|e| e.to_string())?;
+    load_parts_dirs(&[dir])
+}
+
+/// Load every `part.toml` below each of `dirs` into one index (`--parts`
+/// given more than once). A part id declared twice, in one folder or across
+/// them, is an error naming both files.
+pub fn load_parts_dirs<P: AsRef<Path>>(dirs: &[P]) -> Result<PartsIndex, String> {
+    let loaded = of_parts::load_dirs(dirs).map_err(|e| e.to_string())?;
     if loaded.is_empty() {
-        return Err(format!("no part.toml files under {}", dir.display()));
+        let names: Vec<String> = dirs.iter().map(|d| d.as_ref().display().to_string()).collect();
+        return Err(format!("no part.toml files under {}", names.join(", ")));
     }
     Ok(PartsIndex::new(loaded.into_iter().map(|(_, p)| p)))
 }

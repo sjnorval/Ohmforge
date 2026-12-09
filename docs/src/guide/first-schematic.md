@@ -109,7 +109,7 @@ Build your firmware the way you already do, then load it in one of these ways:
 | Simulate your own **analog** circuit as a SPICE netlist with `ohmforge run` | An ESP32-C3 or firmware in a netlist |
 | Run a demo **circuit file** headless, firmware included: `ohmforge run circuits/demos/blink.circuit.toml --uart` (CSV of every net and probe, VCD), and check or format circuit files with `ohmforge circuit check` / `fmt`. The desktop app runs the five demos from those embedded files (E4d) | Opening an arbitrary circuit file, or starting a new schematic, in the app |
 | Add a part under `parts/` and check it with `ohmforge validate-parts parts/` | Using a new part in the app |
-| Export a demo board's BOM with `ohmforge bom <blink\|dimmer\|fade\|button>` | A BOM for your own circuit |
+| Export a circuit file's BOM with `ohmforge bom <file.circuit.toml>` (or a demo name such as `dimmer`); each component buys the variant of its value | Prices for values the library has no snapshot for |
 
 - **Build and run**: `cargo build --release -p of-app --features gui` and `cargo run --release -p of-app --features gui`; the CLI is `cargo run --release -p of-cli -- <command>`. There are no released binaries yet. All demos except LED blink need `scripts/fetch-esp-rom-elfs.sh` (or `.ps1`) first.
 - **SPICE netlists**: example circuits checked against ngspice are in `crates/of-analog/tests/circuits/` (for example `led_dc.cir`, `rc_step.cir`, `mvp_board.cir`). Run one with `cargo run --release -p of-cli -- run <file.cir> --out out.csv --vcd out.vcd`.

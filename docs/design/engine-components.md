@@ -350,7 +350,7 @@ After E6: the schematic editor (place, wire, probe; wire-routing PRs 6 and 7) ed
 
 ## 6. Impact on the current plan
 
-- **P2 gains E1 to E3; P3 gains E4 to E6** (decided 23 November 2026: release 0.1 does not wait for E4 to E6). The editor's place and wire steps need circuit files (E4) and symbols (E6), so they follow in P3; BOM v1 for 0.1 comes from the demo boards' placements and moves onto components with E6.
+- **P2 gains E1 to E3; P3 gains E4 to E6** (decided 23 November 2026: release 0.1 does not wait for E4 to E6). The editor's place and wire steps need circuit files (E4) and symbols (E6), so they follow in P3; BOM v1 for 0.1 came from the demo boards' placements; with E6 it comes from the circuit file's components (`of_circuit::bom`).
 - **P0 “Project file format v0”** is partly delivered by the E4 circuit file; `project.toml` (firmware, settings, BOM options) can follow on top.
 - **P6 “Stable component API and WASM SDK”** stays in P6. E2 gives an in-tree, unstable API; stabilising it and the WASM SDK remain the 1.0 work.
 - **PSU return and averaging (#45, closed by #54).** The PSU minus terminal is drawn and routed to GND, a supply-connection check and the `+`/`−` current balance test are in, and LED and PSU currents are averaged over whole PWM periods. E2 and E5 generalise these.

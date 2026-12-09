@@ -64,6 +64,12 @@ pub struct Variant {
     /// Supplier offers.
     #[serde(default)]
     pub offers: Vec<Offer>,
+    /// The values this variant is, for parts whose value is chosen per
+    /// placement ([`PartFile::value_params`]), for example
+    /// `params = { resistance = 330.0 }`. A BOM picks the variant whose
+    /// params equal the placement's (or the `[analog]` default).
+    #[serde(default)]
+    pub params: BTreeMap<String, f64>,
 }
 
 /// Core metadata of a part.
@@ -377,6 +383,24 @@ impl PartFile {
         self.analog.as_ref()?.params.get("wavelength")?.spec().typ
     }
 
+    /// The `[analog] params` a placement chooses for this part's kind
+    /// (`resistance` for a resistor or potentiometer, `capacitance`,
+    /// `inductance`): every `[[variant]]` must state them in its `params`
+    /// so a BOM can pick the right one.
+    pub fn value_params(&self) -> &'static [&'static str] {
+        match self.analog.as_ref().map(|a| a.kind.as_str()) {
+            Some("resistor" | "potentiometer") => &["resistance"],
+            Some("capacitor") => &["capacitance"],
+            Some("inductor") => &["inductance"],
+            _ => &[],
+        }
+    }
+
+    /// The typical `[analog]` value of parameter `key`, if the part has one.
+    pub fn analog_default(&self, key: &str) -> Option<f64> {
+        self.analog.as_ref()?.params.get(key)?.spec().typical()
+    }
+
     /// The pin with this number or (case-insensitive) name.
     pub fn pin(&self, key: &str) -> Option<&Pin> {
         self.pins
@@ -483,6 +507,29 @@ pub fn load_dir(dir: &std::path::Path) -> Result<Vec<(std::path::PathBuf, PartFi
         .collect()
 }
 
+/// Read every `part.toml` below each of `dirs`, in order, as [`load_dir`]
+/// does for one. A part id that appears twice (in one folder or across
+/// folders) is an error naming both files: no folder silently shadows
+/// another.
+pub fn load_dirs<P: AsRef<std::path::Path>>(dirs: &[P]) -> Result<Vec<(std::path::PathBuf, PartFile)>, LoadError> {
+    let mut out: Vec<(std::path::PathBuf, PartFile)> = Vec::new();
+    let mut seen: BTreeMap<String, std::path::PathBuf> = BTreeMap::new();
+    for dir in dirs {
+        for (d, part) in load_dir(dir.as_ref())? {
+            if let Some(first) = seen.get(&part.part.id) {
+                return Err(LoadError::Duplicate {
+                    id: part.part.id.clone(),
+                    first: first.join("part.toml").display().to_string(),
+                    second: d.join("part.toml").display().to_string(),
+                });
+            }
+            seen.insert(part.part.id.clone(), d.clone());
+            out.push((d, part));
+        }
+    }
+    Ok(out)
+}
+
 /// Errors reading a parts directory.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LoadError {
@@ -492,6 +539,16 @@ pub enum LoadError {
     /// A `part.toml` did not parse.
     #[error("{0}: {1}")]
     Part(String, String),
+    /// Two `part.toml` files declare the same `[part] id`.
+    #[error("part id '{id}' is declared twice: {first} and {second}")]
+    Duplicate {
+        /// The repeated id.
+        id: String,
+        /// The first file that declares it.
+        first: String,
+        /// The later file.
+        second: String,
+    },
 }
 
 #[cfg(test)]
@@ -575,6 +632,44 @@ mod tests {
             assert!(p.check().is_empty(), "{:?}", p.check());
             p.analog.as_mut().unwrap().params.remove("wavelength");
             assert!(p.check().iter().any(|m| m.contains("wavelength")), "{:?}", p.check());
+        }
+    }
+
+    /// A part whose value is chosen per placement needs that value on
+    /// every variant, or a BOM could not pick between them.
+    #[test]
+    fn value_chosen_parts_state_the_value_on_each_variant() {
+        let src = include_str!("../../../parts/passives/resistor/part.toml");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parts/passives/resistor");
+        let mut p = parse_part(src).unwrap();
+        assert_eq!(p.value_params(), ["resistance"]);
+        assert!(p.variants.iter().all(|v| v.params.contains_key("resistance")));
+        assert!(p.check_official(&dir).is_empty(), "{:?}", p.check_official(&dir));
+        p.variants[0].params.clear();
+        let problems = p.check_official(&dir);
+        assert!(
+            problems
+                .iter()
+                .any(|m| m.contains("RC0603FR-07330RL") && m.contains("resistance")),
+            "{problems:?}"
+        );
+    }
+
+    /// Several folders merge; an id in two of them is an error naming both.
+    #[test]
+    fn load_dirs_refuses_a_repeated_id() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parts");
+        let leds = root.join("leds");
+        let merged = load_dirs(&[root.join("passives"), leds.clone()]).unwrap();
+        assert!(merged.iter().any(|(_, p)| p.part.id == "generic.resistor"));
+        assert!(merged.iter().any(|(_, p)| p.part.id == "generic.led-red-0603"));
+        // Overlapping folders read the same file twice: still refused.
+        match load_dirs(&[leds.clone(), leds.join("red-0603")]) {
+            Err(LoadError::Duplicate { id, first, second }) => {
+                assert_eq!(id, "generic.led-red-0603");
+                assert!(first.ends_with("part.toml") && second.ends_with("part.toml"));
+            }
+            other => panic!("{other:?}"),
         }
     }
 

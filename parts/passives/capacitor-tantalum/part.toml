@@ -34,6 +34,7 @@ label = "22 uF 16 V 10 % B case (3528)"
 mpn = "TAJB226K016RNJ"
 manufacturer = "KYOCERA AVX"
 footprint = "Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B"
+params = { capacitance = 22e-6 }
 
 [license]
 data = "CC-BY-SA-4.0"

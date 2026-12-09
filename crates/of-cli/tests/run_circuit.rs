@@ -525,3 +525,45 @@ signal = "i(M1)"
     assert!(last[im] > 0.05, "motor current {}", last[im]);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// `--parts` more than once: the folders merge, and a part id in two of
+/// them is an error naming both files.
+#[test]
+fn parts_folders_merge_and_a_repeated_id_fails() {
+    let split = [
+        "--parts",
+        "parts/mcu",
+        "--parts",
+        "parts/passives",
+        "--parts",
+        "parts/leds",
+        "--parts",
+        "parts/bench",
+    ];
+    let mut args = vec!["circuits/demos/blink.circuit.toml", "--until", "1ms", "--step", "100us"];
+    args.extend(split);
+    let o = run(&args);
+    assert!(o.status.success(), "{}", stderr(&o));
+
+    let dup = std::env::temp_dir().join(format!("ohmforge-run-dup-parts-{}", std::process::id()));
+    std::fs::create_dir_all(dup.join("resistor")).unwrap();
+    std::fs::copy(
+        repo().join("parts/passives/resistor/part.toml"),
+        dup.join("resistor/part.toml"),
+    )
+    .unwrap();
+    let o = run(&[
+        "circuits/demos/blink.circuit.toml",
+        "--parts",
+        "parts",
+        "--parts",
+        dup.to_str().unwrap(),
+    ]);
+    assert!(!o.status.success());
+    assert!(
+        stderr(&o).contains("part id 'generic.resistor' is declared twice"),
+        "{}",
+        stderr(&o)
+    );
+    std::fs::remove_dir_all(&dup).ok();
+}

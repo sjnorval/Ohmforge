@@ -54,7 +54,7 @@ When E6 and C2 land, the following rules apply so the later KiCad path does not 
 
 ## 3. BOM and MPN
 
-`crates/of-bom/src/lib.rs` builds BOM v1 from placements: the first `[[variant]]`, then the first offer with `price_zar_cents`, else the first offer. Prices are integer ZAR cents; `Bom::format_zar` prints `R12.34`. There is no currency field (ZAR is implied). There is no lifecycle field. There is no date on the offer.
+`crates/of-bom/src/lib.rs` builds the BOM from placements (`of_circuit::bom` makes them from a circuit file): the first `[[variant]]` whose `params` match the placement's value (an error naming the reference when none does), then the first offer with `price_zar_cents`, else the first offer. Prices are integer ZAR cents; `Bom::format_zar` prints `R12.34`. There is no currency field (ZAR is implied). There is no lifecycle field. There is no date on the offer.
 
 Creator rules:
 
