@@ -47,7 +47,11 @@ cargo run -p of-cli -- bom dimmer --out bom.csv
 
 Add `-- --no-splash` to the app command to skip the load screen (`OF_NO_SPLASH=1` also works). In the app, press `~` for the log console, and tick Current flow in the header to see voltage-tinted wires with moving current dots.
 
-Opening any `*.circuit.toml` from a file dialog in the desktop app is in review and not on `main` yet. Until it lands, use `ohmforge run FILE` from the command line.
+### Open a circuit file in the app
+
+Choose **Open circuit...** in the app's header and pick a `.circuit.toml` file from the native file dialog. **Recent** lists the last eight files you opened. Ohmforge reads the file where it is and never copies or changes it. It looks for a `parts` folder beside the file or up to five levels above it, and uses the built-in parts when it finds none. Firmware is found relative to the file.
+
+A file that cannot be opened shows an error in the status strip and the log console that names the part or file at fault, and the circuit that was running carries on. An opened circuit has no pot or push-button controls yet, and the BOM panel does not cover it, so run `ohmforge bom FILE` for its parts list.
 
 ### CLI at a glance
 
@@ -74,7 +78,7 @@ Desktop preferences live in `config.toml` in the platform config directory (`%AP
 | Firmware demos | Partly | Blink, button (polled and interrupt), pot dimmer and LED fade run from unmodified esp-hal builds; ESP-IDF blink runs; the other Arduino-ESP32 and ESP-IDF builds are still to do (#60) |
 | Circuit files | Working | `*.circuit.toml` with line and column errors, canonical save, firmware hashes ([RFC 0003](rfcs/0003-circuit-file.md)) |
 | Instruments | Partly | Voltmeter, ammeter, scope, logic analyser with UART decode, UART console, bench supply face; some follow-ups open (#49) |
-| Desktop app | Partly | Nine bundled demos, log console with time travel, current-flow view, classic and optional themes; no schematic editor yet |
+| Desktop app | Partly | Nine bundled demos, opening any circuit file (**Open circuit...**), log console with time travel, current-flow view, classic and optional themes; no schematic editor yet |
 | BOM | Working | From any circuit file, CSV with MPN, supplier link and ZAR cost, plus a build checklist (CLI and desktop) |
 | Parts library | Working | Self-contained component packs under `parts/`, checked by `validate-parts`; more parts welcome |
 | Buses | Partly | First I2C slice: transaction-level router and pin-level controller and target models; SPI and CAN are planned |

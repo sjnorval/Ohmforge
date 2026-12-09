@@ -10,7 +10,7 @@ use crate::wiring::{self, Schematic};
 pub(crate) fn board(kind: DemoKind, position: Option<f64>) -> Schematic {
     file_board(kind, position).unwrap_or_else(|e| {
         // Unreachable for the shipped files (tested).
-        eprintln!("Ohmforge: {} schematic: {e}", session_sim::demo_file(kind).path);
+        eprintln!("Ohmforge: {} schematic: {e}", session_sim::source_path(kind));
         Schematic::default()
     })
 }
@@ -49,7 +49,11 @@ mod tests {
             DemoKind::Dimmer => include_str!("wiring/goldens/dimmer.routes.txt"),
             DemoKind::Fade => include_str!("wiring/goldens/fade.routes.txt"),
             DemoKind::ButtonPoll | DemoKind::ButtonIrq => include_str!("wiring/goldens/button.routes.txt"),
-            DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm | DemoKind::Clock555 => {
+            DemoKind::Ne555Astable
+            | DemoKind::Ne555Monostable
+            | DemoKind::Ne555Pwm
+            | DemoKind::Clock555
+            | DemoKind::Open => {
                 unreachable!("route goldens for the 555 demos come with their layouts")
             }
         };

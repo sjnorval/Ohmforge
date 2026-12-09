@@ -1,5 +1,6 @@
-//! Which bundled demo the GUI is running: the ESP32-C3 firmware demos and
-//! the 555 timer circuits (no microcontroller).
+//! Which circuit the GUI is running: a bundled demo (the ESP32-C3 firmware
+//! demos and the 555 timer circuits, no microcontroller) or a circuit file
+//! opened with Open circuit... ([DemoKind::Open]).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DemoKind {
@@ -16,6 +17,9 @@ pub(crate) enum DemoKind {
     Ne555Pwm,
     /// An NE555 clock counted by ESP32-C3 firmware (`esp32c3-555-clock`).
     Clock555,
+    /// A circuit file opened with Open circuit... Not a picker entry: the file
+    /// is the one session_sim::opened holds, so no demo is added per circuit.
+    Open,
 }
 
 /// The demo picker's entries, in menu order.
@@ -43,6 +47,7 @@ impl DemoKind {
             Self::Ne555Monostable => "555 one-shot (button)",
             Self::Ne555Pwm => "555 PWM dimmer",
             Self::Clock555 => "555 clock counter",
+            Self::Open => crate::session_sim::opened().map_or("Open circuit", |o| o.label.as_str()),
         }
     }
 
@@ -57,6 +62,7 @@ impl DemoKind {
             Self::Ne555Monostable => "NE555 monostable one-shot",
             Self::Ne555Pwm => "NE555 PWM LED dimmer",
             Self::Clock555 => "ESP32-C3 555 clock counter",
+            Self::Open => crate::session_sim::opened().map_or("Opened circuit", |o| o.title.as_str()),
         }
     }
 
@@ -83,6 +89,10 @@ impl DemoKind {
             Self::Clock555 => {
                 "A 5 V NE555 clocks GPIO4 through a 10k/33k divider; bare-metal firmware counts edges over 100 ms and prints the frequency on UART0. No ROM download required."
             }
+            Self::Open => crate::session_sim::opened()
+                .map_or("Choose Open circuit... to run a .circuit.toml file.", |o| {
+                    o.hint.as_str()
+                }),
         }
     }
 
@@ -95,19 +105,25 @@ impl DemoKind {
     }
 
     pub(crate) fn needs_rom(self) -> bool {
-        self.has_mcu() && !matches!(self, Self::Blink | Self::Clock555)
+        // An opened file boots from the fetched ROM inside the build, if it asks to.
+        self.has_mcu() && !matches!(self, Self::Blink | Self::Clock555 | Self::Open)
     }
 
     /// The desktop's scope and meters come from the file's `[[instrument]]`
     /// tables, and the run starts on the file's supply: the 555 demos and
     /// the clock counter (the other ESP32-C3 demos keep their own).
     pub(crate) fn file_bench(self) -> bool {
-        !self.has_mcu() || matches!(self, Self::Clock555)
+        !self.has_mcu() || matches!(self, Self::Clock555 | Self::Open)
     }
 
     /// An ESP32-C3 (`U1`) runs firmware in this demo; the 555 demos are
     /// analog only.
     pub(crate) fn has_mcu(self) -> bool {
-        !matches!(self, Self::Ne555Astable | Self::Ne555Monostable | Self::Ne555Pwm)
+        match self {
+            Self::Ne555Astable | Self::Ne555Monostable | Self::Ne555Pwm => false,
+            // An opened file runs firmware when it places an ESP32-C3.
+            Self::Open => crate::session_sim::opened().is_some_and(|o| o.mcu.is_some()),
+            _ => true,
+        }
     }
 }
