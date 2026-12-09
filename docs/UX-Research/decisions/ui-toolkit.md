@@ -1,5 +1,5 @@
 ---
-title: d6 — UI toolkit: keep egui/eframe 0.37
+title: d6 — UI toolkit: keep egui/eframe 0.38
 type: decision
 domain: ux
 status: stable
@@ -9,11 +9,11 @@ confidence: high
 tags: [design, toolchain, egui, iced, slint, gpui]
 ---
 
-# d6 — UI toolkit: keep egui/eframe 0.37
+# d6 — UI toolkit: keep egui/eframe 0.38
 
 ## Decision
 
-Stay on **egui/eframe 0.37** (immediate mode + `egui_plot` for charts). Do not switch to `iced`, `slint`, or `gpui`.
+Stay on **egui/eframe 0.38** (immediate mode + `egui_plot` for charts). Do not switch to `iced`, `slint`, or `gpui`.
 
 ## Alternatives considered
 
