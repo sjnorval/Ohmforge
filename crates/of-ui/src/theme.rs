@@ -299,7 +299,12 @@ pub fn cyber_visuals() -> Visuals {
     v.hyperlink_color = CYAN;
     v.faint_bg_color = Color32::from_rgb(16, 16, 19);
     v.extreme_bg_color = Color32::BLACK;
-    v.code_bg_color = Color32::BLACK;
+    // egui 0.38 moved the code background into Visuals::code. Its defaults
+    // (corner radius 1, a 2-point left/right margin) would change the look, so
+    // keep 0.37's: square corners and the 1-point expansion on every side.
+    v.code.bg_color = Color32::BLACK;
+    v.code.corner_radius = egui::CornerRadius::ZERO;
+    v.code.margin = egui::Margin::same(1);
     v.warn_fg_color = ACID_YELLOW;
     v.error_fg_color = SIGNAL_RED;
     v.window_corner_radius = square;
@@ -311,7 +316,9 @@ pub fn cyber_visuals() -> Visuals {
     v.panel_fill = INK;
     v.slider_trailing_fill = true;
     v.handle_shape = HandleShape::Rect { aspect_ratio: 0.5 };
-    v.striped = false;
+    // egui 0.38: Visuals::striped is deprecated; stripes are set per grid and table.
+    v.grid.striped = false;
+    v.table.striped = false;
     v
 }
 
@@ -348,6 +355,9 @@ pub fn apply(ctx: &Context, kind: ThemeKind) {
     ctx.style_mut_of(egui::Theme::Dark, |s| {
         s.visuals = theme.visuals();
         s.animation_time = animation_time;
+        // egui 0.38 raised the default vertical item spacing from 3 to 4 points;
+        // keep 0.37's so the layout (and the shape-dump baseline) stays the same.
+        s.spacing.item_spacing.y = 3.0;
     });
     ctx.set_fonts(theme.fonts());
     ctx.data_mut(|d| d.insert_temp(theme_id(), theme));

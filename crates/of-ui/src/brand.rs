@@ -64,7 +64,7 @@ fn header_texture(ctx: &Context) -> Option<(TextureHandle, u8)> {
 pub fn header_lockup(ui: &mut Ui, fallback: egui::Color32) -> Response {
     match header_texture(ui.ctx()) {
         Some((texture, scale)) => {
-            let [w, h] = texture.size();
+            let [w, h] = texture.resolution();
             let size = vec2(w as f32, h as f32) / f32::from(scale);
             ui.add(egui::Image::new(egui::load::SizedTexture::new(texture.id(), size)).alt_text("Ohmforge"))
         }
