@@ -537,6 +537,16 @@ impl PartFile {
         if self.in_bom() && self.variants.is_empty() {
             out.push("on the BOM but has no orderable [[variant]] (or set `bom = false`)".into());
         }
+        for v in &self.variants {
+            for key in self.value_params() {
+                if !v.params.contains_key(*key) {
+                    out.push(format!(
+                        "variant {} does not state its {key} (`params = {{ {key} = ... }}`), so a BOM cannot pick it",
+                        v.mpn
+                    ));
+                }
+            }
+        }
         if let Some(f) = self.analog.as_ref().and_then(|a| a.file.as_ref())
             && !dir.join(f).is_file()
         {

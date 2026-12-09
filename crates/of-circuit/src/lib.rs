@@ -12,6 +12,8 @@
 //!   registry; [`embedded`] resolves firmware from memory.
 //! - Feature `fs`: [`fs`] reads files, the parts directory and the fetched
 //!   mask ROM from disk.
+//! - Feature `bom`: [`bom`] turns a file into an `of_bom` bill of materials
+//!   (placements with their values, bench supplies for the checklist).
 //! - Feature `demos`: [`demos`] embeds the shipped `circuits/demos` files and
 //!   the firmware they name.
 //!
@@ -24,6 +26,8 @@ mod parse;
 mod save;
 mod validate;
 
+#[cfg(feature = "bom")]
+pub mod bom;
 #[cfg(feature = "engine")]
 pub mod build;
 #[cfg(feature = "demos")]

@@ -2,11 +2,11 @@
 //!
 //! ```text
 //! ohmforge run <netlist.cir> [--out results.csv] [--vcd waves.vcd]
-//! ohmforge run <file.circuit.toml> [--until 10ms] [--step 10us] [--out FILE.csv] [--vcd FILE.vcd] [--log FILE.csv|FILE.vcd] [--uart] [--parts DIR]
+//! ohmforge run <file.circuit.toml> [--until 10ms] [--step 10us] [--out FILE.csv] [--vcd FILE.vcd] [--log FILE.csv|FILE.vcd] [--uart] [--parts DIR]...
 //! ohmforge validate-parts <parts-dir>
-//! ohmforge bom <blink|dimmer|fade|button> [--parts DIR] [--out bom.csv] [--checklist FILE.md]
-//! ohmforge circuit check [--parts DIR] <file|dir>...
-//! ohmforge circuit fmt [--check] [--update-hashes] [--parts DIR] <file|dir>...
+//! ohmforge bom <file.circuit.toml|demo> [--parts DIR]... [--out bom.csv] [--checklist FILE.md]
+//! ohmforge circuit check [--parts DIR]... <file|dir>...
+//! ohmforge circuit fmt [--check] [--update-hashes] [--parts DIR]... <file|dir>...
 //! ```
 //!
 //! Runs every analysis in a SPICE netlist (`.op`, `.dc` including nested
@@ -29,8 +29,16 @@
 //! artwork, an orderable variant unless `bom = false`, and the model and
 //! bench files it names).
 //!
-//! `bom` builds the 0.1 demo-board bill of materials (MPN, supplier links,
-//! ZAR snapshots) and an optional Markdown build checklist.
+//! `bom` builds a circuit file's bill of materials (a path, or a demo name
+//! such as `dimmer` for `circuits/demos/dimmer.circuit.toml`): one line per
+//! purchasable variant, picked by each component's value (a 10 kohm
+//! resistor buys the 10 kohm variant), with MPN, supplier link and ZAR
+//! snapshot; bench gear (`bom = false`) is left off. A component with no
+//! matching variant is an error naming it. `--checklist` also writes a
+//! Markdown build checklist whose power steps use the circuit's bench supply.
+//!
+//! `--parts DIR` may be given more than once (`run`, `bom` and `circuit`):
+//! the folders are merged, and a part id declared twice is an error.
 //!
 //! `circuit check` parses circuit files (`*.circuit.toml`, RFC 0003; a
 //! directory means every circuit file below it), and reports every structural,
@@ -54,11 +62,11 @@ mod run_circuit;
 
 const USAGE: &str = "Usage:
   ohmforge run <netlist.cir> [--out FILE.csv] [--vcd FILE.vcd]
-  ohmforge run <FILE.circuit.toml> [--until 10ms] [--step 10us] [--out FILE.csv] [--vcd FILE.vcd] [--log FILE.csv|FILE.vcd] [--uart] [--parts DIR]
+  ohmforge run <FILE.circuit.toml> [--until 10ms] [--step 10us] [--out FILE.csv] [--vcd FILE.vcd] [--log FILE.csv|FILE.vcd] [--uart] [--parts DIR]...
   ohmforge validate-parts <parts-dir>
-  ohmforge bom <blink|dimmer|fade|button> [--parts DIR] [--out FILE.csv] [--checklist FILE.md]
-  ohmforge circuit check [--parts DIR] <FILE.circuit.toml|DIR>...
-  ohmforge circuit fmt [--check] [--update-hashes] [--parts DIR] <FILE.circuit.toml|DIR>...
+  ohmforge bom <FILE.circuit.toml|demo> [--parts DIR]... [--out FILE.csv] [--checklist FILE.md]
+  ohmforge circuit check [--parts DIR]... <FILE.circuit.toml|DIR>...
+  ohmforge circuit fmt [--check] [--update-hashes] [--parts DIR]... <FILE.circuit.toml|DIR>...
   ohmforge --version";
 
 #[derive(Debug, Default)]
@@ -283,29 +291,76 @@ fn main() -> ExitCode {
     }
 }
 
+/// The circuit file `bom` reads: a path, or the name of a shipped demo
+/// (`circuits/demos/<name>.circuit.toml` below the current directory).
+fn bom_source(arg: &str) -> Result<PathBuf, String> {
+    let path = PathBuf::from(arg);
+    if path.is_file() || run_circuit::is_circuit_file(&path) {
+        return Ok(path);
+    }
+    let demos = Path::new("circuits").join("demos");
+    let demo = demos.join(format!("{arg}{}", of_circuit::fs::SUFFIX));
+    if demo.is_file() {
+        return Ok(demo);
+    }
+    let mut names: Vec<String> = std::fs::read_dir(&demos)
+        .map(|d| {
+            d.filter_map(|e| {
+                let n = e.ok()?.file_name().to_string_lossy().into_owned();
+                n.strip_suffix(of_circuit::fs::SUFFIX).map(str::to_owned)
+            })
+            .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    Err(match names.is_empty() {
+        true => format!(
+            "'{arg}' is not a circuit file (and there is no {} here)",
+            demos.display()
+        ),
+        false => format!(
+            "'{arg}' is neither a circuit file nor a demo in {} ({})",
+            demos.display(),
+            names.join(", ")
+        ),
+    })
+}
+
 fn bom_cmd(args: &[String]) -> Result<(), String> {
-    let mut demo = None;
-    let mut parts_dir = PathBuf::from("parts");
+    let mut source = None;
+    let mut parts_dirs: Vec<PathBuf> = Vec::new();
     let mut out: Option<PathBuf> = None;
     let mut checklist: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--parts" => parts_dir = it.next().ok_or("--parts needs a directory")?.into(),
+            "--parts" => parts_dirs.push(it.next().ok_or("--parts needs a directory")?.into()),
             "--out" | "-o" => out = Some(it.next().ok_or("--out needs a file name")?.into()),
             "--checklist" => checklist = Some(it.next().ok_or("--checklist needs a file name")?.into()),
             s if s.starts_with('-') => return Err(format!("unknown option '{s}'")),
-            s if demo.is_none() => demo = Some(s.to_owned()),
+            s if source.is_none() => source = Some(s.to_owned()),
             s => return Err(format!("unexpected argument '{s}'")),
         }
     }
-    let demo = demo.ok_or_else(|| format!("bom needs a demo name ({})", of_bom::demos::names().join("|")))?;
-    let placements = of_bom::demos::by_name(&demo)
-        .ok_or_else(|| format!("unknown demo '{demo}' (expected {})", of_bom::demos::names().join(", ")))?;
-    let parts = of_bom::load_parts_map(&parts_dir).map_err(|e| format!("{}: {e}", parts_dir.display()))?;
-    let bom = of_bom::Bom::from_placements(&parts, &placements)
-        .map_err(|e| e.to_string())?
-        .with_title(&demo);
+    if parts_dirs.is_empty() {
+        parts_dirs.push(PathBuf::from("parts"));
+    }
+    let source = source.ok_or("bom needs a circuit file or demo name (for example dimmer)")?;
+    let path = bom_source(&source)?;
+    let (_, file) = of_circuit::fs::read_circuit(&path).map_err(|e| e.to_string())?;
+    let lib =
+        of_circuit::fs::load_parts_dirs(&parts_dirs).map_err(|e| format!("parts library: {e} (use --parts DIR)"))?;
+    let (bom, errors) = of_circuit::bom::bom_lenient(&file, &lib);
+    if !errors.is_empty() {
+        for e in &errors {
+            eprintln!("error: {}: {e}", path.display());
+        }
+        return Err(format!(
+            "{} component(s) of {} have no BOM line",
+            errors.len(),
+            path.display()
+        ));
+    }
     let csv = bom.to_csv();
     match out {
         Some(path) => {

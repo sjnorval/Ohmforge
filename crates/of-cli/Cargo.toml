@@ -15,7 +15,7 @@ workspace = true
 [dependencies]
 of-analog.workspace = true
 of-bom.workspace = true
-of-circuit = { workspace = true, features = ["fs"] }
+of-circuit = { workspace = true, features = ["fs", "bom"] }
 of-components.workspace = true
 of-core.workspace = true
 of-engine.workspace = true

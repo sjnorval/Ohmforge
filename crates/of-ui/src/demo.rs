@@ -1929,7 +1929,7 @@ struct BomView {
     rows: Vec<BomRow>,
     ticked: Vec<bool>,
     /// Parts left off, each naming its component (for example
-    /// `U2: no purchasable variant`).
+    /// `R1: no generic.resistor variant has resistance = 1k (...)`).
     notes: Vec<String>,
     total: String,
     /// The BOM as CSV (of-bom's export), for the copy action.
@@ -1955,55 +1955,39 @@ impl BomView {
                 return view;
             }
         };
-        let parts = match of_circuit::demos::part_files() {
+        let lib = match of_circuit::demos::parts() {
             Ok(p) => p,
             Err(e) => {
                 view.notes.push(format!("Part library: {e}"));
                 return view;
             }
         };
-        let map: std::collections::BTreeMap<String, of_parts::PartFile> =
-            parts.into_iter().map(|p| (p.part.id.clone(), p)).collect();
-        let mut placements = Vec::new();
-        for c in &file.components {
-            let (reference, id) = (c.reference(), c.part_id());
-            match map.get(id) {
-                None => view.notes.push(format!("{reference}: unknown part {id}")),
-                // Bench equipment (the PSU) says `bom = false` in its pack.
-                Some(p) if !p.in_bom() => {}
-                Some(p) if p.variants.is_empty() => {
-                    view.notes
-                        .push(format!("{reference}: {} has no purchasable variant", p.part.name));
-                }
-                Some(_) => placements.push(of_bom::BomPlacement::new(reference, id)),
-            }
-        }
-        match of_bom::Bom::from_placements(&map, &placements) {
-            Ok(bom) => {
-                view.csv = bom.to_csv();
-                let priced = bom.lines.iter().filter(|l| l.unit_price_zar_cents.is_some()).count();
-                view.total = format!(
-                    "{} ({priced} of {} lines priced)",
-                    of_bom::Bom::format_zar(bom.total_zar_cents()),
-                    bom.lines.len()
-                );
-                view.rows = bom
-                    .lines
-                    .into_iter()
-                    .map(|l| BomRow {
-                        references: l.references.join(", "),
-                        price: l
-                            .unit_price_zar_cents
-                            .map(|p| of_bom::Bom::format_zar(p * u64::from(l.quantity)))
-                            .unwrap_or_else(|| "\u{2014}".to_owned()),
-                        mpn: l.mpn,
-                        quantity: l.quantity,
-                    })
-                    .collect();
-                view.ticked = vec![false; view.rows.len()];
-            }
-            Err(e) => view.notes.push(format!("BOM: {e}")),
-        }
+        // The shared circuit adaptor (also `ohmforge bom`): bench gear such
+        // as the PSU says `bom = false`; each component buys the variant
+        // of its value, or is noted by reference when there is none.
+        let (bom, errors) = of_circuit::bom::bom_lenient(file, &lib);
+        view.notes.extend(errors.iter().map(ToString::to_string));
+        view.csv = bom.to_csv();
+        let priced = bom.lines.iter().filter(|l| l.unit_price_zar_cents.is_some()).count();
+        view.total = format!(
+            "{} ({priced} of {} lines priced)",
+            of_bom::Bom::format_zar(bom.total_zar_cents()),
+            bom.lines.len()
+        );
+        view.rows = bom
+            .lines
+            .into_iter()
+            .map(|l| BomRow {
+                references: l.references.join(", "),
+                price: l
+                    .unit_price_zar_cents
+                    .map(|p| of_bom::Bom::format_zar(p * u64::from(l.quantity)))
+                    .unwrap_or_else(|| "\u{2014}".to_owned()),
+                mpn: l.mpn,
+                quantity: l.quantity,
+            })
+            .collect();
+        view.ticked = vec![false; view.rows.len()];
         view
     }
 

@@ -212,3 +212,34 @@ fn check_reports_a_signal_that_does_not_resolve_with_its_line_and_column() {
     );
     std::fs::remove_file(&file).ok();
 }
+
+/// `circuit check --parts A --parts B`: merged, and a repeated id fails.
+#[test]
+fn check_merges_parts_folders_and_refuses_a_repeated_id() {
+    let blink = parts().join("../circuits/demos/blink.circuit.toml");
+    let split = |dirs: &[PathBuf]| {
+        let mut c = ohmforge();
+        c.args(["circuit", "check"]);
+        for d in dirs {
+            c.arg("--parts").arg(d);
+        }
+        c.arg(&blink).output().unwrap()
+    };
+    let o = split(&["mcu", "passives", "leds", "bench"].map(|d| parts().join(d)));
+    assert!(o.status.success(), "{}", text(&o));
+
+    let dup = temp_dir("dup-parts");
+    std::fs::create_dir_all(dup.join("resistor")).unwrap();
+    std::fs::copy(
+        parts().join("passives/resistor/part.toml"),
+        dup.join("resistor/part.toml"),
+    )
+    .unwrap();
+    let o = split(&[parts(), dup]);
+    assert!(!o.status.success());
+    assert!(
+        text(&o).contains("part id 'generic.resistor' is declared twice"),
+        "{}",
+        text(&o)
+    );
+}

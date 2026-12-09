@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use of_analog::Waveforms;
 use of_circuit::build::{Built, build, corner};
-use of_circuit::fs::{FsResolver, RomSource, load_parts, read_circuit};
+use of_circuit::fs::{FsResolver, RomSource, load_parts_dirs, read_circuit};
 use of_components::analog::{Env, Library};
 use of_components::register_builtin;
 use of_core::{SimTime, Stop};
@@ -56,7 +56,8 @@ pub struct Args {
     pub vcd: Option<PathBuf>,
     pub log: Option<PathBuf>,
     pub uart: bool,
-    pub parts: PathBuf,
+    /// `--parts` folders, merged (default `parts`).
+    pub parts: Vec<PathBuf>,
 }
 
 /// True for `*.circuit.toml` paths.
@@ -92,7 +93,7 @@ pub fn parse_args(file: PathBuf, rest: &[String]) -> Result<Args, String> {
         vcd: None,
         log: None,
         uart: false,
-        parts: PathBuf::from("parts"),
+        parts: Vec::new(),
     };
     let mut it = rest.iter();
     while let Some(arg) = it.next() {
@@ -107,7 +108,7 @@ pub fn parse_args(file: PathBuf, rest: &[String]) -> Result<Args, String> {
                 log_format(&path)?;
                 a.log = Some(path);
             }
-            "--parts" => a.parts = value("a directory")?.into(),
+            "--parts" => a.parts.push(value("a directory")?.into()),
             "--uart" => a.uart = true,
             s if s.starts_with('-') => return Err(format!("unknown option '{s}'")),
             s => return Err(format!("unexpected argument '{s}'")),
@@ -116,11 +117,14 @@ pub fn parse_args(file: PathBuf, rest: &[String]) -> Result<Args, String> {
     if a.step > a.until {
         return Err("--step is longer than --until".into());
     }
+    if a.parts.is_empty() {
+        a.parts.push(PathBuf::from("parts"));
+    }
     Ok(a)
 }
 
-fn registry(parts: &Path, file: &of_circuit::CircuitFile) -> Result<Registry, String> {
-    let lib = Library::load_dir(parts).map_err(|e| format!("parts library: {e} (use --parts DIR)"))?;
+fn registry(parts: &[PathBuf], file: &of_circuit::CircuitFile) -> Result<Registry, String> {
+    let lib = Library::load_dirs(parts).map_err(|e| format!("parts library: {e} (use --parts DIR)"))?;
     let env = Env {
         temp_c: file.sim.temperature_c.unwrap_or(Env::default().temp_c),
         ..Env::default()
@@ -277,7 +281,7 @@ fn write(path: &Path, f: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> Resul
 /// Run one circuit file.
 pub fn run(a: &Args) -> Result<(), String> {
     let (src, file) = read_circuit(&a.file).map_err(|e| e.to_string())?;
-    let parts = load_parts(&a.parts).map_err(|e| format!("parts library: {e} (use --parts DIR)"))?;
+    let parts = load_parts_dirs(&a.parts).map_err(|e| format!("parts library: {e} (use --parts DIR)"))?;
     let reg = registry(&a.parts, &file)?;
     let res = FsResolver::for_file(&a.file).with_rom("espressif.esp32-c3", C3_ROM);
     let mut b = build(&src, &file, &parts, &reg, &res).map_err(|e| e.with_path(&a.file).to_string())?;
