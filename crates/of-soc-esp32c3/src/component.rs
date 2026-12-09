@@ -25,6 +25,19 @@ pub fn register(reg: &mut Registry) {
     );
 }
 
+/// Register every built-in model: [`of_components::register_builtin`] over
+/// `lib` at `corner` and `env`, then `rust:esp32c3`. The CLI and the desktop
+/// share it, so a circuit file builds with the same models in both.
+pub fn register_all(
+    reg: &mut Registry,
+    lib: std::sync::Arc<of_components::analog::Library>,
+    corner: of_components::Corner,
+    env: of_components::analog::Env,
+) {
+    of_components::register_builtin(reg, lib, corner, env);
+    register(reg);
+}
+
 /// Supply current drawn from 3V3 (A) with the CPU running at 160 MHz:
 /// ESP32-C3 Series Datasheet v2.5, Table 5-8 (Modem-sleep, Wi-Fi clock gated,
 /// typical at 3.3 V and 25 °C), 23 mA with the peripheral clocks disabled and

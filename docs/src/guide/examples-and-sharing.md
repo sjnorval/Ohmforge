@@ -22,6 +22,12 @@ Release 0.2 aims for at least five official examples, including the blink,
 button, dimmer and fade circuits you can already run as built-in demos, plus
 one slightly richer board.
 
+## Open any circuit file
+
+Choose **Open circuit...** in the header and pick a `.circuit.toml` file. Ohmforge reads the file where it is (it never copies or changes it), looks for a `parts` folder beside it or in a folder above it (up to five levels; without one it uses the built-in parts), and finds the firmware the file names relative to the file. The schematic is drawn from the file and the simulation runs when every part's model exists.
+
+**Recent** lists the last eight files. If a file cannot be opened, the status strip and the log console say why and name the part or file at fault, and the circuit that was running carries on. An opened circuit has no pot or push-button control yet, and the BOM panel does not cover it; run `ohmforge bom FILE` for its parts list.
+
 ## Export a pack and send the file
 
 *Needs the P3 pack format.*

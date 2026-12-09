@@ -123,6 +123,12 @@ pub struct OhmforgeDemo {
     /// Dashboard panel rectangles of the last frame (layout tests).
     #[cfg_attr(not(test), allow(dead_code))]
     dash_rects: Option<DashRects>,
+    /// The Open circuit... dialog, while it is showing.
+    open_rx: Option<std::sync::mpsc::Receiver<crate::open::Pick>>,
+    /// Why the last file could not be opened (shown in the status strip).
+    open_error: Option<String>,
+    /// The files opened before (saved).
+    open_prefs: crate::prefs::OpenPrefs,
 }
 
 struct HeldScope {
@@ -201,6 +207,13 @@ impl OhmforgeDemo {
             bom: None,
             parts: None,
             dash_rects: None,
+            open_rx: None,
+            open_error: None,
+            open_prefs: if cfg!(test) {
+                crate::prefs::OpenPrefs::default()
+            } else {
+                prefs.open.clone()
+            },
         };
         demo.log_loaded();
         demo
@@ -532,13 +545,22 @@ impl OhmforgeDemo {
 
     /// The demo that was just loaded, and its circuit file if it fails to parse.
     fn log_loaded(&mut self) {
-        let path = crate::session_sim::demo_file(self.kind).path;
+        let path = crate::session_sim::source_path(self.kind);
         self.log(
             Level::Info,
             Source::Ui,
             format!("Loaded {} ({path})", self.kind.title()),
             None,
         );
+        if self.kind == DemoKind::Open
+            && let Some(o) = crate::session_sim::opened()
+        {
+            let from = o.parts_dir.as_ref().map_or_else(
+                || "the built-in parts".to_owned(),
+                |d| format!("the parts folder {}", d.display()),
+            );
+            self.log(Level::Info, Source::Parts, format!("Parts from {from}"), None);
+        }
         if let Err(e) = crate::session_sim::parsed(self.kind) {
             self.log(Level::Error, Source::Parts, format!("{path}: {e}"), None);
         }
@@ -610,6 +632,65 @@ impl OhmforgeDemo {
         if kind == self.kind {
             return;
         }
+        self.switch_to(kind);
+    }
+
+    /// Show the Open circuit... dialog (one at a time).
+    fn start_open(&mut self, ctx: &egui::Context) {
+        if self.open_rx.is_some() {
+            return;
+        }
+        match crate::open::pick_circuit(ctx, self.open_prefs.start_dir()) {
+            Ok(rx) => self.open_rx = Some(rx),
+            Err(e) => self.report_open_error(format!("Could not show the Open dialog: {e}")),
+        }
+    }
+
+    /// Take the dialog's pick when it has come back.
+    fn poll_open(&mut self) {
+        let Some(rx) = &self.open_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(Some(path)) => {
+                self.open_rx = None;
+                self.open_file(&path);
+            }
+            // Cancelled, or the dialog thread is gone.
+            Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => self.open_rx = None,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+
+    fn report_open_error(&mut self, text: String) {
+        self.log(Level::Error, Source::Parts, text.clone(), None);
+        self.open_error = Some(text);
+    }
+
+    /// Open the circuit file at `path` in place of the running circuit. A
+    /// file that cannot be read, parsed or matched to its parts is reported
+    /// (status strip and log) and the running circuit carries on; one that
+    /// reads but cannot be built (missing firmware, a model that is not
+    /// registered) shows the schematic with the run halted and the reason.
+    fn open_file(&mut self, path: &std::path::Path) {
+        if let Err(e) = crate::session_sim::open(path) {
+            self.report_open_error(e);
+            return;
+        }
+        // Not under test: it would overwrite this machine's saved list.
+        if !cfg!(test) {
+            self.open_prefs.remember(path);
+            let open = self.open_prefs.clone();
+            self.save_prefs(|p| p.open = open);
+        }
+        // The same kind again is a different file: its BOM and view are new.
+        self.bom = None;
+        self.switch_to(DemoKind::Open);
+    }
+
+    /// Switch to `kind` (also to another file opened over the open one).
+    fn switch_to(&mut self, kind: DemoKind) {
+        self.open_error = None;
         self.kind = kind;
         self.rail = crate::session_sim::rail_parts(kind);
         self.status.clear();
@@ -824,6 +905,7 @@ impl OhmforgeDemo {
     /// Draw the demo. The kernel runs on the worker thread.
     pub fn ui(&mut self, ui: &mut Ui) {
         self.now = ui.input(|i| i.time);
+        self.poll_open();
         let mut snap = self.session.snapshot();
         // Real-world profiles: the scope's 8-bit trace and the PSU's readback.
         self.bench.scope_trace(&mut snap.led_trace, scope_scale(self.kind).2);
@@ -1275,8 +1357,39 @@ impl OhmforgeDemo {
         if kind != self.kind {
             self.select(kind);
         }
+        self.open_controls(ui);
         if std::mem::take(&mut self.fits_stale) {
             crate::schematic::reset_fits(ui.ctx());
+        }
+    }
+
+    /// "Open circuit..." and the recent files, beside the demo picker.
+    fn open_controls(&mut self, ui: &mut Ui) {
+        let busy = self.open_rx.is_some();
+        if ui
+            .add_enabled(!busy, egui::Button::new("Open circuit..."))
+            .on_hover_text("Run any .circuit.toml file, not just the bundled demos")
+            .clicked()
+        {
+            self.start_open(&ui.ctx().clone());
+        }
+        if self.open_prefs.recent.is_empty() {
+            return;
+        }
+        let mut chosen = None;
+        ui.menu_button("Recent", |ui| {
+            for path in &self.open_prefs.recent {
+                let name = std::path::Path::new(path)
+                    .file_name()
+                    .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+                if ui.button(name).on_hover_text(path).clicked() {
+                    chosen = Some(std::path::PathBuf::from(path));
+                    ui.close();
+                }
+            }
+        });
+        if let Some(path) = chosen {
+            self.open_file(&path);
         }
     }
 
@@ -1493,6 +1606,9 @@ impl OhmforgeDemo {
         }
         if let Some(warn) = snap.scope_warning.as_ref() {
             current.push(Message::warning(Source::Meters, warn.clone()));
+        }
+        if let Some(e) = &self.open_error {
+            current.push(Message::error(Source::Parts, e.clone()));
         }
         current
     }
@@ -1758,7 +1874,11 @@ impl OhmforgeDemo {
     /// bundled part library, with a tick box per line (this session only).
     fn bom_panel(&mut self, ui: &mut Ui) {
         if self.bom.as_ref().map(|b| b.kind) != Some(self.kind) {
-            self.bom = Some(BomView::build(self.kind));
+            self.bom = Some(if self.kind == DemoKind::Open {
+                BomView::opened(self.kind)
+            } else {
+                BomView::build(self.kind)
+            });
         }
         let Some(bom) = self.bom.as_mut() else {
             return;
@@ -1913,6 +2033,24 @@ fn used_parts(kind: DemoKind) -> std::collections::BTreeSet<String> {
     crate::session_sim::parsed(kind)
         .map(|f| f.components.iter().map(|c| c.part_id().to_owned()).collect())
         .unwrap_or_default()
+}
+
+impl BomView {
+    /// The panel for an opened file: the bundled demos' costed parts do not
+    /// cover its parts, so it points at the command that does.
+    fn opened(kind: DemoKind) -> Self {
+        Self {
+            kind,
+            rows: Vec::new(),
+            ticked: Vec::new(),
+            notes: vec![format!(
+                "No BOM here for an opened circuit; run `ohmforge bom {}` for it.",
+                crate::session_sim::source_path(kind)
+            )],
+            total: String::new(),
+            csv: String::new(),
+        }
+    }
 }
 
 /// One BOM row as shown.
@@ -2168,32 +2306,34 @@ pub(crate) fn schematic(
             button::show_schematic(ui, &board, current, glow, snap.button, snap.supply_status, meters)
         }
         // The 555 painter draws whatever the file lays out (no fixed ids).
-        DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm | DemoKind::Clock555 => {
-            match crate::session_sim::parsed(kind) {
-                Ok(file) => {
-                    let led = crate::ne555::LedState {
-                        duty: snap.pwm_duty,
-                        instant_ma: snap.led_instant,
-                    };
-                    crate::ne555::show(
-                        ui,
-                        file,
-                        &board,
-                        current,
-                        glow,
-                        led,
-                        &snap.led_glow,
-                        snap.button,
-                        snap.supply_status,
-                        meters,
-                    )
-                }
-                Err(e) => {
-                    ui.label(format!("{}: {e}", kind.label()));
-                    SchematicHit::default()
-                }
+        DemoKind::Ne555Astable
+        | DemoKind::Ne555Monostable
+        | DemoKind::Ne555Pwm
+        | DemoKind::Clock555
+        | DemoKind::Open => match crate::session_sim::parsed(kind) {
+            Ok(file) => {
+                let led = crate::ne555::LedState {
+                    duty: snap.pwm_duty,
+                    instant_ma: snap.led_instant,
+                };
+                crate::ne555::show(
+                    ui,
+                    file,
+                    &board,
+                    current,
+                    glow,
+                    led,
+                    &snap.led_glow,
+                    snap.button,
+                    snap.supply_status,
+                    meters,
+                )
             }
-        }
+            Err(e) => {
+                ui.label(format!("{}: {e}", kind.label()));
+                SchematicHit::default()
+            }
+        },
     }
 }
 
@@ -3904,6 +4044,70 @@ mod render_tests {
         let amp = info("Ammeter armed");
         assert_eq!(amp.source, Source::Meters);
         assert_eq!(amp.text, "Ammeter armed");
+    }
+
+    /// Open circuit through the app: a file that cannot be read is reported
+    /// in the status strip and the running circuit carries on; a good file
+    /// replaces it on the Classic look, with the file's name on the page.
+    #[test]
+    fn opening_a_file_replaces_the_circuit_and_a_bad_file_does_not() {
+        use crate::open::tests::{Scratch, flasher, open_lock};
+        let _g = open_lock();
+        let dir = Scratch::new("app", true);
+        let mut app = OhmforgeDemo::new();
+        let (ctx, size, mut t) = (Context::default(), vec2(1600.0, 900.0), 0.0);
+        let started = std::time::Instant::now();
+        while {
+            dash_frame(&ctx, &mut app, &mut t, size);
+            let s = app.session.snapshot();
+            !(s.kind == DemoKind::Blink && !s.booting && s.time > 0.0)
+        } {
+            assert!(started.elapsed().as_secs() < 30, "blink did not start");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        app.open_file(&dir.write("bad.circuit.toml", "format = 1\n[[component\n"));
+        for _ in 0..3 {
+            dash_frame(&ctx, &mut app, &mut t, size);
+        }
+        assert_eq!(app.kind, DemoKind::Blink, "the running circuit carries on");
+        assert!(app.open_error.as_ref().is_some_and(|e| e.contains("bad.circuit.toml")));
+        assert_eq!(app.status.counts().1, 1, "the strip shows the error");
+
+        app.open_file(&dir.write("my-flasher.circuit.toml", &flasher()));
+        assert_eq!(app.kind, DemoKind::Open);
+        assert!(app.open_error.is_none());
+        loop {
+            dash_frame(&ctx, &mut app, &mut t, size);
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Open && !s.booting && s.time > 0.05 {
+                assert!(s.error.is_none(), "{:?}", s.error);
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 60, "the opened file did not run");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = dash_frame(&ctx, &mut app, &mut t, size);
+        assert!(
+            text.iter().any(|s| s == "my-flasher.circuit.toml"),
+            "the file's name heads the page"
+        );
+        assert_eq!((app.theme, app.layout), (ThemeKind::Classic, Layout::Classic));
+
+        // Another file over the open one rebuilds on its own supply.
+        let before = app.session.snapshot().generation;
+        app.open_file(&dir.write("second.circuit.toml", &flasher()));
+        loop {
+            dash_frame(&ctx, &mut app, &mut t, size);
+            let s = app.session.snapshot();
+            if s.kind == DemoKind::Open && !s.booting && s.generation > before && s.time > 0.01 {
+                break;
+            }
+            assert!(started.elapsed().as_secs() < 90, "the second file did not run");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = dash_frame(&ctx, &mut app, &mut t, size);
+        assert!(text.iter().any(|s| s == "second.circuit.toml"));
     }
 }
 

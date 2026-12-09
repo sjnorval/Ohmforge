@@ -12,14 +12,17 @@
 //! The shipped files keep the ESP32-C3's supply current (`quiescent_a`, from
 //! datasheet v2.5 Table 5-8).
 
-use std::sync::{Arc, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use of_circuit::build::{build, corner};
 use of_circuit::demos::{self, DemoFile};
+use of_circuit::fs::{FsResolver, RomSource};
 use of_circuit::library::PartsIndex;
 use of_circuit::{CircuitFile, ParamValue};
+use of_components::BounceSettings;
 use of_components::analog::{Env, Library};
-use of_components::{BounceSettings, register_builtin};
 use of_core::{SimTime, Stop};
 use of_engine::{Firmware, Registry, Session};
 use of_instruments::{
@@ -47,9 +50,31 @@ fn led_probe(kind: DemoKind) -> Result<Signal, String> {
     let probe = file
         .probes
         .iter()
-        .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()))
-        .ok_or_else(|| format!("{}: no `LED current` (or `Load current`) probe", file_stem(kind)))?;
-    probe.signal().parse().map_err(|e| format!("{}: {e}", file_stem(kind)))
+        .find(|p| crate::ne555::LOAD_PROBES.contains(&p.name()));
+    let Some(probe) = probe else {
+        // An opened file without the probe: the header reads its first LED's
+        // own current (a real reading), and nothing else stands in for it.
+        let led = (kind == DemoKind::Open)
+            .then(|| {
+                file.components
+                    .iter()
+                    .find(|c| crate::pack_symbol::symbol(c.part_id()).is_some_and(|s| s.class == "led"))
+            })
+            .flatten()
+            .ok_or_else(|| {
+                format!(
+                    "{}: no `LED current` (or `Load current`) probe and no LED to read",
+                    source_path(kind)
+                )
+            })?;
+        return format!("i({})", led.reference())
+            .parse()
+            .map_err(|e| format!("{}: {e}", led.reference()));
+    };
+    probe
+        .signal()
+        .parse()
+        .map_err(|e| format!("{}: {e}", source_path(kind)))
 }
 
 /// The file's `LED current` or `Load current` probe name, for status text.
@@ -77,6 +102,7 @@ pub(crate) fn file_stem(kind: DemoKind) -> &'static str {
         DemoKind::Ne555Monostable => "ne555-monostable",
         DemoKind::Ne555Pwm => "ne555-pwm-dimmer",
         DemoKind::Clock555 => "esp32c3-555-clock",
+        DemoKind::Open => "opened-circuit",
     }
 }
 
@@ -97,8 +123,156 @@ const KINDS: [DemoKind; 9] = [
     DemoKind::Clock555,
 ];
 
-/// The parsed embedded file of `kind` (parsed once).
+/// A circuit file opened with Open circuit... (`DemoKind::Open`): the one
+/// general path for a circuit that is not one of the built-in demos. It is
+/// read from disk with the parts folder found beside it and its firmware
+/// resolved relative to it, the same as `ohmforge run`.
+pub(crate) struct OpenedCircuit {
+    /// The file as picked.
+    pub path: PathBuf,
+    /// The file name, for the picker and the page heading.
+    pub title: String,
+    /// The picker's text for the open file.
+    pub label: String,
+    pub hint: String,
+    /// The file's text, which the builder points its errors into.
+    pub text: String,
+    pub file: CircuitFile,
+    pub index: PartsIndex,
+    pub lib: Arc<Library>,
+    /// The ESP32-C3 chip's reference, when the file places one.
+    pub mcu: Option<String>,
+    /// The `parts` folder the library came from; `None` is the embedded one.
+    pub parts_dir: Option<PathBuf>,
+}
+
+impl std::fmt::Debug for OpenedCircuit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenedCircuit")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The current opened file. Opened files are leaked on purpose: the rest of
+/// the desktop reads a circuit as `&'static`, as it does the embedded demos,
+/// and one parsed file per Open is small.
+static OPENED: Mutex<Option<&'static OpenedCircuit>> = Mutex::new(None);
+static OPEN_SERIAL: AtomicU64 = AtomicU64::new(0);
+
+/// The circuit file opened last, if any.
+pub(crate) fn opened() -> Option<&'static OpenedCircuit> {
+    *OPENED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Counts the files opened, so the worker rebuilds when another file is
+/// opened over the current one.
+pub(crate) fn open_serial() -> u64 {
+    OPEN_SERIAL.load(Ordering::Acquire)
+}
+
+/// The pinned ESP32-C3 ROM release the CLI also uses (`boot = "rom"` files).
+const C3_ROM: RomSource = RomSource {
+    release: of_soc_esp32c3::rom::ROM_ELFS_RELEASE,
+    rom_file: of_soc_esp32c3::rom::C3_ROM_FILE,
+    rom_sha256: of_soc_esp32c3::rom::C3_ROM_SHA256,
+    bootloader_file: of_soc_esp32c3::bootloader::C3_BOOTLOADER_FILE,
+    bootloader_sha256: of_soc_esp32c3::bootloader::C3_BOOTLOADER_SHA256,
+};
+
+/// The nearest `parts` folder at or above `circuit_file`'s folder (five
+/// levels), so an example keeps its packs beside it and a checkout's circuit
+/// finds the repository's.
+fn find_parts_dir(circuit_file: &Path) -> Option<PathBuf> {
+    circuit_file
+        .parent()?
+        .ancestors()
+        .take(5)
+        .map(|d| d.join("parts"))
+        .find(|d| d.is_dir())
+}
+
+/// Read, parse and check the circuit file at `path` and load its parts. A
+/// failure names the file, and the component that has no part. Nothing is
+/// installed; see [`open`].
+pub(crate) fn load_circuit(path: &Path) -> Result<OpenedCircuit, String> {
+    let title = path
+        .file_name()
+        .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+    if !title.ends_with(of_circuit::fs::SUFFIX) {
+        return Err(format!(
+            "{title}: not a circuit file (expected a name ending in {})",
+            of_circuit::fs::SUFFIX
+        ));
+    }
+    let (text, file) = of_circuit::fs::read_circuit(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let parts_dir = find_parts_dir(path);
+    let (index, lib) = match &parts_dir {
+        Some(dir) => {
+            let index = of_circuit::fs::load_parts(dir).map_err(|e| format!("parts library: {e}"))?;
+            let lib = Library::load_dir(dir).map_err(|e| format!("parts library {}: {e}", dir.display()))?;
+            (index, Arc::new(lib))
+        }
+        None => embedded_parts()?,
+    };
+    let mut mcu = None;
+    for c in &file.components {
+        let Some(p) = index.get(c.part_id()) else {
+            return Err(format!(
+                "{title}: {}: unknown part {} (looked in {})",
+                c.reference(),
+                c.part_id(),
+                parts_dir
+                    .as_ref()
+                    .map_or_else(|| "the built-in parts".to_owned(), |d| d.display().to_string())
+            ));
+        };
+        if p.part.model == "rust:esp32c3" && mcu.is_none() {
+            mcu = Some(c.reference().to_owned());
+        }
+    }
+    Ok(OpenedCircuit {
+        label: format!("Open: {title}"),
+        hint: format!("Opened from {}. The schematic is routed from the file.", path.display()),
+        title,
+        path: path.to_owned(),
+        text,
+        file,
+        index,
+        lib,
+        mcu,
+        parts_dir,
+    })
+}
+
+/// Open the circuit file at `path` for `DemoKind::Open`. On an error the
+/// file that was open stays open.
+pub(crate) fn open(path: &Path) -> Result<&'static OpenedCircuit, String> {
+    let opened: &'static OpenedCircuit = Box::leak(Box::new(load_circuit(path)?));
+    *OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(opened);
+    OPEN_SERIAL.fetch_add(1, Ordering::AcqRel);
+    Ok(opened)
+}
+
+/// Where `kind`'s circuit came from, for messages: the embedded demo's path
+/// or the opened file's.
+pub(crate) fn source_path(kind: DemoKind) -> String {
+    match kind {
+        DemoKind::Open => {
+            opened().map_or_else(|| "(no circuit file open)".to_owned(), |o| o.path.display().to_string())
+        }
+        _ => demo_file(kind).path.to_owned(),
+    }
+}
+
+/// The parsed file of `kind`: the embedded demo (parsed once) or the opened
+/// file.
 pub(crate) fn parsed(kind: DemoKind) -> Result<&'static CircuitFile, String> {
+    if kind == DemoKind::Open {
+        return opened()
+            .map(|o| &o.file)
+            .ok_or_else(|| "no circuit file is open".to_owned());
+    }
     static FILES: [OnceLock<Result<CircuitFile, String>>; 9] = [const { OnceLock::new() }; 9];
     let i = KINDS.iter().position(|k| *k == kind).expect("known kind");
     FILES[i]
@@ -111,32 +285,38 @@ pub(crate) fn parsed(kind: DemoKind) -> Result<&'static CircuitFile, String> {
 }
 
 /// The embedded demo parts, as the builder's index and the models' library.
-fn parts() -> Result<&'static (PartsIndex, Arc<Library>), String> {
+fn embedded_parts() -> Result<(PartsIndex, Arc<Library>), String> {
+    let files = demos::part_files()?;
+    let mut lib = Library::new();
+    for p in &files {
+        let spice = demos::spice_model(&p.part.model).map(str::to_owned);
+        lib.add(p.clone(), spice).map_err(|e| e.to_string())?;
+    }
+    Ok((PartsIndex::new(files), Arc::new(lib)))
+}
+
+/// The parts `kind` builds from: the embedded ones, or the opened file's.
+fn parts_of(kind: DemoKind) -> Result<(&'static PartsIndex, &'static Arc<Library>), String> {
+    if kind == DemoKind::Open {
+        let o = opened().ok_or_else(|| "no circuit file is open".to_owned())?;
+        return Ok((&o.index, &o.lib));
+    }
     static PARTS: OnceLock<Result<(PartsIndex, Arc<Library>), String>> = OnceLock::new();
     PARTS
-        .get_or_init(|| {
-            let files = demos::part_files()?;
-            let mut lib = Library::new();
-            for p in &files {
-                let spice = demos::spice_model(&p.part.model).map(str::to_owned);
-                lib.add(p.clone(), spice).map_err(|e| e.to_string())?;
-            }
-            Ok((PartsIndex::new(files), Arc::new(lib)))
-        })
+        .get_or_init(embedded_parts)
         .as_ref()
+        .map(|(i, l)| (i, l))
         .map_err(Clone::clone)
 }
 
-/// The built-in models over the embedded parts, at the file's corner and
-/// temperature.
+/// The built-in models over `lib`, at the file's corner and temperature.
 fn registry(file: &CircuitFile, lib: Arc<Library>) -> Registry {
     let env = Env {
         temp_c: file.sim.temperature_c.unwrap_or(Env::default().temp_c),
         ..Env::default()
     };
     let mut reg = Registry::new();
-    register_builtin(&mut reg, lib, corner(file.sim.corner), env);
-    of_soc_esp32c3::register(&mut reg);
+    of_soc_esp32c3::register_all(&mut reg, lib, corner(file.sim.corner), env);
     reg
 }
 
@@ -144,7 +324,7 @@ fn registry(file: &CircuitFile, lib: Arc<Library>) -> Registry {
 /// `None` for the direct-boot blink. The error is the missing-ROM message.
 pub(crate) fn booted(kind: DemoKind) -> Result<Option<Firmware>, String> {
     let soc = match kind {
-        DemoKind::Blink | DemoKind::Clock555 => return Ok(None),
+        DemoKind::Blink | DemoKind::Clock555 | DemoKind::Open => return Ok(None),
         DemoKind::Dimmer => adc_pwm::booted(PwmKind::Dimmer)?,
         DemoKind::Fade => adc_pwm::booted(PwmKind::Fade)?,
         DemoKind::ButtonPoll => button::booted(ButtonKind::Poll)?,
@@ -215,7 +395,7 @@ pub(crate) fn file_supply(kind: DemoKind) -> SupplySettings {
 /// The parts on the + rail of `kind`'s bench supply that state a supply
 /// range (`library::rail_parts`): the parts a supply warning may name.
 pub(crate) fn rail_parts(kind: DemoKind) -> Vec<of_circuit::library::RailPart> {
-    let (Ok(file), Ok((index, _))) = (parsed(kind), parts()) else {
+    let (Ok(file), Ok((index, _))) = (parsed(kind), parts_of(kind)) else {
         return Vec::new();
     };
     let Some(psu) = file
@@ -244,7 +424,11 @@ fn set_param(file: &mut CircuitFile, reference: &str, name: &str, value: ParamVa
 
 /// Build `kind` from its embedded circuit file.
 pub(crate) fn build_session(kind: DemoKind, opts: StartOptions) -> Result<Session, String> {
-    let d = demo_file(kind);
+    let (text, path) = match kind {
+        DemoKind::Open => opened().map(|o| (o.text.as_str(), source_path(kind))),
+        _ => Some((demo_file(kind).text, source_path(kind))),
+    }
+    .ok_or_else(|| "no circuit file is open".to_owned())?;
     let mut file = parsed(kind)?.clone();
     let s = opts.supply.unwrap_or_else(|| file_supply(kind)).sanitized();
     set_param(&mut file, "PSU", "volts", ParamValue::Number(s.volts));
@@ -262,13 +446,22 @@ pub(crate) fn build_session(kind: DemoKind, opts: StartOptions) -> Result<Sessio
     if !opts.idle_draw && kind.has_mcu() {
         set_param(&mut file, "U1", "quiescent_a", ParamValue::Number(0.0));
     }
-    let (index, lib) = parts()?;
-    let res = demos::resolver().with_booted(move |_, _, _| booted(kind));
-    let built = build(d.text, &file, index, &registry(&file, Arc::clone(lib)), &res).map_err(|e| {
+    let (index, lib) = parts_of(kind)?;
+    let reg = registry(&file, Arc::clone(lib));
+    let built = if let Some(o) = opened().filter(|_| kind == DemoKind::Open) {
+        // Firmware is read relative to the file; a ROM boot reads the
+        // fetched ROM (it is never downloaded here).
+        let res = FsResolver::for_file(&o.path).with_rom("espressif.esp32-c3", C3_ROM);
+        build(text, &file, index, &reg, &res)
+    } else {
+        let res = demos::resolver().with_booted(move |_, _, _| booted(kind));
+        build(text, &file, index, &reg, &res)
+    }
+    .map_err(|e| {
         // A missing ROM shows the desktop's own message.
         match booted(kind) {
             Err(rom) => rom,
-            Ok(_) => format!("{}: {e}", d.path),
+            Ok(_) => format!("{path}: {e}"),
         }
     })?;
     Ok(built.session)
@@ -294,6 +487,9 @@ impl Loop {
             DemoKind::Dimmer | DemoKind::Fade => Self::Pwm,
             DemoKind::ButtonPoll | DemoKind::ButtonIrq => Self::Button,
             DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm => Self::Analog,
+            // An opened file samples the scope grid; a chip in it adds the firmware hooks.
+            DemoKind::Open if kind.has_mcu() => Self::Blink,
+            DemoKind::Open => Self::Analog,
         }
     }
 }
@@ -576,7 +772,11 @@ impl SessionSim {
     }
 
     fn cpu(&mut self) -> &mut Esp32c3Engine {
-        self.s.engine_as::<Esp32c3Engine>("U1").expect("U1 engine")
+        let chip = match (self.kind, opened()) {
+            (DemoKind::Open, Some(o)) => o.mcu.as_deref().unwrap_or("U1"),
+            _ => "U1",
+        };
+        self.s.engine_as::<Esp32c3Engine>(chip).expect("chip engine")
     }
 
     /// The series resistor of the LED (`R1` on blink, `R2` elsewhere).
@@ -1554,7 +1754,7 @@ mod tests {
             DemoKind::Dimmer => nodes.push("gpio2"),
             DemoKind::ButtonPoll | DemoKind::ButtonIrq => nodes.push("gpio9"),
             DemoKind::Blink | DemoKind::Fade | DemoKind::Clock555 => {}
-            DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm => {}
+            DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm | DemoKind::Open => {}
         }
         nodes
     }

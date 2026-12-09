@@ -205,6 +205,8 @@ impl Drop for LiveSession {
 
 struct Worker {
     kind: DemoKind,
+    /// [session_sim::open_serial] when the worker last built.
+    opened: u64,
     sim: Result<SessionSim, String>,
     playing: bool,
     speed: f64,
@@ -226,11 +228,14 @@ struct Worker {
 
 impl Worker {
     fn boot(&mut self, kind: DemoKind) {
-        if kind != self.kind {
-            // Another circuit: its own file's supply, nothing carried over.
+        // Another circuit (or another file opened over the open one): its own
+        // file's supply, nothing carried over.
+        let opened = crate::session_sim::open_serial();
+        if kind != self.kind || (kind == DemoKind::Open && opened != self.opened) {
             self.supply = crate::session_sim::file_supply(kind);
             self.last_good = None;
         }
+        self.opened = opened;
         self.kind = kind;
         self.booting = kind.needs_rom();
         self.playing = false;
@@ -415,7 +420,7 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
             snap.file_meters = s.file_meter_readings();
             snap.led_glow = s.led_glow();
         }
-        DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm => {
+        DemoKind::Ne555Astable | DemoKind::Ne555Monostable | DemoKind::Ne555Pwm | DemoKind::Open => {
             snap.led_instant = s.current_ma().unwrap_or(0.0);
             snap.led_ma = s.average_ma();
             let (d, f) = s.pwm_duty_freq();
@@ -444,6 +449,7 @@ fn file_snapshot(s: &mut SessionSim, snap: &mut Snapshot) {
 fn worker(rx: Receiver<Command>, shared: Arc<Mutex<Snapshot>>, start: DemoKind, event_headroom: usize) {
     let mut w = Worker {
         kind: start,
+        opened: 0,
         sim: Err("starting".into()),
         playing: false,
         speed: 1.0,
@@ -539,7 +545,9 @@ fn handle(w: &mut Worker, cmd: Command, shared: &Arc<Mutex<Snapshot>>) -> bool {
     match cmd {
         Command::Shutdown => return false,
         Command::SetKind(kind) => {
-            if kind != w.kind {
+            // A file opened over the open one is the same kind, a new circuit.
+            let reopened = kind == DemoKind::Open && crate::session_sim::open_serial() != w.opened;
+            if kind != w.kind || reopened {
                 // Meters belong to one circuit.
                 w.meters.clear();
                 w.boot(kind);
