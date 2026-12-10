@@ -1,6 +1,6 @@
 //! Parsing the format = 1 sections.
 
-use of_circuit::{BootKind, Dir, NetKind, ParamValue, SimCorner, parse};
+use of_circuit_format::{BootKind, Dir, NetKind, ParamValue, SimCorner, parse};
 
 const MINI: &str = r#"
 format = 1
@@ -76,7 +76,7 @@ fn parses_firmware_schematic_symbols_keepouts_and_probes() {
     assert_eq!(f.circuit.description.as_deref(), Some("Every section of format 1."));
     assert_eq!(f.sim.quantum_us, 25);
     assert_eq!(f.sim.corner, SimCorner::Max);
-    assert_eq!(f.sim.method, of_circuit::SimMethod::Trapezoidal);
+    assert_eq!(f.sim.method, of_circuit_format::SimMethod::Trapezoidal);
     let u1 = &f.components[0];
     let fw = u1.firmware.as_ref().unwrap();
     assert_eq!(fw.boot, BootKind::Rom);

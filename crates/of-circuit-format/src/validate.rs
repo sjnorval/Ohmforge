@@ -12,8 +12,7 @@ use crate::{
 
 /// What a ref names.
 #[derive(Clone, Copy)]
-#[cfg_attr(not(feature = "engine"), allow(dead_code))] // the component index is read by `library`
-pub(crate) enum RefTarget {
+pub enum RefTarget {
     /// Index into `components`.
     Component(usize),
     /// Index into `symbols`.
@@ -21,7 +20,7 @@ pub(crate) enum RefTarget {
 }
 
 /// Refs by lower-case name: (target, ref as written).
-pub(crate) fn ref_table(file: &CircuitFile) -> BTreeMap<String, (RefTarget, &str)> {
+pub fn ref_table(file: &CircuitFile) -> BTreeMap<String, (RefTarget, &str)> {
     let mut refs = BTreeMap::new();
     for (i, c) in file.components.iter().enumerate() {
         refs.entry(c.reference().to_lowercase())
@@ -35,7 +34,7 @@ pub(crate) fn ref_table(file: &CircuitFile) -> BTreeMap<String, (RefTarget, &str
 }
 
 /// Split `REF.PIN` at the first dot; `None` unless both halves are non-empty.
-pub(crate) fn split_pin(s: &str) -> Option<(&str, &str)> {
+pub fn split_pin(s: &str) -> Option<(&str, &str)> {
     s.split_once('.').filter(|(r, p)| !r.is_empty() && !p.is_empty())
 }
 
@@ -85,7 +84,7 @@ pub(crate) fn parse_time(s: &str) -> Option<f64> {
 }
 
 /// True when an instrument probe entry is an inline signal rather than a probe name.
-pub(crate) fn is_inline_signal(s: &str) -> bool {
+pub fn is_inline_signal(s: &str) -> bool {
     s.contains('(')
 }
 

@@ -124,14 +124,14 @@ Sizes are rough: S is a small change, M a moderate one, L a large new subsystem.
 | `rz80` 0.1.1 | MIT | Old (2016); includes PIO and CTC chips. |
 | `emu198x-zilog-z80` | GPL-2.0-or-later | The best signal-level core, and it documents /IORQ asserting at T2 rising. **Blocked:** `deny.toml` rejects GPL and LGPL by omission from its allow list. |
 
-All the permissive crates are acceptable under `deny.toml`. A thin wrapper crate (for example `of-cpu-z80`) would be AGPL, like the engine. The interop crates (`of-netlist`, `of-parts`, `of-bom`, `of-kicad`, MIT OR Apache-2.0 since #125) stay clean as long as nothing in them depends on it.
+All the permissive crates are acceptable under `deny.toml`. A thin wrapper crate (for example `of-cpu-z80`) would be AGPL, like the engine. The interop crates (`of-netlist`, `of-parts`, `of-bom`, `of-kicad`, `of-circuit-format`, MIT OR Apache-2.0 since #125) stay clean as long as nothing in them depends on it.
 
 ## 9. Build order
 
 1. **Tidy-ups (S):** `BootKind::Image`; `GateKind::Or` and HCT fits; a shared `register_all`; several `--parts` folders; BOM variant by value; the checklist rail text. These unblock the BOM story; the "needs digital.logic" hurdle is untouched.
 2. **Digital scheduler spike (L) and net-domain pass:** the biggest unknown and the biggest design cost. Start it before anything that depends on it.
 3. **Boundary helper (M):** generalise the 74HC595 pad code, then `rust:hc574`, `rust:clock-oscillator` and `rust:connector` on it.
-4. **Memory models (S–M each):** ROM and SRAM.
+4. **Memory models (S–M each):** ROM and SRAM. The W27C512 ROM model spec, with the datasheet timings and the -12 grade assumed, is [z80-rom-w27c512.md](z80-rom-w27c512.md).
 5. **`rust:z80` (M–L):** spike `hg80` first.
 6. **`rust:mc6850` (M).**
 7. **Pack fixes from §3, the examples folder, README and route golden**, once the circuit runs; then move to `circuits/demos/` as §4 describes.

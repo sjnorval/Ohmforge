@@ -1,7 +1,7 @@
 //! `[sim] method` picks the analog integration method: `"trbdf2"`
 //! (the default, left out when saved), `"gear2"` or `"trapezoidal"`.
 
-use of_circuit::{SimMethod, parse, same_content, save};
+use of_circuit_format::{SimMethod, parse, same_content, save};
 
 const BASE: &str = "format = 1\n[circuit]\nname = \"x\"\n";
 const GND: &str = "[[net]]\nname = \"gnd\"\nkind = \"ground\"\npins = []\n";

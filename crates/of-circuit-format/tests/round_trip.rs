@@ -1,6 +1,6 @@
 //! Canonical writer: byte-identical round trip and normalisation.
 
-use of_circuit::{parse, same_content, save};
+use of_circuit_format::{parse, same_content, save};
 
 const ALL: &str = include_str!("fixtures/all_sections.circuit.toml"); // canonical; every section used
 
