@@ -1,7 +1,7 @@
 # Bench power supply: an instrument, not a part on the board. Constant
 # voltage with a series resistance, switching to constant current at the
 # limit (one sample of lag). Placement params: `volts`, `series_r`,
-# `current_limit` and `on`. The Rust model is `BenchPsu` in of-components
+# `current_limit` and `on`. The Rust model is `BenchPsu` in slabvolt-components
 # (`model = "rust:bench-psu"`); its solver devices are named `<ref>` and
 # `<ref>_cc`. It has no variant because nothing is bought, so it is
 # `bom = false`.

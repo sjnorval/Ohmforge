@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate the ngspice reference ("golden") data for the of-analog
+# Regenerate the ngspice reference ("golden") data for the slabvolt-analog
 # comparison tests.
 #
 # ngspice is used ONLY as an external program to produce data files. It is
@@ -12,8 +12,8 @@
 set -euo pipefail
 NGSPICE="${NGSPICE:-ngspice}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-cir_dir="$root/crates/of-analog/tests/circuits"
-out_dir="$root/crates/of-analog/tests/golden"
+cir_dir="$root/crates/slabvolt-analog/tests/circuits"
+out_dir="$root/crates/slabvolt-analog/tests/golden"
 mkdir -p "$out_dir"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

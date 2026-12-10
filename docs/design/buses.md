@@ -10,13 +10,13 @@ The user asked for I2C, SPI, UART and CAN bus simulation. Most of this is alread
 
 | Piece | Where it lives today | Status |
 |---|---|---|
-| UART0 | `of-soc-esp32c3::uart` | TX bytes are captured instantly (the TX FIFO never fills); RX is baud-timed, one frame at a time with start, data, optional parity and stop bits (#30), 128-byte RX FIFO, `RXFIFO_FULL`/`TOUT`/`OVF` interrupts; config registers hold values and `baud()` derives the rate. No pin-level TX waveform, no framing or parity error detection, no RTS/CTS flow control, no UART1 |
-| UART port | `of-soc-esp32c3::component` (`UART0_PORT = "uart0"`, `Esp32c3Component::uart0_port`) | A named port a serial console instrument can attach to (E3) |
-| Serial monitor | `of-instruments::serial`, `of-ui` | TX log, Send into RX at the configured baud, hex view, find |
-| USB Serial/JTAG | `of-soc-esp32c3::usb_serial` | TX capture only |
-| SPI | `of-soc-esp32c3::spi_mem`, `flash` | SPI0/SPI1 flash controllers and a 4 MiB NOR chip for booting. **No general-purpose SPI (GPSPI2)** |
+| UART0 | `slabvolt-soc-esp32c3::uart` | TX bytes are captured instantly (the TX FIFO never fills); RX is baud-timed, one frame at a time with start, data, optional parity and stop bits (#30), 128-byte RX FIFO, `RXFIFO_FULL`/`TOUT`/`OVF` interrupts; config registers hold values and `baud()` derives the rate. No pin-level TX waveform, no framing or parity error detection, no RTS/CTS flow control, no UART1 |
+| UART port | `slabvolt-soc-esp32c3::component` (`UART0_PORT = "uart0"`, `Esp32c3Component::uart0_port`) | A named port a serial console instrument can attach to (E3) |
+| Serial monitor | `slabvolt-instruments::serial`, `slabvolt-ui` | TX log, Send into RX at the configured baud, hex view, find |
+| USB Serial/JTAG | `slabvolt-soc-esp32c3::usb_serial` | TX capture only |
+| SPI | `slabvolt-soc-esp32c3::spi_mem`, `flash` | SPI0/SPI1 flash controllers and a 4 MiB NOR chip for booting. **No general-purpose SPI (GPSPI2)** |
 | I2C, TWAI, RMT | — | Not modelled; no register blocks (`COMPONENTS.md` “Not modelled on the C3”) |
-| Digital kernel | `of-digital` | Placeholder with a 4-state `Logic` type (`Low`, `High`, `HighZ`, `Unknown`); no scheduler yet |
+| Digital kernel | `slabvolt-digital` | Placeholder with a 4-state `Logic` type (`Low`, `High`, `HighZ`, `Unknown`); no scheduler yet |
 | Bus devices | `parts/sensors/bosch-bme280`, `parts/sensors/bosch-bme280-lga`, `parts/memory/microchip-24lc02b` | The GY-BME280 breakout (`rust:bme280`, regulator and level shifter in the solver), the bare BME280 (`rust:bme280-lga`) and the 24LC02B (`rust:24lc02b`) have I2C models at the pin level (B2) |
 | Logic analyser | Roadmap P2 “logic analyser with UART decode” (not done); d4 (decode panels for I²C, SPI, UART, 1-Wire, WS2812; VCD export) | Planned |
 | Plans | ROADMAP P3 “Peripherals: I2C, SPI, RMT, DAC (C3 and classic ESP32)”; `DESIGN_AND_PLAN.md` §5 accuracy tiers, §10 fault injection | TWAI/CAN not planned anywhere; `COMPONENTS.md` notes the CAN transceiver is blocked on it |
@@ -54,7 +54,7 @@ flowchart LR
     FW --> I2C & SPI & UART & TWAI
     I2C & SPI & UART & TWAI --> MUX
     MUX -->|pin level| NETS[Circuit nets<br/>pull-ups, wire and trace C,<br/>open-drain, termination]
-    I2C & SPI & UART & TWAI -->|transaction level| BUSP[Bus ports<br/>of-component-api]
+    I2C & SPI & UART & TWAI -->|transaction level| BUSP[Bus ports<br/>slabvolt-component-api]
     NETS --> DEV[Device components<br/>BME280, MPU-6050, SD card,<br/>SSD1306, CAN transceiver]
     BUSP --> DEV
     NETS --> LA[Logic analyser<br/>decoders, VCD, sigrok export]
@@ -100,7 +100,7 @@ flowchart LR
 ## 5. Logic analyser and decoders
 
 - Extends the P2 “logic analyser with UART decode” item and d4: channels on any nets (pin level) or bus ports (transaction level, shown as synthesised edges marked as such), decoders for UART, I2C, SPI and CAN (frames, ACK, errors, stuff bits), with search and cursors.
-- **Export**: VCD (already written by `of-analog::results`) for GTKWave and PulseView, and sigrok session files (`.sr`, a zip of metadata and logic data) so PulseView opens captures with its own decoders. Decoded tables export as CSV.
+- **Export**: VCD (already written by `slabvolt-analog::results`) for GTKWave and PulseView, and sigrok session files (`.sr`, a zip of metadata and logic data) so PulseView opens captures with its own decoders. Decoded tables export as CSV.
 - Instrument placement follows E5 (instruments as components).
 
 ## 6. Faults and sweeps
@@ -113,14 +113,14 @@ Faults per bus, as `FaultKind` extensions and sweep variables ([`ai-and-scenario
 2. **Firmware sees hardware behaviour.** Register-level models follow the ESP32-C3 TRM; unmodified drivers are the test (esp-hal and ESP-IDF examples).
 3. **Electrical failures only at pin level**, and the level in use is always visible in the UI and in reports.
 4. **Deterministic**: bus events are timed in virtual time; replay gives the same traffic.
-5. **Simulation crates stay wasm-clean**; decoders live in `of-instruments`.
+5. **Simulation crates stay wasm-clean**; decoders live in `slabvolt-instruments`.
 
 ## 8. Phasing
 
 | Item | Phase | Work | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | **B0** Design | P2 (now) | This document; roadmap, README, mdBook and changelog pointers. | — | Reviewed and merged by the user. No code change. |
-| **B1** Bus ports and device framework | P3 | Typed bus ports in `of-component-api` through RFC 0002; transaction-level routing in `of-engine` (the first slice keeps the I2C router, `I2cBus`, in `of-components` until circuit files name buses); shared bit-level front ends; per-bus level setting (moved to B2 with circuit-file bus naming). | E2, E3; E4 for circuit files; `of-digital` scheduler or pad events | A scripted master exchanges bytes with a test device at both levels and the decoded traffic matches. |
+| **B1** Bus ports and device framework | P3 | Typed bus ports in `slabvolt-component-api` through RFC 0002; transaction-level routing in `slabvolt-engine` (the first slice keeps the I2C router, `I2cBus`, in `slabvolt-components` until circuit files name buses); shared bit-level front ends; per-bus level setting (moved to B2 with circuit-file bus naming). | E2, E3; E4 for circuit files; `slabvolt-digital` scheduler or pad events | A scripted master exchanges bytes with a test device at both levels and the decoded traffic matches. |
 | **B2** I2C | P3 (the I2C half of “Peripherals”) | C3 I2C controller (master, then slave); circuit-file bus naming and the per-bus level setting; open-drain pads, pull-ups and rise-time checks against UM10204; BME280 I2C behaviour; MPU-6050 (GY-521) part and model. | B1 | The esp-hal and ESP-IDF BME280 and MPU-6050 examples read plausible values; at pin level, 10 kΩ / 400 pF fails the rise-time check; 1.5 kΩ / 100 pF passes; an absent address NACKs. |
 | **B3** SPI | P3 (the SPI half of “Peripherals”) | GPSPI2 master (modes 0 to 3, CS, DMA), then slave; SD card (SPI mode) and ST7735 models. | B1 | An ESP-IDF SD card example mounts a FAT image and reads a file; the ST7735 shows the frame the firmware draws; each SPI mode is tested against a reference device. |
 | **B4** UART complete | P3 | Timed TX, UART1, data/parity/stop options, flow control, framing and parity errors at pin level, RS-485 direction control. | B1; I2 for the virtual port | A 115200 baud sender into a 9600 baud receiver produces framing errors and the error interrupt; RTS/CTS stops transmission when CTS is high; the I2 port shows the configured line settings. |

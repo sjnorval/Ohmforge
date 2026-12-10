@@ -5,7 +5,7 @@
 # numbers are on product.mabuchi-motor.com (FA-130RA-2270).
 # Terminals from the end-cap drawing: (+) and (−), 8.5 mm apart.
 #
-# Slabvolt's own fit of the linear motor model (of-analog DcMotor):
+# Slabvolt's own fit of the linear motor model (slabvolt-analog DcMotor):
 #   V = R·i + L·di/dt + Vb + Ke·ω,   J·dω/dt = Kt·i − Tc − T_load
 # solved exactly from the no-load and stall points (Kt = Ke in SI units):
 # - ke = Ts / (Is − I0) = 2.55 mN·m / 2.0 A (the torque line's slope);
@@ -22,7 +22,7 @@
 #   mechanical time constant J·R/K² = 49 ms; l = 0.2 mH (τe = L/R = 0.33 ms,
 #   inside the 0.1 to 5 mH usual for this size). Override them from a
 #   measurement (locked-rotor current rise, free-run spin-up).
-# Benches: crates/of-components/tests/fa130_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/fa130_datasheet.rs.
 format = 1
 
 [part]

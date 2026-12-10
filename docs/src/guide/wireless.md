@@ -2,7 +2,7 @@
 
 This page will become the user-facing fidelity contract for the virtual radio.
 It is a preview; there is no Wi-Fi or BLE model on `main` today. The design is
-in [`docs/design/wireless.md`](https://github.com/sjnorval/Ohmforge/blob/main/docs/design/wireless.md).
+in [`docs/design/wireless.md`](https://github.com/slabvolt/slabvolt/blob/main/docs/design/wireless.md).
 The radio itself is a P4 item; BLE is a P6 stretch.
 
 ## Default: a virtual network

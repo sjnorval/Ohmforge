@@ -1,0 +1,29 @@
+[package]
+name = "slabvolt-cli"
+description = "Headless command-line runner for scripting and CI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slabvolt-analog.workspace = true
+slabvolt-bom.workspace = true
+slabvolt-circuit = { workspace = true, features = ["fs", "bom"] }
+slabvolt-components.workspace = true
+slabvolt-core.workspace = true
+slabvolt-engine.workspace = true
+slabvolt-instruments.workspace = true
+slabvolt-soc-esp32c3.workspace = true
+slabvolt-netlist.workspace = true
+slabvolt-parts.workspace = true
+
+[[bin]]
+name = "slabvolt"
+path = "src/main.rs"

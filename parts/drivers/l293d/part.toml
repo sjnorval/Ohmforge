@@ -8,8 +8,8 @@
 # GND13) because the bridge maps pins by name; inside the part they are one
 # lead frame (1 mΩ ties).
 #
-# Slabvolt's own fit of the behavioural channel (of-analog HalfH, see
-# crates/of-analog/src/devices/halfh.rs): every number below either is a
+# Slabvolt's own fit of the behavioural channel (slabvolt-analog HalfH, see
+# crates/slabvolt-analog/src/devices/halfh.rs): every number below either is a
 # datasheet typical or is solved from one, except where marked "assumed".
 # - VOH = VCC2 − 1.4 V at IOH = −0.6 A: the pseudo-Darlington source is two
 #   base-emitter junctions in series (2·Vt per e-fold) behind the 1.2 A
@@ -39,7 +39,7 @@
 #   band between its source and sink, so a channel cannot shoot through;
 #   in a full H-bridge, the fast tPHL against the slow tPLH turns one side
 #   off about 400 ns before the other turns on.
-# Benches: crates/of-components/tests/l293d_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/l293d_datasheet.rs.
 format = 1
 
 [part]

@@ -26,7 +26,7 @@
 #   350 and 1150 nm are assumed zeros, as is 90°.
 # Not modelled: the photocurrent's rise with reverse bias (Figure 5, +6 %
 # at 5 V, so Ira reads Ik), noise, and speed beyond the junction capacitance.
-# Benches: crates/of-components/tests/bpw34_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/bpw34_datasheet.rs.
 format = 1
 
 [part]

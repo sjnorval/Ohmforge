@@ -9,19 +9,19 @@
 # writes at flash offset 0 as espflash does.
 #
 # Output: $OF_ESP_ROM_DIR, else ${RUNNER_TEMP:-<repo>/.cache}/esp-rom-elfs/<release>
-# The tests look in the same places (crates/of-soc-esp32c3/tests/common/mod.rs).
+# The tests look in the same places (crates/slabvolt-soc-esp32c3/tests/common/mod.rs).
 # Needs curl (or wget), tar and sha256sum (or shasum).
 # Usage: scripts/fetch-esp-rom-elfs.sh
 set -euo pipefail
 
-# Keep in step with of_soc_esp32c3::rom::{ROM_ELFS_RELEASE, ROM_ELFS_TARBALL_SHA256}.
+# Keep in step with slabvolt_soc_esp32c3::rom::{ROM_ELFS_RELEASE, ROM_ELFS_TARBALL_SHA256}.
 RELEASE=20260528
 SHA256=caa463d3cbef2430a5a35847c1d9f2f152403b17a802050927ff60c8da54fe46
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OF_ESP_ROM_DIR:-${RUNNER_TEMP:-$ROOT/.cache}/esp-rom-elfs/$RELEASE}"
 TARBALL="esp-rom-elfs-$RELEASE.tar.gz"
 URL="https://github.com/espressif/esp-rom-elfs/releases/download/$RELEASE/$TARBALL"
-# Keep in step with of_soc_esp32c3::bootloader::{ESPFLASH_RELEASE, C3_BOOTLOADER_FILE, C3_BOOTLOADER_SHA256}.
+# Keep in step with slabvolt_soc_esp32c3::bootloader::{ESPFLASH_RELEASE, C3_BOOTLOADER_FILE, C3_BOOTLOADER_SHA256}.
 ESPFLASH=v4.7.0
 BL_FILE="espflash-$ESPFLASH-esp32c3-bootloader.bin"
 BL_SHA256=7c04141e1fd8da5a391e8004ffe3d8ee8e20eeb5baf9bd3abc05c03a17b1ed09
@@ -105,4 +105,4 @@ else
   ensure "$BL_URL" "$OUT/$BL_FILE" "$BL_SHA256"
   echo "fetched $BL_FILE into $OUT"
 fi
-echo "run: cargo test -p of-soc-esp32c3 --test rom_boot --test esp_hal_blinky"
+echo "run: cargo test -p slabvolt-soc-esp32c3 --test rom_boot --test esp_hal_blinky"

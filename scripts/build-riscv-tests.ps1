@@ -61,5 +61,5 @@ try {
         }
     }
     Write-Host "built $built tests into $Out ($failed failed)"
-    Write-Host "run: cargo test -p of-cpu-riscv --test riscv_tests -- --nocapture"
+    Write-Host "run: cargo test -p slabvolt-cpu-riscv --test riscv_tests -- --nocapture"
 } finally { Pop-Location }

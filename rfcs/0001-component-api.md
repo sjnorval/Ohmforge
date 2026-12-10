@@ -3,12 +3,12 @@
 - **Status:** Accepted
 - **Author:** Stefan Norval \<sjnorval@gmail.com\>
 - **Date:** 2026-11-23
-- **Tracking issue:** [#46](https://github.com/sjnorval/Ohmforge/issues/46)
+- **Tracking issue:** [#46](https://github.com/slabvolt/slabvolt/issues/46)
 
 ## Summary
 
 Adopt [`docs/design/engine-components.md`](../docs/design/engine-components.md) as the
-normative design for phase **E2**: a base engine (`of-engine`) and an extended
+normative design for phase **E2**: a base engine (`slabvolt-engine`) and an extended
 `Component` trait so every placed part elaborates into the existing analog solver
 through one API. This RFC does not restate that document; it scopes what E2 must
 implement, records the invariants that must hold, and lists what is out of scope
@@ -16,18 +16,18 @@ until later phases.
 
 ## Motivation
 
-Today each desktop demo builds its circuit twice by hand in `of-ui`: an electrical
+Today each desktop demo builds its circuit twice by hand in `slabvolt-ui`: an electrical
 `Board` and a schematic `Schematic`, with the bench PSU and GPIO pin drivers added
 afterwards. That causes hidden return paths, engine glue in a UI crate, and
-per-demo meter registration. Issue [#46](https://github.com/sjnorval/Ohmforge/issues/46)
-and design E1 ([#43](https://github.com/sjnorval/Ohmforge/pull/43)) plan one
+per-demo meter registration. Issue [#46](https://github.com/slabvolt/slabvolt/issues/46)
+and design E1 ([#43](https://github.com/slabvolt/slabvolt/pull/43)) plan one
 engine API for every real part, including the PSU. `CONTRIBUTING.md` requires an
 RFC for component-API changes; the design doc alone is not enough for that gate.
 
 Dependencies already landed: the PSU return path and period-aligned averages
-([#45](https://github.com/sjnorval/Ohmforge/issues/45) / [#54](https://github.com/sjnorval/Ohmforge/pull/54))
-and the RFC template ([#16](https://github.com/sjnorval/Ohmforge/issues/16) /
-[#53](https://github.com/sjnorval/Ohmforge/pull/53)).
+([#45](https://github.com/slabvolt/slabvolt/issues/45) / [#54](https://github.com/slabvolt/slabvolt/pull/54))
+and the RFC template ([#16](https://github.com/slabvolt/slabvolt/issues/16) /
+[#53](https://github.com/slabvolt/slabvolt/pull/53)).
 
 ## Guide-level explanation
 
@@ -35,18 +35,18 @@ After E2:
 
 - A contributor adds or ports a part by implementing `Component` and registering
   it under the `model` string from `part.toml` (for example `rust:led`).
-- Elaboration turns pin-to-net maps into `of-analog` devices by reusing
-  `of_components::analog` (resistor, pot legs, LED, switch, and the PSU source
+- Elaboration turns pin-to-net maps into `slabvolt-analog` devices by reusing
+  `slabvolt_components::analog` (resistor, pot legs, LED, switch, and the PSU source
   pair between its own `+` and `−` pins).
 - The engine checks invariants before a run starts (one ground, return paths,
   no floating nets) and requires `terminal_currents` so ammeters and KCL checks
   work without per-demo branch lists.
-- Active components (a CPU in E3) hand over an `of_core::Engine` via
+- Active components (a CPU in E3) hand over a `slabvolt_core::Engine` via
   `take_engine`; the base engine registers those before the analog solver.
 
 Demos keep working through the existing bridge until later phases move them onto
 circuit files (E4). E2 lands the API and five ported models with parity tests;
-it does not yet delete the `of-ui` demo assembly code for the ESP32 path.
+it does not yet delete the `slabvolt-ui` demo assembly code for the ESP32 path.
 
 ## Reference-level design
 
@@ -56,19 +56,19 @@ For E2, the following sections of
 [`docs/design/engine-components.md`](../docs/design/engine-components.md) are
 **normative**:
 
-- §3a Engine core (`of-engine` responsibilities)
+- §3a Engine core (`slabvolt-engine` responsibilities)
 - §3b Component API (trait sketch and notes)
 - §3d Bench PSU as a component
 - §3e Passive and active parts (the E2 port list)
 - §4 Invariants (especially 1–4 and 6)
 - §5 Migration plan, **E2 row only**
-- §7 Crate placement (proposal for `of-engine` / `of-component-api`)
+- §7 Crate placement (proposal for `slabvolt-engine` / `slabvolt-component-api`)
 
 Trait method names and exact `ElabCtx` / `EventCtx` signatures in §3b are
 **illustrative**. Implementation PRs may adjust them without a new RFC as long as
 the invariants and the elaboration-into-`Device` model stay the same. A new RFC
 is required if invariants change, or if components stamp a second matrix API
-instead of elaborating into `of-analog` devices.
+instead of elaborating into `slabvolt-analog` devices.
 
 ### Draft trait (from design §3b)
 
@@ -110,14 +110,14 @@ parity is E4.)
 | `generic.resistor` | Existing bridge |
 | `bourns.ptv09a-b103` | Wiper `position` as a host command |
 | `generic.led-red-0603` | Existing LED model |
-| `generic.pushbutton` | Seeded bounce via `of_components::bounce` |
-| `bench.psu` | Moves out of `of-ui` `supply.rs`; explicit `+` / `−`, CV/CC |
+| `generic.pushbutton` | Seeded bounce via `slabvolt_components::bounce` |
+| `bench.psu` | Moves out of `slabvolt-ui` `supply.rs`; explicit `+` / `−`, CV/CC |
 
 ### Acceptance (from #46 / design §5 E2)
 
 - Unit tests per component, including terminal-current KCL and PSU `+`/`−` balance.
 - An engine-built LED + resistor + PSU circuit matches the existing bridge-built one.
-- `of-analog` ngspice suite unchanged; wasm32 check passes.
+- `slabvolt-analog` ngspice suite unchanged; wasm32 check passes.
 - No realtime regression on the live demos.
 
 ### Non-goals (later RFCs or issues)
@@ -133,13 +133,13 @@ parity is E4.)
 
 - Simulation results stay deterministic: `SimTime` only, ordered maps, seeded
   randomness per component when needed. No wall clock in simulation crates.
-- New `of-engine` and extended `of-component-api` must build for
+- New `slabvolt-engine` and extended `slabvolt-component-api` must build for
   `wasm32-unknown-unknown`. They must not depend on UI or OS crates.
 
 ## Licensing impact
 
 No licence change. Code remains AGPL-3.0-or-later; parts data CC-BY-SA-4.0.
-No new dependencies in this RFC (docs only). Future `of-engine` work must keep
+No new dependencies in this RFC (docs only). Future `slabvolt-engine` work must keep
 dependencies on the `deny.toml` allow list and must not link ngspice or QEMU.
 
 ## Alternatives
@@ -150,7 +150,7 @@ dependencies on the `deny.toml` allow list and must not link ngspice or QEMU.
    *is* that agreement, with a scoped pointer).
 2. **Rewrite §3b fully inside this RFC.** Rejected: duplication would drift from
    the living design doc. Normative pointer plus a short trait quote is enough.
-3. **Ship `of-engine` in the same PR as the RFC.** Deferred: keep the design gate
+3. **Ship `slabvolt-engine` in the same PR as the RFC.** Deferred: keep the design gate
    separate so implementation PRs can cite an Accepted RFC.
 
 ## E4 changes (addendum, E4b, #48)
@@ -173,7 +173,7 @@ so E2 and E3 components compile unchanged.
 - `Component::commit_with(view, t, cx)`: the accepted-step hook with an
   `EventCtx`, so a component can change devices (the bench PSU's CV/CC
   switch). The default calls `commit`. Changes take effect on the next step.
-- `of-engine` gains `Registry` (model string to constructor, `ComponentSpec`,
+- `slabvolt-engine` gains `Registry` (model string to constructor, `ComponentSpec`,
   `Firmware`) and `Session` (`BuiltEngine::into_session`). This settles
   unresolved question 3: `bench.psu` lives in `parts/bench/psu/part.toml` with
   `model = "rust:bench-psu"`.
@@ -184,7 +184,7 @@ These may be settled in the first E2 implementation PR without a new RFC unless
 they change invariants:
 
 1. Whether elaboration adds devices through `Box<dyn Device>` on `ElabCtx` or
-   through helpers that wrap the existing `of_components::analog` bridge.
+   through helpers that wrap the existing `slabvolt_components::analog` bridge.
 2. Exact ownership of event codes and watch registration (engine-assigned vs
    component-requested handles).
 3. Where `bench.psu`'s `part.toml` lives and whether its `model` string is

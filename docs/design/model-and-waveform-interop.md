@@ -8,7 +8,7 @@ Slabvolt already has its own analog solver, checked against ngspice as an extern
 
 ## 1. Current state
 
-- The analog solver exports a SPICE deck (`to_spice`) for goldens and can flatten `part.toml` subcircuits. `ohmforge run` writes CSV and VCD. There is no documented, licence-recorded import path for a third-party `.lib` or `.model`, and no standard analog waveform file (for example the common SPICE raw format) alongside VCD.
+- The analog solver exports a SPICE deck (`to_spice`) for goldens and can flatten `part.toml` subcircuits. `slabvolt run` writes CSV and VCD. There is no documented, licence-recorded import path for a third-party `.lib` or `.model`, and no standard analog waveform file (for example the common SPICE raw format) alongside VCD.
 - Encrypted or term-restricted vendor models must not be committed (`DESIGN_AND_PLAN.md` §7 already says to reference them by URL and checksum and fetch them locally). The rule for *encrypted* files is not yet explicit, and there is no pack-level licence record for a bound model file.
 - The desktop demos run live, with play, pause, a pot and a button, but there is no schematic editor yet, so there is also no “keep solving while I place and wire” behaviour.
 - Verilog-A compact models, IBIS pin models, an ideal-switch converter mode, HDL blocks used as circuit components, and S-parameter or harmonic-balance analyses are not in the plan today.
@@ -45,13 +45,13 @@ Extend the planned `.subckt` import:
 - Models whose terms forbid redistribution stay out of the tree: store a URL, checksum and licence note, and let a pinned fetch script (the same pattern as the ESP ROM) retrieve them onto the user's machine.
 - Export an ngspice-runnable deck for a part or a circuit, so a user can cross-check a result in their own ngspice install. This is an *export* of Slabvolt's view of the netlist, not a claim that every Slabvolt device has a perfect ngspice equivalent; unsupported devices are listed in the export log.
 
-The part creator ([`part-creator.md`](part-creator.md)) is the interactive front end for this path; the CLI (`ohmforge part import-spice`, name *planned*) is the scriptable one.
+The part creator ([`part-creator.md`](part-creator.md)) is the interactive front end for this path; the CLI (`slabvolt part import-spice`, name *planned*) is the scriptable one.
 
 Acceptance: an unencrypted public subcircuit imports, validates and simulates in Slabvolt; the same testbench exports a deck that ngspice can run; an encrypted file is rejected; a restrictive model is referenced, not committed.
 
 ### 3.3 Standard analog waveform files (P3)
 
-`ohmforge run --log` already writes CSV and VCD. Add a commonly used analog waveform format (the SPICE raw plot format is the first candidate) so existing viewers can open a Slabvolt transient, DC or AC run without a CSV conversion step. VCD and the later sigrok `.sr` export (B5) stay for digital. The scope in the app remains first-class; this is interop, not a replacement.
+`slabvolt run --log` already writes CSV and VCD. Add a commonly used analog waveform format (the SPICE raw plot format is the first candidate) so existing viewers can open a Slabvolt transient, DC or AC run without a CSV conversion step. VCD and the later sigrok `.sr` export (B5) stay for digital. The scope in the app remains first-class; this is interop, not a replacement.
 
 Acceptance: a documented analog waveform file from an official demo opens in at least one external viewer or a small in-tree reader test; units and timescale are preserved well enough to overlay with the CSV log.
 

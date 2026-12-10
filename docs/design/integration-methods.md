@@ -3,7 +3,7 @@
 Status: implemented on `main` via #121. TR-BDF2 is the default for sessions, circuit files and the desktop demos; trapezoidal and Gear-2 stay selectable.
 Date: 2026-12-04.
 Licence: CC-BY-SA-4.0, like the other docs.
-Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §4 (analog engine, companion models and step control); [`engine-components.md`](engine-components.md) (sessions and circuit files); [`AGENTS.md`](../../AGENTS.md) (“Transient”, the solver summary); code in `crates/of-analog/src/integrate.rs` (`Method`, `Integrator`) and `crates/of-analog/src/analysis/tran.rs` (`Stepper`).
+Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §4 (analog engine, companion models and step control); [`engine-components.md`](engine-components.md) (sessions and circuit files); [`AGENTS.md`](../../AGENTS.md) (“Transient”, the solver summary); code in `crates/slabvolt-analog/src/integrate.rs` (`Method`, `Integrator`) and `crates/slabvolt-analog/src/analysis/tran.rs` (`Stepper`).
 
 ![The integration method is the solver's guess between steps: why a guess is needed, trapezoidal, Gear-2 and TR-BDF2](img/integration-methods.png)
 
@@ -51,7 +51,7 @@ The reference is trtol 0.1, reltol 1e-5 and a 0.1 ns maximum step, where the met
 
 **Implementation notes.**
 
-- `Method::TrBdf2` in `of-analog` (`integrate.rs`): `GAMMA`, `TRBDF2_ERROR`; `Integrator::new` gives the BDF2-stage coefficients (variable-step BDF2 with h2 = (1 − γ)h after γh).
+- `Method::TrBdf2` in `slabvolt-analog` (`integrate.rs`): `GAMMA`, `TRBDF2_ERROR`; `Integrator::new` gives the BDF2-stage coefficients (variable-step BDF2 with h2 = (1 − γ)h after γh).
 - `Stepper::step` (`tran.rs`) runs the trapezoidal stage to t + γh, then the BDF2 stage. If the stage's Newton fails the step is cut by 8 and retried at first order.
 - Switches decide whether they flipped by comparing the step start with the end, so the step start is put back in the history while switches are checked; a step whose switch flipped is cut by the switch handling, not by the truncation estimate. (Without this the 555 demos shrank the step to femtoseconds.)
 ![Reusing the Jacobian so TR-BDF2 does not pay twice](img/jacobian-reuse.png)
@@ -116,7 +116,7 @@ method = "trbdf2"        # the default; not written when it is the default
 # method = "gear2"       # L-stable, edges late at default tolerances
 ```
 
-In a SPICE deck: `.options method=trbdf2` (or `tr-bdf2`), `method=gear` or `method=trap`; without the option `ohmforge run` stays trapezoidal, as in SPICE. In code: `SessionConfig::method` (`of_analog::integrate::Method::{TrBdf2, Gear2, Trapezoidal}`), `TrBdf2` by default.
+In a SPICE deck: `.options method=trbdf2` (or `tr-bdf2`), `method=gear` or `method=trap`; without the option `slabvolt run` stays trapezoidal, as in SPICE. In code: `SessionConfig::method` (`slabvolt_analog::integrate::Method::{TrBdf2, Gear2, Trapezoidal}`), `TrBdf2` by default.
 
 Choose trapezoidal to compare against SPICE point by point, Gear-2 when only damping matters, and TR-BDF2 otherwise.
 

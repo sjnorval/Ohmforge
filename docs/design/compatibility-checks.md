@@ -1,6 +1,6 @@
 # Compatibility and electrical-rule checks
 
-Status: proposed (design only, no code). This note is the user-facing and `part.toml` side of checks that [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md) already plans as `ohmforge review` (AI4) and the datasheet limits table (D2).
+Status: proposed (design only, no code). This note is the user-facing and `part.toml` side of checks that [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md) already plans as `slabvolt review` (AI4) and the datasheet limits table (D2).
 Date: 2026-11-25.
 Related: [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md) §6c and §7; [`component-stress-states.md`](component-stress-states.md); [`buses.md`](buses.md) (I2C rise-time checks); [`parts-availability.md`](parts-availability.md); [`COMPONENTS.md`](../COMPONENTS.md).
 
@@ -15,7 +15,7 @@ A simulation that is numerically careful is still easy to wire wrongly: an LED w
 Goals:
 
 - Every rating or interface claim that a check uses is stored on the part (or on a cited standard) with a source: document, revision or date, and page or clause. Unsourced numbers are not used as a hard fail.
-- A check panel in the app, and the same findings from `ohmforge review`, written in plain language (“this LED on a 3.3 V GPIO has no series resistor”, “this input’s Vih is above that output’s Voh at the stated supply”).
+- A check panel in the app, and the same findings from `slabvolt review`, written in plain language (“this LED on a 3.3 V GPIO has no series resistor”, “this input’s Vih is above that output’s Voh at the stated supply”).
 - A first slice in P3, so a user placing parts can see basic wiring mistakes before the full P4 review lands.
 - “Will these two pins work together?” for logic levels, supply voltage, and (where the data exists) current, using only cited figures.
 
@@ -29,7 +29,7 @@ Non-goals:
 
 Selecting a part opens an inspector that lists its cited ratings (supply range, logic levels, abs-max, recommended operating conditions) with the source under each figure. Selecting two pins, or running Checks, lists findings with a severity (info, warning, error), the parts involved, and the citation. A finding can be opened to the datasheet page the user already has locally (D1/D2), or to the recorded URL.
 
-`ohmforge review` in P4 remains the batch form of the same rules (text, JSON, SARIF), as already designed. The P3 panel is a subset that does not wait on datasheet extraction (D3) or on MCP.
+`slabvolt review` in P4 remains the batch form of the same rules (text, JSON, SARIF), as already designed. The P3 panel is a subset that does not wait on datasheet extraction (D3) or on MCP.
 
 ## 4. Technical approach
 
@@ -66,7 +66,7 @@ vil_max = { value = "0.99V", source = { url = "https://example.invalid/datasheet
 - Every first-slice finding on an official example names a citation or is explicitly a topology rule that needs no datasheet (for example “this LED has no series resistor”).
 - A part with `pending` ratings does not produce a hard fail from those ratings.
 - The blink example with the series resistor is clean; removing the resistor produces one clear LED finding.
-- `ohmforge validate-parts` rejects a rating that claims a source but has no page, clause, or equivalent locator, once the schema lands.
+- `slabvolt validate-parts` rejects a rating that claims a source but has no page, clause, or equivalent locator, once the schema lands.
 
 ## 7. Open questions
 

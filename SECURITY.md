@@ -15,7 +15,7 @@ Please **do not** report security problems in public issues, pull requests or Di
 
 Report them privately, either way:
 
-- **GitHub private vulnerability reporting** (preferred): open the [Security tab](https://github.com/sjnorval/Ohmforge/security) and choose "Report a vulnerability", or go straight to [a new advisory](https://github.com/sjnorval/Ohmforge/security/advisories/new).
+- **GitHub private vulnerability reporting** (preferred): open the [Security tab](https://github.com/slabvolt/slabvolt/security) and choose "Report a vulnerability", or go straight to [a new advisory](https://github.com/slabvolt/slabvolt/security/advisories/new).
 - **Email**: [sjnorval@gmail.com](mailto:sjnorval@gmail.com), with "Slabvolt security" in the subject.
 
 Include what you found, how to reproduce it (for example a crafted ELF, flash image, netlist or `part.toml`), the impact you expect, and the commit you tested.

@@ -1,7 +1,7 @@
 # Torex XC6206P332MR 3.3 V, 200 mA CMOS LDO (SOT-23, marking 662x), the
 # regulator on GY-BME280 breakouts. Analog model: xc6206.lib (Slabvolt
 # macromodel, checked against the datasheet's typical values in
-# crates/of-components/tests/xc6206_datasheet.rs).
+# crates/slabvolt-components/tests/xc6206_datasheet.rs).
 #
 # Datasheet: Torex ETR03005-008b, XC6206 series. Marking rule (p. 13):
 # 1st digit 6 = XC6206, 2nd 6 = 3.1 to 6.0 V output range, 3rd 2 = 3.3 V

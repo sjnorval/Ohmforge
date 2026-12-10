@@ -12,11 +12,11 @@ What exists on `main` (23 November 2026, after BOM v1, #65 closing #59):
 
 | Piece | Where it lives today | What it holds or does |
 |---|---|---|
-| `[[variant]]` in `part.toml` | `of-parts` (`Variant`: `label`, `mpn`, `manufacturer`, `footprint`, `offers`) | What you actually buy. Every library part has one variant with an MPN and manufacturer (for example `APT1608EC` / Kingbright, `PTV09A-4020F-B103` / Bourns, `ESP32-C3-MINI-1-N4` / Espressif for U1). The resistor variant is the demo boards' 330 Ω `RC0603FR-07330RL` (Yageo); other values need their own variant |
-| Supplier offers | `of-parts` (`Offer`: `supplier`, `sku`, optional `url`, optional `price_zar_cents`, documented as a dated snapshot, not live) | The demo parts (U1, R1, D1, RV1, SW1) and `ams1117` / `bosch-bme280` carry LCSC or Mouser offers, most with a URL and a hand-entered ZAR price. The snapshot's date is not stored, and there is no stock, MOQ, price breaks, currency other than ZAR, lifecycle or alternates in the schema |
-| `[license]` | `of-parts` (`PartLicense`), checked by `ohmforge validate-parts` | Part data and artwork are CC-BY-SA-4.0 |
-| BOM model | `of-bom` (`BomPlacement`, `Bom::from_placements` grouping by part, `BomLine` with `part_id`, `mpn`, `manufacturer`, `quantity`, `supplier`, `sku`, `url`, `unit_price_zar_cents`; `to_csv`, `checklist`, `format_zar`; placements from a circuit file through `of_circuit::bom`) | BOM v1 (#59), from circuit components since E6 (#50): a costed CSV (`References,Manufacturer,MPN,Quantity,Supplier,SKU,URL,UnitPriceZAR,ExtPriceZAR`) and a Markdown build checklist, the variant picked by the placement's value and the first priced offer's snapshot; the bench PSU and instruments are left out; tests in `crates/of-circuit/tests/bom.rs` and `crates/of-cli/tests/bom.rs` |
-| BOM command | `of-cli`: `ohmforge bom <blink\|dimmer\|fade\|button> [--parts DIR] [--out FILE.csv] [--checklist FILE.md]` | Offline export from `part.toml` snapshots; no lookup |
+| `[[variant]]` in `part.toml` | `slabvolt-parts` (`Variant`: `label`, `mpn`, `manufacturer`, `footprint`, `offers`) | What you actually buy. Every library part has one variant with an MPN and manufacturer (for example `APT1608EC` / Kingbright, `PTV09A-4020F-B103` / Bourns, `ESP32-C3-MINI-1-N4` / Espressif for U1). The resistor variant is the demo boards' 330 Ω `RC0603FR-07330RL` (Yageo); other values need their own variant |
+| Supplier offers | `slabvolt-parts` (`Offer`: `supplier`, `sku`, optional `url`, optional `price_zar_cents`, documented as a dated snapshot, not live) | The demo parts (U1, R1, D1, RV1, SW1) and `ams1117` / `bosch-bme280` carry LCSC or Mouser offers, most with a URL and a hand-entered ZAR price. The snapshot's date is not stored, and there is no stock, MOQ, price breaks, currency other than ZAR, lifecycle or alternates in the schema |
+| `[license]` | `slabvolt-parts` (`PartLicense`), checked by `slabvolt validate-parts` | Part data and artwork are CC-BY-SA-4.0 |
+| BOM model | `slabvolt-bom` (`BomPlacement`, `Bom::from_placements` grouping by part, `BomLine` with `part_id`, `mpn`, `manufacturer`, `quantity`, `supplier`, `sku`, `url`, `unit_price_zar_cents`; `to_csv`, `checklist`, `format_zar`; placements from a circuit file through `slabvolt_circuit::bom`) | BOM v1 (#59), from circuit components since E6 (#50): a costed CSV (`References,Manufacturer,MPN,Quantity,Supplier,SKU,URL,UnitPriceZAR,ExtPriceZAR`) and a Markdown build checklist, the variant picked by the placement's value and the first priced offer's snapshot; the bench PSU and instruments are left out; tests in `crates/slabvolt-circuit/tests/bom.rs` and `crates/slabvolt-cli/tests/bom.rs` |
+| BOM command | `slabvolt-cli`: `slabvolt bom <blink\|dimmer\|fade\|button> [--parts DIR] [--out FILE.csv] [--checklist FILE.md]` | Offline export from `part.toml` snapshots; no lookup |
 | BOM plans | Roadmap P2 “BOM v1” (#59, done); E6 (#50: BOM from the circuit's components, `bom = false` for bench equipment); P3 XLSX export; P5 “Supplier price plugins for the BOM” | `DESIGN_AND_PLAN.md` §11 already expects “dated price snapshots per supplier, with currency conversion and price breaks”, “optional supplier API plugins with the user's own keys”, substitutes, and LCSC, Mouser, DigiKey, RS plus Communica, DIYElectronics and Micro Robotics as offer entries |
 
 What does not exist: any network code in the workspace, any supplier client, a dated price or stock store, currency conversion, lifecycle data, alternates, a BOM view in the app, or secret storage.
@@ -26,7 +26,7 @@ What does not exist: any network code in the workspace, any supplier client, a d
 Goals:
 
 - **Current BOM facts.** For every BOM line: which suppliers stock it, stock quantity, minimum order and multiples, price breaks with currency, lead time, the product URL, the part's lifecycle (active, NRND, last-time-buy, EOL, obsolete) and known alternates.
-- **On demand.** `ohmforge bom check` and an in-app “Check availability” refresh one BOM or one part when asked.
+- **On demand.** `slabvolt bom check` and an in-app “Check availability” refresh one BOM or one part when asked.
 - **Scheduled.** A periodic refresh keeps the shared library honest (dead SKUs, EOL notices) and keeps a user's cache warm.
 - **Local suppliers count.** South African stores (Pretoria and national) sit alongside the global distributors, and totals are in ZAR or the user's preferred currency.
 - **Never blocks the simulation.** Lookups run in the host process off the simulation thread, with timeouts; simulation crates gain no dependency on this.
@@ -47,7 +47,7 @@ Non-goals:
 
 ```mermaid
 flowchart TD
-    BOM[BOM from the design<br/>of-bom: v1 placements, then E6 components] --> SVC
+    BOM[BOM from the design<br/>slabvolt-bom: v1 placements, then E6 components] --> SVC
     PARTS[parts/ part.toml<br/>MPN, manufacturer, curated offers<br/>CC-BY-SA-4.0] --> SVC
     DATA[availability dataset<br/>SKU mappings, lifecycle, alternates<br/>reviewed PRs] --> SVC
     subgraph SVC[of-suppliers, host only]
@@ -59,15 +59,15 @@ flowchart TD
         C --> FX
     end
     KEYS[OS keychain<br/>user's API keys] --> PR
-    SVC --> CLI[ohmforge parts refresh<br/>ohmforge bom check]
-    SVC --> APP[of-app BOM view<br/>best offer, stock, staleness badges]
+    SVC --> CLI[slabvolt parts refresh<br/>slabvolt bom check]
+    SVC --> APP[slabvolt-app BOM view<br/>best offer, stock, staleness badges]
     SVC --> EXP[Exports<br/>CSV, XLSX, supplier BOM upload files]
     CI[Scheduled GitHub Action] -->|PRs| DATA
 ```
 
 ### 3a. Crate and the provider trait
 
-A new host-only crate, working name `of-suppliers`, owns providers, the cache and currency conversion. It depends on `of-parts` and `of-bom` (never the other way round), and on an HTTP client (`ureq` or `reqwest` with rustls), `rusqlite` and a keychain crate (all MIT or Apache-2.0, checked by `cargo-deny`). It is not built for `wasm32`; the web app (P4) can add a browser-side provider later if suppliers allow cross-origin calls. `of-bom` stays pure: it gains offer and price types but no I/O.
+A new host-only crate, working name `of-suppliers`, owns providers, the cache and currency conversion. It depends on `slabvolt-parts` and `slabvolt-bom` (never the other way round), and on an HTTP client (`ureq` or `reqwest` with rustls), `rusqlite` and a keychain crate (all MIT or Apache-2.0, checked by `cargo-deny`). It is not built for `wasm32`; the web app (P4) can add a browser-side provider later if suppliers allow cross-origin calls. `slabvolt-bom` stays pure: it gains offer and price types but no I/O.
 
 Provider trait (**illustrative, draft**):
 
@@ -85,25 +85,25 @@ pub trait SupplierProvider: Send + Sync {
 }
 ```
 
-- **Providers as plugins.** Built-in providers are Rust modules in `of-suppliers`, each behind a cargo feature. A `manual` provider imports a CSV (or a supplier's exported cart or quote) the user saved, so a store without an API still gets dated offers. Third-party providers can come later as WASM modules with a host-provided, allow-listed HTTP function (the `of-plugin-wasm` sandbox has no network today, so this needs its own design); not before P6.
+- **Providers as plugins.** Built-in providers are Rust modules in `of-suppliers`, each behind a cargo feature. A `manual` provider imports a CSV (or a supplier's exported cart or quote) the user saved, so a store without an API still gets dated offers. Third-party providers can come later as WASM modules with a host-provided, allow-listed HTTP function (the `slabvolt-plugin-wasm` sandbox has no network today, so this needs its own design); not before P6.
 - **Lookup planner.** Collects the MPNs of a BOM, drops lines whose cached facts are still fresh, groups the rest into each provider's batch size, and spends no more than a per-provider budget (for example Mouser's 1,000 calls a day, section 4). Results arrive incrementally; a slow provider never holds up the others.
 
 ### 3b. Local cache
 
 - SQLite (one file in the platform data directory, `%LOCALAPPDATA%\Slabvolt\availability.sqlite` on Windows, the XDG and macOS equivalents elsewhere), chosen over a file store because it gives atomic updates, concurrent readers (CLI and app at once) and cheap queries by MPN, and is public domain.
 - Every fact has `fetched_at` (UTC) and its provider. **TTLs per field** (defaults, configurable): stock and price 24 h, lead time 7 days, lifecycle and alternates 30 days. Stale facts are kept and shown as stale, never deleted silently; `--max-age` and the app's badges use them.
-- A cache export (`ohmforge parts export-cache`) for moving a cache between machines, not for publishing.
+- A cache export (`slabvolt parts export-cache`) for moving a cache between machines, not for publishing.
 
 ### 3c. Commands
 
 | Command | What it does |
 |---|---|
-| `ohmforge bom check <demo, project or circuit file> [--qty N] [--offline] [--max-age 24h]` (a subcommand beside today's `ohmforge bom <demo>` export) | Builds the BOM (v1: a demo board; E6: any circuit file), refreshes stale facts, prints per line the best offer, stock, lifecycle and age, and exits non-zero on configurable problems (out of stock, EOL, stale beyond a limit), so CI can gate on it |
-| `ohmforge parts refresh [parts/…] [--provider P]` | Refreshes the cache for library parts (or a subset), within each provider's budget |
-| `ohmforge parts alternates <part id or MPN>` | Lists alternates from the dataset and from providers that offer them |
-| `ohmforge parts import <file> --supplier <id>` | The manual provider: imports a CSV or a saved supplier quote |
-| `ohmforge bom import <csv> [--project P]` / `ohmforge bom set <ref> --price R12.50 --supplier S [--sku X]` | Hand-entered BOM: imports a BOM written by hand (any columns the v1 CSV has, matched by header) or sets one line's supplier, SKU and price by reference designator; writes the project's `bom.toml` (section 6) |
-| `ohmforge suppliers login <id>` / `logout` / `status` | Stores, removes and tests API keys in the OS keychain; shows remaining daily budget |
+| `slabvolt bom check <demo, project or circuit file> [--qty N] [--offline] [--max-age 24h]` (a subcommand beside today's `slabvolt bom <demo>` export) | Builds the BOM (v1: a demo board; E6: any circuit file), refreshes stale facts, prints per line the best offer, stock, lifecycle and age, and exits non-zero on configurable problems (out of stock, EOL, stale beyond a limit), so CI can gate on it |
+| `slabvolt parts refresh [parts/…] [--provider P]` | Refreshes the cache for library parts (or a subset), within each provider's budget |
+| `slabvolt parts alternates <part id or MPN>` | Lists alternates from the dataset and from providers that offer them |
+| `slabvolt parts import <file> --supplier <id>` | The manual provider: imports a CSV or a saved supplier quote |
+| `slabvolt bom import <csv> [--project P]` / `slabvolt bom set <ref> --price R12.50 --supplier S [--sku X]` | Hand-entered BOM: imports a BOM written by hand (any columns the v1 CSV has, matched by header) or sets one line's supplier, SKU and price by reference designator; writes the project's `bom.toml` (section 6) |
+| `slabvolt suppliers login <id>` / `logout` / `status` | Stores, removes and tests API keys in the OS keychain; shows remaining daily budget |
 
 ### 3d. In the app
 
@@ -122,8 +122,8 @@ AI models can ask for the same lookups through Slabvolt's MCP server (items AI1 
 | Prices, stock, price breaks, lead times | Each user's local cache only | Fetched with the user's own keys under the supplier's terms; never committed |
 | Hand-entered BOM lines and prices for one project | The project's `bom.toml` beside its circuit file (demo boards: the user's config folder) | The user's own data; committed only if the user commits their project |
 
-- **Scheduled CI job (A5).** A GitHub Action (weekly, plus manual dispatch) runs `ohmforge parts refresh` for the library with project keys for Mouser, DigiKey and LCSC that Stefan holds as GitHub Actions secrets (decided 23 November 2026, subject to each supplier's terms; section 9), and opens one PR that updates only the shareable facts: a SKU no longer found, a lifecycle change, a new alternate a provider reports. It never commits prices or stock. Whether this CI use, and committing SKU and lifecycle facts derived from a provider's API, is allowed depends on that provider's terms; checking them is an action item before A5, and providers whose terms do not allow it are excluded from the CI job (section 9).
-- **Per user.** The app's opt-in refresh on launch and `ohmforge parts refresh` (which a user can put in their own scheduler) keep the local cache warm.
+- **Scheduled CI job (A5).** A GitHub Action (weekly, plus manual dispatch) runs `slabvolt parts refresh` for the library with project keys for Mouser, DigiKey and LCSC that Stefan holds as GitHub Actions secrets (decided 23 November 2026, subject to each supplier's terms; section 9), and opens one PR that updates only the shareable facts: a SKU no longer found, a lifecycle change, a new alternate a provider reports. It never commits prices or stock. Whether this CI use, and committing SKU and lifecycle facts derived from a provider's API, is allowed depends on that provider's terms; checking them is an action item before A5, and providers whose terms do not allow it are excluded from the CI job (section 9).
+- **Per user.** The app's opt-in refresh on launch and `slabvolt parts refresh` (which a user can put in their own scheduler) keep the local cache warm.
 
 ## 4. Providers
 
@@ -162,7 +162,7 @@ Rules for every provider: official APIs or written permission only; honour `robo
 
 ### 4c. Keys
 
-Users supply their own keys (`ohmforge suppliers login`, or a settings page in the app). Keys are stored in the OS keychain (Windows Credential Manager, macOS Keychain, Secret Service on Linux) through a keychain crate, never in project files, `config.toml`, the cache, logs or crash reports. A headless fallback reads environment variables (`OHMFORGE_MOUSER_API_KEY` and so on) for CI. The project's own keys for the scheduled job live only in GitHub Actions secrets and are never exposed to PRs from forks.
+Users supply their own keys (`slabvolt suppliers login`, or a settings page in the app). Keys are stored in the OS keychain (Windows Credential Manager, macOS Keychain, Secret Service on Linux) through a keychain crate, never in project files, `config.toml`, the cache, logs or crash reports. A headless fallback reads environment variables (`SLABVOLT_MOUSER_API_KEY` and so on) for CI. The project's own keys for the scheduled job live only in GitHub Actions secrets and are never exposed to PRs from forks.
 
 ## 5. Data model
 
@@ -212,7 +212,7 @@ pub struct Alternate {
 }
 ```
 
-- **Money.** Integer millionths of the currency unit, not floats: resistor price breaks are often fractions of a cent. `of-bom`'s `unit_price_zar_cents` becomes a `Money` in the display currency, keeping today's CSV column.
+- **Money.** Integer millionths of the currency unit, not floats: resistor price breaks are often fractions of a cent. `slabvolt-bom`'s `unit_price_zar_cents` becomes a `Money` in the display currency, keeping today's CSV column.
 - **Currency conversion.** Prices are stored as quoted; conversion happens at display and export, to the user's preferred currency (default ZAR). Rates come from the ECB's daily euro reference rates, which include ZAR, USD and CNY ([ECB daily XML](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml)), cached with their date; the BOM states the rate date. A supplier that quotes ZAR directly (the SA stores, possibly DigiKey or Mouser regional sites) is used as quoted. Duties, VAT and shipping are out of scope for the unit price; the BOM can add a user-set landed-cost factor per supplier (decided, section 9).
 - **Alternates linked to `part.toml`.** An alternate that is itself a library part carries its `part_id`, so “use this instead” can swap the placement's variant and re-run the simulation with the substitute's own model. `DropIn` requires the same footprint string and pin mapping; `Footprint` the same footprint only; `Functional` neither (a reviewer's note says what changes). Alternates for library parts are curated in the `availability/` dataset; provider-reported substitutes (DigiKey, Nexar) are shown as unreviewed suggestions.
 - **Value-dependent parts.** BOM v1 gave the resistor a fixed 330 Ω variant (`RC0603FR-07330RL`). When other values arrive, either one variant per value or a value-to-MPN rule (Yageo's `RC0603FR-07<value>L`) is needed before lookup; that rule belongs with E6's `bom` fields.
@@ -222,13 +222,13 @@ pub struct Alternate {
 **Proposed.**
 
 - **BOM view** (CLI table and the app's BOM panel): per line the best offer for the build quantity (lowest extended cost among suppliers with enough stock; ties to the user's preferred suppliers; SA suppliers can be ranked first), stock, lifecycle, the offer's age, and a staleness badge. Totals per supplier and for a best-mix basket.
-- **Hand-entered BOM (always available).** A project's `bom.toml` holds what the user types or pastes: a price, supplier, SKU or URL for a line (for example a shelf price from a local store, or a quote), a note, a `do not fit` or `already have` flag, and extra lines with no part in the library or circuit (enclosure, wire, headers, the bench PSU, shipping). Each entry carries `entered_at`. Hand entries win over library snapshots and over fetched offers for that line unless the user picks another offer, and are shown with a `hand-entered` badge and their age instead of a stale warning. Editing happens in the app's BOM panel (cells for supplier, SKU, price, quantity and note; an Add line button), with `ohmforge bom set` and `bom import`, or in the file directly. The BOM works with no providers, no keys and no network: a fully hand-entered BOM is a supported end state, not a fallback.
-- **Warnings:** out of stock everywhere, stock below the build quantity, EOL, obsolete or last-time-buy, NRND (softer), a curated SKU no longer found, facts older than the configured limit, and no offer at all. `ohmforge bom check` turns these into exit codes for CI.
+- **Hand-entered BOM (always available).** A project's `bom.toml` holds what the user types or pastes: a price, supplier, SKU or URL for a line (for example a shelf price from a local store, or a quote), a note, a `do not fit` or `already have` flag, and extra lines with no part in the library or circuit (enclosure, wire, headers, the bench PSU, shipping). Each entry carries `entered_at`. Hand entries win over library snapshots and over fetched offers for that line unless the user picks another offer, and are shown with a `hand-entered` badge and their age instead of a stale warning. Editing happens in the app's BOM panel (cells for supplier, SKU, price, quantity and note; an Add line button), with `slabvolt bom set` and `bom import`, or in the file directly. The BOM works with no providers, no keys and no network: a fully hand-entered BOM is a supported end state, not a fallback.
+- **Warnings:** out of stock everywhere, stock below the build quantity, EOL, obsolete or last-time-buy, NRND (softer), a curated SKU no longer found, facts older than the configured limit, and no offer at all. `slabvolt bom check` turns these into exit codes for CI.
 - **Find alternates:** from a warning, list alternates with their availability; picking a library alternate swaps the variant in the project (a project edit, not a `part.toml` edit) and marks the simulation results stale.
 - **Exports:** CSV (today's columns plus supplier, SKU, URL, unit price with currency, extended price, stock, lifecycle and `fetched_at`) and XLSX (the P3 `rust_xlsxwriter` item) with one sheet per supplier. The export states the data date and that prices are indicative.
 - **Supplier upload formats:** a per-supplier CSV in the layout each supplier's BOM or cart upload tool accepts (LCSC and DigiKey BOM tools, Mouser's cart import, JLCPCB's assembly BOM with LCSC part numbers), generated from the chosen offers. Formats are **unverified** and each needs a sample file in the tests; the API-based cart endpoints (LCSC cart, DigiKey Create BOM, Mouser cart) are possible later and always leave checkout to the user.
 - **Interactive HTML BOM** and official starter-pack buy links are specified in [`ecosystem-integrations.md`](ecosystem-integrations.md) §2.10 and §2.14; they consume the same dated offers and must show staleness.
-- **Inventory import** (P4, after A1): a file exported from a user-run InvenTree or Part-DB instance can mark BOM lines as already owned or short (`ohmforge bom check --inventory`). Tokens and inventory are never packed. Details in the same ecosystem note §2.9.
+- **Inventory import** (P4, after A1): a file exported from a user-run InvenTree or Part-DB instance can mark BOM lines as already owned or short (`slabvolt bom check --inventory`). Tokens and inventory are never packed. Details in the same ecosystem note §2.9.
 
 ## 7. Invariants
 
@@ -248,10 +248,10 @@ Small PRs with tests; providers are tested against recorded responses (fixtures 
 | Item | Phase | Work | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | **A0** Design | P2 (now) | This document; roadmap, README, mdBook and changelog pointers. | — | Reviewed and merged by Stefan. No code change. |
-| **A1** Data model, cache and offline CLI | P3 | `Money`, `SupplierOffer`, `PriceBreak`, `Lifecycle`, `Alternate` in `of-bom` (pure); `of-suppliers` with the SQLite cache, TTLs, ECB rates and the manual provider; the hand-entered project `bom.toml` with `ohmforge bom set` and `bom import`; `ohmforge bom check --offline` and `ohmforge parts import`; the `availability/` dataset format with a validator in `validate-parts`. | BOM v1 (#59, done); E6 (#50) for circuit-file BOMs (demo boards until then) | `ohmforge bom check dimmer --offline` reads today's `part.toml` snapshots as dated library offers, and a manual import of a saved quote for the dimmer's parts (U1, R1, D1, RV1) produces a BOM table and CSV with ZAR totals, supplier columns and `fetched_at`; ages and stale badges follow the TTLs; golden test of the CSV from a fixed cache; no network code reached with `--offline`; a hand-entered price set with `ohmforge bom set R1 --price R1.20 --supplier communica` and an extra hand-entered line (an enclosure) appear in the BOM and CSV, and survive a `parts import` of a newer quote unchanged; wasm32 check of simulation crates unchanged. |
-| **A2** First API providers and refresh | P3 | Provider trait, lookup planner with per-provider budgets and `Retry-After`; LCSC, Mouser and DigiKey providers; keychain-backed `ohmforge suppliers login/status`; `ohmforge parts refresh`. | A1 | Recorded-response tests per provider (parse, price breaks, currency, 429 handling); a library refresh with all three keys stays within each published daily limit (planner test); keys never appear in logs (test with a sentinel key). |
+| **A1** Data model, cache and offline CLI | P3 | `Money`, `SupplierOffer`, `PriceBreak`, `Lifecycle`, `Alternate` in `slabvolt-bom` (pure); `of-suppliers` with the SQLite cache, TTLs, ECB rates and the manual provider; the hand-entered project `bom.toml` with `slabvolt bom set` and `bom import`; `slabvolt bom check --offline` and `slabvolt parts import`; the `availability/` dataset format with a validator in `validate-parts`. | BOM v1 (#59, done); E6 (#50) for circuit-file BOMs (demo boards until then) | `slabvolt bom check dimmer --offline` reads today's `part.toml` snapshots as dated library offers, and a manual import of a saved quote for the dimmer's parts (U1, R1, D1, RV1) produces a BOM table and CSV with ZAR totals, supplier columns and `fetched_at`; ages and stale badges follow the TTLs; golden test of the CSV from a fixed cache; no network code reached with `--offline`; a hand-entered price set with `slabvolt bom set R1 --price R1.20 --supplier communica` and an extra hand-entered line (an enclosure) appear in the BOM and CSV, and survive a `parts import` of a newer quote unchanged; wasm32 check of simulation crates unchanged. |
+| **A2** First API providers and refresh | P3 | Provider trait, lookup planner with per-provider budgets and `Retry-After`; LCSC, Mouser and DigiKey providers; keychain-backed `slabvolt suppliers login/status`; `slabvolt parts refresh`. | A1 | Recorded-response tests per provider (parse, price breaks, currency, 429 handling); a library refresh with all three keys stays within each published daily limit (planner test); keys never appear in logs (test with a sentinel key). |
 | **A3** In-app availability | P3, with the BOM view | “Check availability” and staleness badges in the app's BOM panel; opt-in refresh on launch; warnings for EOL, NRND, out of stock and stale. | A2; the app's BOM panel (BOM v1 / E6) | Refresh runs without changing the simulation's realtime factor (measured with the existing dimmer realtime report); offline start shows cached values with ages; warnings appear for a fixture EOL part. |
-| **A4** More providers, alternates and supplier exports | P4 | Nexar, element14, TME, Arrow and JLCPCB providers (each after a terms review); Findchips only after a review, otherwise a link; `ohmforge parts alternates` and “find alternates” with variant swap; XLSX with supplier sheets; supplier BOM/cart upload CSVs. | A2, A3; P3 XLSX export | Each provider passes recorded-response tests and documents its terms version; swapping RV1 or D1 for a library alternate re-runs the demo with the substitute's model; each upload CSV matches a sample accepted by that supplier's upload tool (checked manually once, then golden-tested). |
+| **A4** More providers, alternates and supplier exports | P4 | Nexar, element14, TME, Arrow and JLCPCB providers (each after a terms review); Findchips only after a review, otherwise a link; `slabvolt parts alternates` and “find alternates” with variant swap; XLSX with supplier sheets; supplier BOM/cart upload CSVs. | A2, A3; P3 XLSX export | Each provider passes recorded-response tests and documents its terms version; swapping RV1 or D1 for a library alternate re-runs the demo with the substitute's model; each upload CSV matches a sample accepted by that supplier's upload tool (checked manually once, then golden-tested). |
 | **A5** Scheduled service and SA suppliers (replaces the P5 “Supplier price plugins for the BOM” item) | P5 | Terms check for CI use of the project keys (Mouser, DigiKey, LCSC; held by Stefan as Actions secrets); the weekly GitHub Action that opens PRs to `availability/` (shareable facts only); providers for South African suppliers that grant permission or a feed (Micro Robotics, Communica, DIYElectronics, Mantech, RS South Africa, PartServe), manual import for the rest; SA-first ranking and ZAR-quoted offers; WASM provider plugins considered with the P6 SDK. | A2 to A4; each supplier's terms allowing the CI use; written permission or feeds from each SA supplier | The Action runs on a schedule and on dispatch, stays within budgets, opens at most one PR per run touching only `availability/`, and never runs with secrets on fork PRs; at least one SA supplier offer appears through an agreed channel with ZAR prices, and the rest through manual import. |
 
 ## 9. Risks and open questions
@@ -275,7 +275,7 @@ Decided (23 November 2026, Stefan):
 - **Landed cost** (former open question 2). Distributor prices plus a user-set factor per supplier for shipping, duties and VAT; free-shipping thresholds are not modelled.
 - **Preferred-supplier policy** (former open question 3). A user setting; the default is fewest suppliers, with SA suppliers first on ties.
 - **Lifecycle source of truth** (former open question 4). When providers disagree, both values are shown with their sources and the warning follows the most severe.
-- **Web app** (former open question 5). `of-web` imports a cache exported from the desktop app and makes no supplier calls of its own: supplier APIs need secret keys that their terms forbid in browser code and that cross-origin (CORS) rules block; a keyless public API, if one exists, may be called directly.
+- **Web app** (former open question 5). `slabvolt-web` imports a cache exported from the desktop app and makes no supplier calls of its own: supplier APIs need secret keys that their terms forbid in browser code and that cross-origin (CORS) rules block; a keyless public API, if one exists, may be called directly.
 - **Offer entries in `part.toml`** (former open question 6). Curated `offers` stay in `part.toml` for the one or two canonical SKUs; all other SKU mappings go in the `availability/` dataset.
 
 Open questions: none at present.

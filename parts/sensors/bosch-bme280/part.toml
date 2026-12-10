@@ -1,7 +1,7 @@
 # The GY-BME280 breakout: a Bosch BME280 on the common 4-pin purple
 # "GYBMEP" board (pins VIN, GND, SCL, SDA; this pack names VIN "VDD").
 #
-# Slabvolt's model (crates/of-components/src/i2c/gy_bme280.rs, model
+# Slabvolt's model (crates/slabvolt-components/src/i2c/gy_bme280.rs, model
 # `rust:bme280`) puts the module's own circuit in the solver around the
 # `bosch.bme280-lga` chip model, so the supply current, the bus loading,
 # the shifted lines and the rise times are simulated:

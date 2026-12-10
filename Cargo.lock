@@ -2020,225 +2020,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "of-analog"
-version = "0.0.1"
-dependencies = [
- "faer",
- "of-core",
- "of-netlist",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-app"
-version = "0.0.1"
-dependencies = [
- "eframe",
- "of-ui",
- "winresource",
-]
-
-[[package]]
-name = "of-bom"
-version = "0.0.1"
-dependencies = [
- "of-parts",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-circuit"
-version = "0.0.1"
-dependencies = [
- "of-bom",
- "of-circuit",
- "of-circuit-format",
- "of-component-api",
- "of-components",
- "of-core",
- "of-engine",
- "of-firmware",
- "of-instruments",
- "of-parts",
- "of-soc-esp32c3",
- "toml",
-]
-
-[[package]]
-name = "of-circuit-format"
-version = "0.0.1"
-dependencies = [
- "serde",
- "toml",
-]
-
-[[package]]
-name = "of-cli"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-bom",
- "of-circuit",
- "of-components",
- "of-core",
- "of-engine",
- "of-instruments",
- "of-netlist",
- "of-parts",
- "of-soc-esp32c3",
-]
-
-[[package]]
-name = "of-component-api"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-core",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-components"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-component-api",
- "of-core",
- "of-engine",
- "of-netlist",
- "of-parts",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-core"
-version = "0.0.1"
-
-[[package]]
-name = "of-cpu-qemu-ipc"
-version = "0.0.1"
-
-[[package]]
-name = "of-cpu-riscv"
-version = "0.0.1"
-dependencies = [
- "of-core",
-]
-
-[[package]]
-name = "of-cpu-xtensa"
-version = "0.0.1"
-
-[[package]]
-name = "of-digital"
-version = "0.0.1"
-
-[[package]]
-name = "of-engine"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-component-api",
- "of-components",
- "of-core",
- "of-parts",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-firmware"
-version = "0.0.1"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-gdb"
-version = "0.0.1"
-
-[[package]]
-name = "of-instruments"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-component-api",
- "of-components",
- "of-core",
- "of-engine",
- "of-netlist",
- "serde",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "of-kicad"
-version = "0.0.1"
-
-[[package]]
-name = "of-netlist"
-version = "0.0.1"
-
-[[package]]
-name = "of-parts"
-version = "0.0.1"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
- "toml",
-]
-
-[[package]]
-name = "of-plugin-wasm"
-version = "0.0.1"
-
-[[package]]
-name = "of-soc-esp32"
-version = "0.0.1"
-
-[[package]]
-name = "of-soc-esp32c3"
-version = "0.0.1"
-dependencies = [
- "of-analog",
- "of-component-api",
- "of-components",
- "of-core",
- "of-cpu-riscv",
- "of-engine",
- "of-firmware",
- "of-instruments",
- "of-parts",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "of-ui"
-version = "0.0.1"
-dependencies = [
- "egui",
- "image",
- "of-analog",
- "of-bom",
- "of-circuit",
- "of-component-api",
- "of-components",
- "of-core",
- "of-engine",
- "of-firmware",
- "of-instruments",
- "of-parts",
- "of-soc-esp32c3",
- "rfd",
- "serde",
- "toml",
-]
-
-[[package]]
-name = "of-web"
-version = "0.0.1"
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2840,6 +2621,225 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "slabvolt-analog"
+version = "0.0.1"
+dependencies = [
+ "faer",
+ "slabvolt-core",
+ "slabvolt-netlist",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-app"
+version = "0.0.1"
+dependencies = [
+ "eframe",
+ "slabvolt-ui",
+ "winresource",
+]
+
+[[package]]
+name = "slabvolt-bom"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-parts",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-circuit"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-bom",
+ "slabvolt-circuit",
+ "slabvolt-circuit-format",
+ "slabvolt-component-api",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-engine",
+ "slabvolt-firmware",
+ "slabvolt-instruments",
+ "slabvolt-parts",
+ "slabvolt-soc-esp32c3",
+ "toml",
+]
+
+[[package]]
+name = "slabvolt-circuit-format"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "slabvolt-cli"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-analog",
+ "slabvolt-bom",
+ "slabvolt-circuit",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-engine",
+ "slabvolt-instruments",
+ "slabvolt-netlist",
+ "slabvolt-parts",
+ "slabvolt-soc-esp32c3",
+]
+
+[[package]]
+name = "slabvolt-component-api"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-analog",
+ "slabvolt-core",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-components"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-analog",
+ "slabvolt-component-api",
+ "slabvolt-core",
+ "slabvolt-engine",
+ "slabvolt-netlist",
+ "slabvolt-parts",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-core"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-cpu-qemu-ipc"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-cpu-riscv"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-core",
+]
+
+[[package]]
+name = "slabvolt-cpu-xtensa"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-digital"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-engine"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-analog",
+ "slabvolt-component-api",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-parts",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-firmware"
+version = "0.0.1"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-gdb"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-instruments"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "slabvolt-analog",
+ "slabvolt-component-api",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-engine",
+ "slabvolt-netlist",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "slabvolt-kicad"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-netlist"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-parts"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
+name = "slabvolt-plugin-wasm"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-soc-esp32"
+version = "0.0.1"
+
+[[package]]
+name = "slabvolt-soc-esp32c3"
+version = "0.0.1"
+dependencies = [
+ "slabvolt-analog",
+ "slabvolt-component-api",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-cpu-riscv",
+ "slabvolt-engine",
+ "slabvolt-firmware",
+ "slabvolt-instruments",
+ "slabvolt-parts",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "slabvolt-ui"
+version = "0.0.1"
+dependencies = [
+ "egui",
+ "image",
+ "rfd",
+ "serde",
+ "slabvolt-analog",
+ "slabvolt-bom",
+ "slabvolt-circuit",
+ "slabvolt-component-api",
+ "slabvolt-components",
+ "slabvolt-core",
+ "slabvolt-engine",
+ "slabvolt-firmware",
+ "slabvolt-instruments",
+ "slabvolt-parts",
+ "slabvolt-soc-esp32c3",
+ "toml",
+]
+
+[[package]]
+name = "slabvolt-web"
+version = "0.0.1"
 
 [[package]]
 name = "slotmap"

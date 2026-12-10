@@ -6,11 +6,11 @@ SHA-256, nets in router order, per-instance schematic geometry, keepouts and
 probes. The format is [RFC 0003](../rfcs/0003-circuit-file.md) (`format = 1`).
 
 The desktop demos live in `demos/` (engine phase E4b,
-[#48](https://github.com/sjnorval/Ohmforge/issues/48)): `blink`, `dimmer`,
+[#48](https://github.com/slabvolt/slabvolt/issues/48)): `blink`, `dimmer`,
 `fade`, `button` and `button-irq`. They name the firmware under `firmware/` by
 path and SHA-256 and give the ESP32-C3 its datasheet supply current
 (`quiescent_a`: 23 mA with the CPU running at 160 MHz, 16 mA for
-`button-irq`, which sleeps in `wfi`; datasheet v2.5 Table 5-8). `of-circuit` embeds
+`button-irq`, which sleeps in `wfi`; datasheet v2.5 Table 5-8). `slabvolt-circuit` embeds
 them (feature `demos`), and the desktop app draws and runs them (its only
 path since engine phase E4d).
 
@@ -21,7 +21,7 @@ circuits with no microcontroller. The astable starts cold
 an astable has no DC operating point; `[sim] ic = { net = volts }` sets
 chosen nets at t = 0. The desktop picker runs all three: a 555 painter draws
 the file's own layout (route goldens in
-`crates/of-ui/src/wiring/goldens/ne555-*.routes.txt`), every routed pin is a
+`crates/slabvolt-ui/src/wiring/goldens/ne555-*.routes.txt`), every routed pin is a
 meter probe point, and the scope and multimeter come from the file's
 `[[instrument]]` tables.
 
@@ -52,17 +52,17 @@ on a net.
 Run one headless (the ROM-booted demos need `scripts/fetch-esp-rom-elfs.sh`):
 
 ```powershell
-cargo run -p of-cli -- run circuits/demos/blink.circuit.toml --until 3ms --uart
-cargo run -p of-cli -- run circuits/demos/dimmer.circuit.toml --until 20ms --out dimmer.csv
+cargo run -p slabvolt-cli -- run circuits/demos/blink.circuit.toml --until 3ms --uart
+cargo run -p slabvolt-cli -- run circuits/demos/dimmer.circuit.toml --until 20ms --out dimmer.csv
 ```
 
 Check and format files with the CLI:
 
 ```powershell
-cargo run -p of-cli -- circuit check circuits              # every *.circuit.toml below circuits/
-cargo run -p of-cli -- circuit fmt --check circuits        # fails if a file is not in canonical form
-cargo run -p of-cli -- circuit fmt circuits                # rewrite in canonical form
-cargo run -p of-cli -- circuit fmt --update-hashes FILE    # firmware changed on purpose: record the new SHA-256
+cargo run -p slabvolt-cli -- circuit check circuits              # every *.circuit.toml below circuits/
+cargo run -p slabvolt-cli -- circuit fmt --check circuits        # fails if a file is not in canonical form
+cargo run -p slabvolt-cli -- circuit fmt circuits                # rewrite in canonical form
+cargo run -p slabvolt-cli -- circuit fmt --update-hashes FILE    # firmware changed on purpose: record the new SHA-256
 ```
 
 Errors are printed as `file:line:column: message`. `fmt` does not keep

@@ -18,7 +18,7 @@
 #   Figure 7 labels the same curve 25 °C, and it sits under the 200 ns max).
 # - EG 1.106 eV (XTI 3) and XTB 1.66 fit the -40 °C and 125 °C curves of
 #   Figures 1 and 4.
-# Benches: crates/of-components/tests/bjt_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/bjt_datasheet.rs.
 format = 1
 
 [part]

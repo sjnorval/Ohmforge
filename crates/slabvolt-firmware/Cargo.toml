@@ -1,0 +1,16 @@
+[package]
+name = "slabvolt-firmware"
+description = "Firmware loading: ELF32 RISC-V images, ESP flash images and partition tables now; UF2 and DWARF later."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true

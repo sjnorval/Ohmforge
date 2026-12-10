@@ -32,7 +32,7 @@ Both are proposal-only. Units are still raw SI in `part.toml` ([`units-and-numbe
 
 ## 4. KiCad import and footprint names (P3 pin, P4 C3)
 
-The authority for names is a **pinned official KiCad symbol and footprint library** shared with `of-kicad` ([`../kicad-export.md`](../kicad-export.md)). C3 imports a symbol from that library on the author's machine (and a footprint later, when the schema is ready). Missing footprints are listed, not invented.
+The authority for names is a **pinned official KiCad symbol and footprint library** shared with `slabvolt-kicad` ([`../kicad-export.md`](../kicad-export.md)). C3 imports a symbol from that library on the author's machine (and a footprint later, when the schema is ready). Missing footprints are listed, not invented.
 
 `kitspace/kicad_footprints` may be a **user-local, secondary** lookup when an official name is hard to find. Do not vendor that collection. Inkscape Electric Symbols are **reference only** for drawing conventions while we author our own IEC and ANSI artwork (C2); do not import the set into `parts/`.
 

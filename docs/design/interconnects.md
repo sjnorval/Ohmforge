@@ -12,11 +12,11 @@ What exists on `main` (23 November 2026):
 
 | Piece | Where it lives today | What it does |
 |---|---|---|
-| Nets in the solver | `of-engine` (`EngineBuilder::net`, `pin_node` looks up the net's node) and `of-analog` (`Circuit::node`) | **Every net is one ideal node.** All pins on a net share one voltage; a wire has zero resistance, zero inductance and zero capacitance, and carries any current |
-| Supply resistance | `of-components::psu` (`series_r`, default from `of-ui::supply`) | The bench PSU's internal series resistance is the only resistance between the supply and the board |
-| Schematic net geometry | `of-ui::wiring` (`Net { terminals, waypoints, route }`, `Route { polylines, junctions, hops }`) | Drawn paths in schematic units; they carry no physical length, size or material |
+| Nets in the solver | `slabvolt-engine` (`EngineBuilder::net`, `pin_node` looks up the net's node) and `slabvolt-analog` (`Circuit::node`) | **Every net is one ideal node.** All pins on a net share one voltage; a wire has zero resistance, zero inductance and zero capacitance, and carries any current |
+| Supply resistance | `slabvolt-components::psu` (`series_r`, default from `slabvolt-ui::supply`) | The bench PSU's internal series resistance is the only resistance between the supply and the board |
+| Schematic net geometry | `slabvolt-ui::wiring` (`Net { terminals, waypoints, route }`, `Route { polylines, junctions, hops }`) | Drawn paths in schematic units; they carry no physical length, size or material |
 | Circuit file plan | [`engine-components.md`](engine-components.md) §3h (`[[net]] name, kind, pins`) | No wire objects or physical attributes planned yet |
-| Device models | `of-analog::devices::passive` (resistor with `tc1`/`tc2`), MNA solver | Everything needed to stamp a conductor as a temperature-dependent resistor already exists |
+| Device models | `slabvolt-analog::devices::passive` (resistor with `tc1`/`tc2`), MNA solver | Everything needed to stamp a conductor as a temperature-dependent resistor already exists |
 | Breadboard view, PCB export | Roadmap P3 items (not started) | Where physical wires and traces first get a real topology |
 
 There is no gauge, trace width, copper weight, conductor material, ampacity or voltage-drop check anywhere in the code or the parts library.

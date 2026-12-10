@@ -73,7 +73,7 @@ The exact menu names and project file layout are *planned*.
 Build your firmware the way you already do, then load it in one of these ways:
 
 - **From a file**: point the ESP32-C3 at your firmware file. How this is chosen in the app is *planned*.
-- **From the command line**: `ohmforge flash` (I1), or unmodified `esptool` and `idf.py flash` through the virtual serial port (I2).
+- **From the command line**: `slabvolt flash` (I1), or unmodified `esptool` and `idf.py flash` through the virtual serial port (I2).
 - **From your editor**: Upload from VS Code (the Slabvolt extension, I5) or the Arduino IDE 2.x (the Slabvolt board package, I6). With build-folder watching (I4), a rebuild reloads automatically.
 
 ## 8. Run, pause and watch
@@ -92,13 +92,13 @@ Build your firmware the way you already do, then load it in one of these ways:
 *Needs E6 and A1; live supplier data needs A2 and A3.*
 
 1. Save the project; the circuit file stores parts, positions, values and wires. You can also export a **project pack** to send the folder as a single file, with no account ([Official examples and sharing](examples-and-sharing.md)).
-2. Open the **BOM** view, or run `ohmforge bom check <your circuit file>`: every part with its variant, quantity and offers, with the age of each price.
+2. Open the **BOM** view, or run `slabvolt bom check <your circuit file>`: every part with its variant, quantity and offers, with the age of each price.
 3. Type in prices and suppliers you got yourself; they go in `bom.toml` and no refresh overwrites them.
 
 ## 10. Next steps
 
-- **Scenario sweeps** (S1, P3): vary supply, temperature, tolerances and more, and see where the circuit stops working (`ohmforge sweep run`).
-- **Compatibility checks** (P3 first slice, then AI4 in P4): the Checks panel and `ohmforge review` use cited ratings on each part; see [Compatibility and wiring checks](compatibility-checks.md).
+- **Scenario sweeps** (S1, P3): vary supply, temperature, tolerances and more, and see where the circuit stops working (`slabvolt sweep run`).
+- **Compatibility checks** (P3 first slice, then AI4 in P4): the Checks panel and `slabvolt review` use cited ratings on each part; see [Compatibility and wiring checks](compatibility-checks.md).
 - **Themes** (T1, T2, P3): choose another schematic theme; today's colours stay the default.
 
 ## What works today
@@ -106,11 +106,11 @@ Build your firmware the way you already do, then load it in one of these ways:
 | Works today | Not yet |
 |---|---|
 | Run the five built-in demos in the desktop app (LED blink, potentiometer dimmer, LED fade, push button poll and irq) and change the bench supply, pot and button | Creating or saving a schematic, or opening an official example pack, in the app |
-| Simulate your own **analog** circuit as a SPICE netlist with `ohmforge run` | An ESP32-C3 or firmware in a netlist |
-| Run a demo **circuit file** headless, firmware included: `ohmforge run circuits/demos/blink.circuit.toml --uart` (CSV of every net and probe, VCD), and check or format circuit files with `ohmforge circuit check` / `fmt`. The desktop app runs the five demos from those embedded files (E4d) | Opening an arbitrary circuit file, or starting a new schematic, in the app |
-| Add a part under `parts/` and check it with `ohmforge validate-parts parts/` | Using a new part in the app |
-| Export a circuit file's BOM with `ohmforge bom <file.circuit.toml>` (or a demo name such as `dimmer`); each component buys the variant of its value | Prices for values the library has no snapshot for |
+| Simulate your own **analog** circuit as a SPICE netlist with `slabvolt run` | An ESP32-C3 or firmware in a netlist |
+| Run a demo **circuit file** headless, firmware included: `slabvolt run circuits/demos/blink.circuit.toml --uart` (CSV of every net and probe, VCD), and check or format circuit files with `slabvolt circuit check` / `fmt`. The desktop app runs the five demos from those embedded files (E4d) | Opening an arbitrary circuit file, or starting a new schematic, in the app |
+| Add a part under `parts/` and check it with `slabvolt validate-parts parts/` | Using a new part in the app |
+| Export a circuit file's BOM with `slabvolt bom <file.circuit.toml>` (or a demo name such as `dimmer`); each component buys the variant of its value | Prices for values the library has no snapshot for |
 
-- **Build and run**: `cargo build --release -p of-app --features gui` and `cargo run --release -p of-app --features gui`; the CLI is `cargo run --release -p of-cli -- <command>`. There are no released binaries yet. All demos except LED blink need `scripts/fetch-esp-rom-elfs.sh` (or `.ps1`) first.
-- **SPICE netlists**: example circuits checked against ngspice are in `crates/of-analog/tests/circuits/` (for example `led_dc.cir`, `rc_step.cir`, `mvp_board.cir`). Run one with `cargo run --release -p of-cli -- run <file.cir> --out out.csv --vcd out.vcd`.
-- **New boards with firmware** can be written as a circuit file by hand, starting from a copy of one in `circuits/demos/` (format: [RFC 0003](https://github.com/sjnorval/Ohmforge/blob/main/rfcs/0003-circuit-file.md)), and run with `ohmforge run`; the app shows only the built-in demos. In Rust: see `crates/of-soc-esp32c3/tests/` (`blinky_led.rs`, `esp_hal_blinky.rs`), `crates/of-engine/tests/e2_ports.rs`. Schematic geometry for the demos comes from the circuit files (`wiring::from_circuit`); the old hand-wired `wiring/*.rs` boards were removed in E4d.
+- **Build and run**: `cargo build --release -p slabvolt-app --features gui` and `cargo run --release -p slabvolt-app --features gui`; the CLI is `cargo run --release -p slabvolt-cli -- <command>`. There are no released binaries yet. All demos except LED blink need `scripts/fetch-esp-rom-elfs.sh` (or `.ps1`) first.
+- **SPICE netlists**: example circuits checked against ngspice are in `crates/slabvolt-analog/tests/circuits/` (for example `led_dc.cir`, `rc_step.cir`, `mvp_board.cir`). Run one with `cargo run --release -p slabvolt-cli -- run <file.cir> --out out.csv --vcd out.vcd`.
+- **New boards with firmware** can be written as a circuit file by hand, starting from a copy of one in `circuits/demos/` (format: [RFC 0003](https://github.com/slabvolt/slabvolt/blob/main/rfcs/0003-circuit-file.md)), and run with `slabvolt run`; the app shows only the built-in demos. In Rust: see `crates/slabvolt-soc-esp32c3/tests/` (`blinky_led.rs`, `esp_hal_blinky.rs`), `crates/slabvolt-engine/tests/e2_ports.rs`. Schematic geometry for the demos comes from the circuit files (`wiring::from_circuit`); the old hand-wired `wiring/*.rs` boards were removed in E4d.
