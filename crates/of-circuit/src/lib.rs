@@ -4,9 +4,9 @@
 //! components with typed parameters, firmware by path and SHA-256, nets in
 //! router order, per-instance schematic geometry, keepouts and probes.
 //!
-//! - [`parse`] reads a file and runs the structural checks ([`diagnostics`]);
-//!   every error carries a 1-based line and column ([`CircuitError`]).
-//! - [`save`] writes the canonical form; canonical files round-trip byte for byte.
+//! - The file format itself (data model, [`parse`], [`save`], [`diagnostics`],
+//!   [`CircuitError`]) lives in the MIT OR Apache-2.0 crate `of-circuit-format`
+//!   and is re-exported here, so `of_circuit::parse` and friends keep working.
 //! - Feature `engine`: [`library`] checks parts, pins and firmware hashes;
 //!   [`build`] turns a file into an `of_engine` session through the model
 //!   registry; [`embedded`] resolves firmware from memory.
@@ -19,12 +19,6 @@
 //!
 //! The default build has no host I/O and builds for `wasm32-unknown-unknown`.
 //! The files themselves are data, licensed CC-BY-SA-4.0 (`circuits/LICENSE.md`).
-
-mod error;
-mod format;
-mod parse;
-mod save;
-mod validate;
 
 #[cfg(feature = "bom")]
 pub mod bom;
@@ -41,8 +35,4 @@ pub mod library;
 #[cfg(feature = "engine")]
 pub mod loads;
 
-pub use error::CircuitError;
-pub use format::*;
-pub use parse::{parse, parse_unchecked};
-pub use save::{same_content, save};
-pub use validate::diagnostics;
+pub use of_circuit_format::*;

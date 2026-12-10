@@ -96,7 +96,8 @@ The detailed checklist is [`docs/ROADMAP.md`](docs/ROADMAP.md); the original des
 flowchart LR
     user([The user]) --> app[of-app<br/>desktop window]
     user --> cli[of-cli<br/>ohmforge command]
-    files[(circuit file<br/>parts, firmware)] --> circuit[of-circuit<br/>parse, check, build]
+    files[(circuit file<br/>parts, firmware)] --> fmt[of-circuit-format<br/>parse, save, MIT OR Apache-2.0]
+    fmt --> circuit[of-circuit<br/>check, build]
     app --> ui[of-ui<br/>egui views]
     ui --> circuit
     cli --> circuit
@@ -115,7 +116,7 @@ flowchart LR
     inst --> ui
 ```
 
-A circuit file names the parts, the wires and the firmware. `of-circuit` checks it against the parts library and builds a session on the base engine (`of-engine`). The kernel (`of-core`) then advances the analog solver and the ESP32-C3 model in turn: the CPU runs in short quanta and stops on every peripheral access, and the solver catches up to that instant first. Instruments read signals from the session, and the desktop UI and the `ohmforge` command are two front ends on the same session. The BOM comes from the same file through `of-bom`.
+A circuit file names the parts, the wires and the firmware. `of-circuit-format` parses it (that crate is MIT OR Apache-2.0, so other tools can read and write circuit files), and `of-circuit` checks it against the parts library and builds a session on the base engine (`of-engine`). The kernel (`of-core`) then advances the analog solver and the ESP32-C3 model in turn: the CPU runs in short quanta and stops on every peripheral access, and the solver catches up to that instant first. Instruments read signals from the session, and the desktop UI and the `ohmforge` command are two front ends on the same session. The BOM comes from the same file through `of-bom`.
 
 The [interactive diagram](docs/architecture.html) shows the same flow with every crate linked to its source (open it in a browser; GitHub does not run HTML). [`docs/architecture.md`](docs/architecture.md) adds a more detailed runtime view.
 
@@ -131,10 +132,11 @@ All crates live in `crates/`. The interop crates are permissively licensed; ever
 | `of-parts` (MIT OR Apache-2.0) | `part.toml` schema, loader and component packs | Working |
 | `of-bom` (MIT OR Apache-2.0) | BOM aggregation, ZAR costing, CSV and checklist | Working |
 | `of-kicad` (MIT OR Apache-2.0) | KiCad netlist and schematic export | Stub |
+| `of-circuit-format` (MIT OR Apache-2.0) | The circuit file format: data model, parse, validate, canonical save | Working |
 | `of-component-api` | The `Component` trait that every part model implements | Working |
 | `of-components` | Built-in part models, the parts-to-solver bridge, I2C bus models | Working |
 | `of-engine` | Elaborates components into the solver, checks the circuit, runs a session | Working |
-| `of-circuit` | Circuit files: parse, validate, canonical save, build; feature `bom` adapts a file to `of-bom` | Working |
+| `of-circuit` | Circuit files on the engine: library checks, build, file loading, demos; re-exports `of-circuit-format`; feature `bom` adapts a file to `of-bom` | Working |
 | `of-cpu-riscv` | RV32IMC core with a debugger API | Working |
 | `of-soc-esp32c3` | ESP32-C3 memory map, peripherals, real-ROM boot | Working |
 | `of-firmware` | ELF reader, ESP flash images, partition tables | Working |
@@ -186,7 +188,7 @@ Each planned feature has a design note in [`docs/design/`](docs/design/): [edito
 
 The application, analog solver, ESP32 emulation, instruments and UI are [GNU AGPL-3.0-or-later](LICENSE). If you distribute Ohmforge or a modified version, or offer it to users over a network, you must share the full source under the same licence.
 
-Four interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0 text](LICENSE-APACHE)): `of-netlist`, `of-parts`, `of-bom` and `of-kicad`. They must not depend on any AGPL crate in this workspace, optional and dev dependencies included, and CI enforces that with `scripts/check-permissive-crates.py`.
+Five interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0 text](LICENSE-APACHE)): `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format`. They must not depend on any AGPL crate in this workspace, optional and dev dependencies included, and CI enforces that with `scripts/check-permissive-crates.py`.
 
 Parts data, circuit files, artwork and docs are CC-BY-SA-4.0 ([parts/LICENSE.md](parts/LICENSE.md), [circuits/LICENSE.md](circuits/LICENSE.md)). See [NOTICE](NOTICE).
 

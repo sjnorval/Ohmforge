@@ -1,6 +1,6 @@
 //! Structural validation (no parts library). Every error points at the offending value.
 
-use of_circuit::{diagnostics, parse, parse_unchecked};
+use of_circuit_format::{diagnostics, parse, parse_unchecked};
 
 /// Join lines with `\n`, so line N of the source is `lines[N - 1]`.
 fn src(lines: &[&str]) -> String {
@@ -17,7 +17,7 @@ fn with_head(body: &[&str]) -> String {
     src(&all)
 }
 
-fn err(text: &str) -> of_circuit::CircuitError {
+fn err(text: &str) -> of_circuit_format::CircuitError {
     parse(text).expect_err("expected a validation error")
 }
 

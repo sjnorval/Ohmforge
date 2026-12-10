@@ -16,8 +16,8 @@ Open issues with the [forms](https://github.com/sjnorval/Ohmforge/issues/new/cho
 
 ## Licence hygiene (important)
 
-- Code you contribute is licensed AGPL-3.0-or-later, except for the interop crates `of-netlist`, `of-parts`, `of-bom` and `of-kicad`, which are MIT OR Apache-2.0; part data, artwork and docs CC-BY-SA-4.0.
-- Only add dependencies with licences on the `deny.toml` allow list (permissive licences plus AGPL-3.0). **Never** add a GPL-2.0-only or LGPL dependency. `cargo deny check` enforces this. Do not add an AGPL workspace crate as a dependency of `of-netlist`, `of-parts`, `of-bom` or `of-kicad` (including optional and dev-dependencies); `scripts/check-permissive-crates.py` (or the `.sh` / `.ps1` wrappers) enforces this.
+- Code you contribute is licensed AGPL-3.0-or-later, except for the interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format`, which are MIT OR Apache-2.0; part data, artwork and docs CC-BY-SA-4.0.
+- Only add dependencies with licences on the `deny.toml` allow list (permissive licences plus AGPL-3.0). **Never** add a GPL-2.0-only or LGPL dependency. `cargo deny check` enforces this. Do not add an AGPL workspace crate as a dependency of `of-netlist`, `of-parts`, `of-bom`, `of-kicad` or `of-circuit-format` (including optional and dev-dependencies); `scripts/check-permissive-crates.py` (or the `.sh` / `.ps1` wrappers) enforces this.
 - Do not copy or translate code from GPL projects (Falstad CircuitJS, SimulIDE, QEMU) or proprietary ones (Wokwi). Ideas and published algorithms are fine; code is not.
 - QEMU integration (planned) will live in a separate repository and process; this workspace will only contain the IPC client (`of-cpu-qemu-ipc`).
 
