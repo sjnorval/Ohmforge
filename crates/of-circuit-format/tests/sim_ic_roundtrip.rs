@@ -1,6 +1,6 @@
 //! `[sim] uic` and `ic` survive a save and reload (RFC 0003).
 
-use of_circuit::{parse, same_content, save};
+use of_circuit_format::{parse, same_content, save};
 
 #[test]
 fn uic_and_ic_survive_save_and_reload() {

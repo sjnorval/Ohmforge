@@ -32,7 +32,7 @@ File → Export → KiCad writes a folder with the schematic, the netlist, and t
 
 ## 4. Technical approach
 
-- `of-kicad` is a Rust crate in the workspace (AGPL-3.0-or-later) that emits text files from the circuit and from `part.toml`. Mapping tables (symbol name, pin numbers, footprint library id) live with the part data (CC-BY-SA-4.0).
+- `of-kicad` is a Rust crate in the workspace (MIT OR Apache-2.0) that emits text files from the circuit and from `part.toml`. Mapping tables (symbol name, pin numbers, footprint library id) live with the part data (CC-BY-SA-4.0).
 - Schematic wire geometry may use the same routed paths as the schematic view, as the roadmap already says. If a path cannot be represented, fall back to a clean but unrouted schematic rather than a corrupt file.
 - Tests: golden exports for official examples, opened or parsed in CI (a syntax check is the minimum; opening in KiCad in CI is better if a licence-compatible, reproducible install can be pinned).
 - Fabrication outputs, if generated at all from Ohmforge, go through this path or through a clearly labelled experimental exporter; default docs tell people to plot from KiCad.

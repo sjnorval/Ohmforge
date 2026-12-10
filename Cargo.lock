@@ -2052,6 +2052,7 @@ version = "0.0.1"
 dependencies = [
  "of-bom",
  "of-circuit",
+ "of-circuit-format",
  "of-component-api",
  "of-components",
  "of-core",
@@ -2060,6 +2061,13 @@ dependencies = [
  "of-instruments",
  "of-parts",
  "of-soc-esp32c3",
+ "toml",
+]
+
+[[package]]
+name = "of-circuit-format"
+version = "0.0.1"
+dependencies = [
  "serde",
  "toml",
 ]

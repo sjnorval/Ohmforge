@@ -1,6 +1,6 @@
 //! Syntax and schema errors carry 1-based line and column.
 
-use of_circuit::{CircuitError, parse};
+use of_circuit_format::{CircuitError, parse};
 
 #[test]
 fn unknown_field_reports_line_and_column() {

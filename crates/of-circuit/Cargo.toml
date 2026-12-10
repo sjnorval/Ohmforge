@@ -1,6 +1,6 @@
 [package]
 name = "of-circuit"
-description = "Circuit file format (*.circuit.toml, format = 1): parse with line and column errors, validate, canonical save."
+description = "Circuit files on the engine: library checks, the circuit-file to of_engine builder, host file system, embedded demos and BOM. Re-exports the of-circuit-format file format."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-serde.workspace = true
+of-circuit-format.workspace = true
 toml.workspace = true
 of-parts = { workspace = true, optional = true }
 of-firmware = { workspace = true, optional = true }
