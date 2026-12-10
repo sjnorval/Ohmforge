@@ -3,7 +3,7 @@
 # Simulated as an ideal switch: `ron` closed, `roff` open; set the state per
 # placement (`closed = 1.0`) or at run time through the resistor's `r`
 # parameter (see `BuiltBoard::switch_param`). On the engine path a host
-# `closed` change plays the contact bounce from `of_components::bounce`
+# `closed` change plays the contact bounce from `slabvolt_components::bounce`
 # (placement param `bounce = false` turns it off).
 format = 1
 

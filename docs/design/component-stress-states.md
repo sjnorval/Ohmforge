@@ -10,11 +10,11 @@ Stefan asked for the UI to show, while running or paused, when a change the user
 
 | Piece | Where it lives today | What it does |
 |---|---|---|
-| `Health { Ok, Warning(String), Damaged(String) }` returned by `Component::commit` | `of-component-api` | The API for a part to report stress exists; only the bench PSU returns anything but `Ok` (`Warning` when the rail is outside 3.0 to 3.6 V, `of-components::psu`) |
-| `FaultKind { Open, Short, StuckAt, … }` | `of-component-api` | Fault kinds a user can inject; no UI or damage path uses them yet |
+| `Health { Ok, Warning(String), Damaged(String) }` returned by `Component::commit` | `slabvolt-component-api` | The API for a part to report stress exists; only the bench PSU returns anything but `Ok` (`Warning` when the rail is outside 3.0 to 3.6 V, `slabvolt-components::psu`) |
+| `FaultKind { Open, Short, StuckAt, … }` | `slabvolt-component-api` | Fault kinds a user can inject; no UI or damage path uses them yet |
 | Ratings in `part.toml` `[electrical]` | `parts/**` | `if_max` (LEDs, 25 to 30 mA), `vceo` and `ic_max` (NPN), `vdd` min/max (ESP32-C3, BME280), regulator values; read as free-form keys, not checked during simulation |
-| LED glow | `of-ui` (`demo.rs` `brightness(ma) = ma / 4 mA` clamped to 0..1; `blink`, `adc_pwm`, `button` schematics draw the LED stroke and a halo with `LED_RED.gamma_multiply(…)`) | Brightness tracks current up to 4 mA and saturates; nothing changes above the LED's rating |
-| Supply warning | `of-ui::supply` (`SupplyStatus::outside_rated` when the set point or rail is outside 3.0 to 3.6 V; current-limit droop) | The only rating shown in the UI today |
+| LED glow | `slabvolt-ui` (`demo.rs` `brightness(ma) = ma / 4 mA` clamped to 0..1; `blink`, `adc_pwm`, `button` schematics draw the LED stroke and a halo with `LED_RED.gamma_multiply(…)`) | Brightness tracks current up to 4 mA and saturates; nothing changes above the LED's rating |
+| Supply warning | `slabvolt-ui::supply` (`SupplyStatus::outside_rated` when the set point or rail is outside 3.0 to 3.6 V; current-limit droop) | The only rating shown in the UI today |
 | Pause and edits | Live playback can pause; the pot, button and bench PSU can be changed while running | No re-solve preview while paused; no event log of rating events |
 
 There is no per-component stress level, no overcurrent or overpower visual, no damage model and no auto-pause.
@@ -52,7 +52,7 @@ Non-goals:
 | Over-limit | above an absolute maximum, or above a continuous limit for longer than a grace time | No (shows the time over limit) |
 | Damaged | over-limit long enough for the part's damage rule (energy or time above abs-max), only counted, never applied, unless realistic damage is on | Yes, until reset |
 
-- **Where it runs**: a stress service in the engine (`of-engine`) evaluates each component's `commit` result plus the generic limit checks, so parts do not each reimplement ratios. Results are readings (`stress(R1)`, `stress(U1.GPIO8)`) like any other.
+- **Where it runs**: a stress service in the engine (`slabvolt-engine`) evaluates each component's `commit` result plus the generic limit checks, so parts do not each reimplement ratios. Results are readings (`stress(R1)`, `stress(U1.GPIO8)`) like any other.
 
 ## 4. Visuals
 
@@ -78,7 +78,7 @@ The normal state is unchanged. Above it, layers are added in the active theme's 
 
 ## 6. Outputs beyond the UI
 
-- **CLI**: `ohmforge run` and `ohmforge review` print stress summaries; exit codes for over-limit when asked.
+- **CLI**: `slabvolt run` and `slabvolt review` print stress summaries; exit codes for over-limit when asked.
 - **Sweeps**: `stress` checks in sweep files ([`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md) §5f); per-run peak levels stored.
 - **AI link**: `circuit.readings` includes stress levels; the design review cites them.
 

@@ -58,12 +58,12 @@
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow">Numbered panels · Ohmforge transient solver</p>
+    <p class="eyebrow">Numbered panels · Slabvolt transient solver</p>
     <h1>The integration method is the solver’s guess between steps</h1>
     <div class="diagram-container">
       <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trap-vs-gear2-title trap-vs-gear2-desc">
         <title id="trap-vs-gear2-title">The integration method is the solver’s guess between steps</title>
-        <desc id="trap-vs-gear2-desc">Ohmforge estimates how capacitors and inductors change between time steps; four panels show why that guess is needed for a fast LED, how trapezoidal averaging rings and invents a fake supply current, how Gear2 stops the ring but lags on 74HC595 edges, and how TR-BDF2 combines both as the chosen fix.</desc>
+        <desc id="trap-vs-gear2-desc">Slabvolt estimates how capacitors and inductors change between time steps; four panels show why that guess is needed for a fast LED, how trapezoidal averaging rings and invents a fake supply current, how Gear2 stops the ring but lags on 74HC595 edges, and how TR-BDF2 combines both as the chosen fix.</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
           <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
@@ -74,7 +74,7 @@
 
         <!-- Purpose -->
         <text x="40" y="52" fill="#2d3142" font-size="28" font-weight="400" font-family="'Instrument Serif', 'Noto Serif', serif">The integration method is the solver’s guess between steps</text>
-        <text x="40" y="76" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">Ohmforge’s simulator jumps forward in time. At each step it must estimate how capacitors and inductors changed in between.</text>
+        <text x="40" y="76" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">Slabvolt’s simulator jumps forward in time. At each step it must estimate how capacitors and inductors changed in between.</text>
         <text x="40" y="94" fill="#2d3142" font-size="12" font-family="'Geist', system-ui, sans-serif">That estimating rule is the integration method. The four panels below show what each rule does, what problem it solves, and what it costs.</text>
         <line x1="40" y1="108" x2="1240" y2="108" stroke="rgba(45,49,66,0.12)" stroke-width="1"/>
 

@@ -1,6 +1,6 @@
 # Arduino-ESP32 and ESP-IDF MVP demos
 
-Status: in progress. Tracks [#60](https://github.com/sjnorval/Ohmforge/issues/60). **D1 (ESP-IDF blink) implemented** (`firmware/esp32c3-idf-blinky`, `tests/idf_blinky.rs`); D2–D5 remain.
+Status: in progress. Tracks [#60](https://github.com/slabvolt/slabvolt/issues/60). **D1 (ESP-IDF blink) implemented** (`firmware/esp32c3-idf-blinky`, `tests/idf_blinky.rs`); D2–D5 remain.
 Date: 2026-11-23 (updated same day for D1).
 Related: [`ROADMAP.md`](../ROADMAP.md) (P2 MVP demo exit; first-milestone step 8); [`firmware/README.md`](../../firmware/README.md); [`editor-integration.md`](editor-integration.md) (I6 Arduino board package is a different deliverable); [`AGENTS.md`](../../AGENTS.md) §3c (ROM/bootloader fetch rules); [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §8 (firmware loading), §13.1 (licensing).
 
@@ -14,7 +14,7 @@ The four MVP behaviours already run from **unmodified esp-hal** apps under `firm
 | esp-hal blinky | `firmware/esp32c3-esp-hal-blinky` | Done (#21); ROM + ESP-IDF bootloader path |
 | esp-hal button (poll + irq) | `firmware/esp32c3-esp-hal-button` | Done (#22) |
 | esp-hal ADC/PWM (dimmer + fade) | `firmware/esp32c3-esp-hal-adc-pwm` | Done (#24) |
-| Desktop demos | `of-ui` (blink, dimmer, fade, button) | Drive the esp-hal (or bare-metal blink) images |
+| Desktop demos | `slabvolt-ui` (blink, dimmer, fade, button) | Drive the esp-hal (or bare-metal blink) images |
 | Real ROM + espflash bootloader | Fetched by `scripts/fetch-esp-rom-elfs.*`, never committed | Required for the same boot path as esp-hal tests |
 | Arduino-ESP32 / ESP-IDF demo apps | `firmware/esp32c3-idf-blinky` (D1); rest — | **In progress (#60)** |
 | Arduino IDE board package (upload any sketch) | [`editor-integration.md`](editor-integration.md) I6 | P4; **not** this issue |
@@ -33,7 +33,7 @@ Goals:
 
 Non-goals:
 
-- Shipping the Arduino-ESP32 core, ESP-IDF, or their GPL/LGPL toolchains inside the Ohmforge repo or release (see §13.1 and editor-integration §5b).
+- Shipping the Arduino-ESP32 core, ESP-IDF, or their GPL/LGPL toolchains inside the Slabvolt repo or release (see §13.1 and editor-integration §5b).
 - The Arduino IDE / VS Code **upload** workflow for arbitrary user sketches (that is I6 / I5 in P4).
 - MicroPython, PlatformIO as a third first-class tree (PlatformIO may be used later as a *build helper* if it simplifies CI; it is not a third demo family for #60). MicroPython on the ESP32-C3 is scheduled in P4; see [`micropython.md`](micropython.md).
 - Changing the desktop demo picker to prefer Arduino/IDF images (tests prove the ELFs; the UI may keep loading esp-hal until a follow-up).
@@ -43,7 +43,7 @@ Non-goals:
 Same meaning as for esp-hal:
 
 - The app is ordinary firmware someone would flash to a real ESP32-C3 DevKit: Arduino `setup`/`loop` or ESP-IDF `app_main`, stock HAL/driver calls, stock bootloader and app image format.
-- We do **not** strip the RTOS, replace the bootloader, or call into a private Ohmforge ABI.
+- We do **not** strip the RTOS, replace the bootloader, or call into a private Slabvolt ABI.
 - The **source** of each demo is still ours (AGPL-3.0-or-later sketches / IDF components), just as the esp-hal apps are ours. “Unmodified” refers to the **framework and boot path**, not to forbidding our own demo logic.
 
 ## 4. Demo matrix (parity with esp-hal)
@@ -100,7 +100,7 @@ Mirror esp-hal:
 Roadmap previously deferred this for lack of a toolchain in CI. Plan:
 
 1. **Linux CI job** (primary): install pinned ESP-IDF (Espressif action or scripted clone + `install.sh` + `export.sh`) and `arduino-cli` + `esp32:esp32@pin`; run each `build.sh`; fail on byte/mode drift.
-2. **Tests** (`of-soc-esp32c3`): same pattern as `tests/esp_hal_*.rs` — skip without ROM unless `OF_REQUIRE_ESP_ROM` is set; boot through real ROM + fetched bootloader; assert banners, GPIO/ADC/PWM behaviour against the existing circuit fixtures where practical.
+2. **Tests** (`slabvolt-soc-esp32c3`): same pattern as `tests/esp_hal_*.rs` — skip without ROM unless `OF_REQUIRE_ESP_ROM` is set; boot through real ROM + fetched bootloader; assert banners, GPIO/ADC/PWM behaviour against the existing circuit fixtures where practical.
 3. **Windows/macOS**: optional rebuild jobs later; until then, Linux CI is the rebuild gate (as with other heavy firmware jobs if needed). Document that contributors rebuild on Linux or a container.
 
 If full IDF install proves too slow for every PR, keep a **nightly / labeled** rebuild workflow and still run the **simulator tests** on every PR against the committed bins (same split as “committed ELF + optional rebuild” for zig firmware). Prefer full rebuild on every PR if wall time stays acceptable (&lt; ~15 minutes extra).
@@ -118,7 +118,7 @@ If full IDF install proves too slow for every PR, keep a **nightly / labeled** r
 
 ## 7. Tests and desktop
 
-- New tests under `crates/of-soc-esp32c3/tests/` (or shared helpers next to `esp_hal_*`) that load the Arduino/IDF images and reuse circuit setup from the esp-hal tests where possible.
+- New tests under `crates/slabvolt-soc-esp32c3/tests/` (or shared helpers next to `esp_hal_*`) that load the Arduino/IDF images and reuse circuit setup from the esp-hal tests where possible.
 - Acceptance does **not** require the desktop picker to switch defaults; optional follow-up can offer “firmware family” once images exist.
 - Document in `firmware/README.md` how to rebuild and which test binary maps to which demo.
 
@@ -139,7 +139,7 @@ D1 before D2 (or the reverse) is fine if one toolchain is easier to pin first; b
 
 | Deliverable | Issue / phase | Audience |
 |---|---|---|
-| Committed Arduino + IDF **MVP demo images** and simulator tests | #60 (P2) | CI and “does Ohmforge run stock frameworks?” |
+| Committed Arduino + IDF **MVP demo images** and simulator tests | #60 (P2) | CI and “does Slabvolt run stock frameworks?” |
 | Arduino IDE board package / VS Code upload | I6 / I5 (P4) | End users flashing **their** sketches |
 
 Closing #60 does not implement I6. I6 later benefits from the same partition/bootloader knowledge and from proven Arduino core pins.

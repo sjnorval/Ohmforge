@@ -2,10 +2,10 @@
 
 This page previews the planned check panel and cited ratings on each part. It
 does not work yet. The design is in
-[`docs/design/compatibility-checks.md`](https://github.com/sjnorval/Ohmforge/blob/main/docs/design/compatibility-checks.md).
-The batch command `ohmforge review` and the full limits table remain a P4 item
+[`docs/design/compatibility-checks.md`](https://github.com/slabvolt/slabvolt/blob/main/docs/design/compatibility-checks.md).
+The batch command `slabvolt review` and the full limits table remain a P4 item
 in
-[`docs/design/ai-and-scenario-sweeps.md`](https://github.com/sjnorval/Ohmforge/blob/main/docs/design/ai-and-scenario-sweeps.md).
+[`docs/design/ai-and-scenario-sweeps.md`](https://github.com/slabvolt/slabvolt/blob/main/docs/design/ai-and-scenario-sweeps.md).
 
 ## Read a part's ratings
 
@@ -20,13 +20,13 @@ is not used as a hard fail.
 
 *Needs E4, E6, and the P3 first-slice rules.*
 
-Open the Checks panel, or wait until P4 and run `ohmforge review`. Findings are
+Open the Checks panel, or wait until P4 and run `slabvolt review`. Findings are
 plain sentences, for example that an LED has no series resistor, or that an
 output's high level does not meet a connected input's Vih at the stated supply.
 Each finding names the parts and the citation, or says it is a topology rule
 that needs no datasheet.
 
-You apply any change yourself; Ohmforge does not rewrite the circuit.
+You apply any change yourself; Slabvolt does not rewrite the circuit.
 
 ## What the first slice covers
 

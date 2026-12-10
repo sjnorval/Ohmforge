@@ -1,8 +1,8 @@
-# Ohmforge startup animation
+# Slabvolt startup animation
 
-Assets for the Ohmforge desktop load screen, in a warm neon “digital fire forge” style (cyberpunk neon and glitch, Matrix-style digital rain in amber/orange, and Tesla-like industrial geometry).
+Assets for the Slabvolt desktop load screen, in a warm neon “digital fire forge” style (cyberpunk neon and glitch, Matrix-style digital rain in amber/orange, and Tesla-like industrial geometry).
 
-Licence: [CC-BY-SA-4.0](../../parts/LICENSE.md), same as other Ohmforge artwork, parts data and docs.
+Licence: [CC-BY-SA-4.0](../../parts/LICENSE.md), same as other Slabvolt artwork, parts data and docs.
 
 ## Committed files
 
@@ -14,11 +14,13 @@ These replace an earlier broken `startup-still.jpg` placeholder (103 bytes) that
 
 ## Load screen
 
-The desktop app (`cargo run -p of-app --features gui`) plays `splash.ofsp` in real time over about 6 s while the demo session starts, then fades into the main window in 300 ms. Click, Escape, or any other key skips to the last frame and, once the demo is ready, starts the fade. If initialisation is still running, the last frame is held until it finishes.
+**Currently off:** `slabvolt_ui::splash::ENABLED` is `false` until a new Slabvolt animation replaces this one, so the app opens straight to the main window and the checkbox is hidden.
 
-A "Show startup animation" checkbox on the main window is saved to the platform config file (`%APPDATA%\Ohmforge\config.toml` on Windows, `~/Library/Application Support/Ohmforge/config.toml` on macOS, and `$XDG_CONFIG_HOME/ohmforge/config.toml` or `~/.config/ohmforge/config.toml` on Linux) and is honoured on the next launch. `--no-splash` or `OF_NO_SPLASH` set to `1`, `true`, `yes`, or `on` still skips the splash for that run without changing the saved preference.
+The desktop app (`cargo run -p slabvolt-app --features gui`) plays `splash.ofsp` in real time over about 6 s while the demo session starts, then fades into the main window in 300 ms. Click, Escape, or any other key skips to the last frame and, once the demo is ready, starts the fade. If initialisation is still running, the last frame is held until it finishes.
 
-The app does not ship a video decoder (no ffmpeg or GStreamer is linked). Audio is dropped. The WASM crate (`of-web`) is still a placeholder and is not given these frames; the wasm CI target set is unchanged.
+A "Show startup animation" checkbox on the main window is saved to the platform config file (`%APPDATA%\Slabvolt\config.toml` on Windows, `~/Library/Application Support/Slabvolt/config.toml` on macOS, and `$XDG_CONFIG_HOME/slabvolt/config.toml` or `~/.config/slabvolt/config.toml` on Linux) and is honoured on the next launch. `--no-splash` or `OF_NO_SPLASH` set to `1`, `true`, `yes`, or `on` still skips the splash for that run without changing the saved preference.
+
+The app does not ship a video decoder (no ffmpeg or GStreamer is linked). Audio is dropped. The WASM crate (`slabvolt-web`) is still a placeholder and is not given these frames; the wasm CI target set is unchanged.
 
 ## Regenerating the pack
 

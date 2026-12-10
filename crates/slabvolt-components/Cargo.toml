@@ -1,0 +1,22 @@
+[package]
+name = "slabvolt-components"
+description = "Built-in part models and the bridge from parts-library parts to analog solver devices."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slabvolt-core.workspace = true
+slabvolt-component-api.workspace = true
+slabvolt-engine.workspace = true
+slabvolt-parts.workspace = true
+slabvolt-analog.workspace = true
+slabvolt-netlist.workspace = true
+thiserror.workspace = true

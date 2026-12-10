@@ -1,10 +1,10 @@
 # Schematic wire routing
 
-Status: implemented through phase 4 in `crates/of-ui/src/wiring` (model, orthogonal router, demo ports, hops and rip-up). Later phases (45° mode, waypoints, re-edit) are still open. Since E4d the router's input (components, pins, nets, keepouts) comes from circuit files (`wiring::from_circuit`); the hand-written boards in `wiring/*.rs` were deleted. The router itself did not change.
+Status: implemented through phase 4 in `crates/slabvolt-ui/src/wiring` (model, orthogonal router, demo ports, hops and rip-up). Later phases (45° mode, waypoints, re-edit) are still open. Since E4d the router's input (components, pins, nets, keepouts) comes from circuit files (`wiring::from_circuit`); the hand-written boards in `wiring/*.rs` were deleted. The router itself did not change.
 Date: 2026-11-21 (status updated 2026-11-26).
 Related: decision d1 ([`docs/UX-Research/decisions/schematic-canvas.md`](../UX-Research/decisions/schematic-canvas.md)), canvas interaction spec ([`docs/UX-Research/Screens/schematic-editor-canvas.md`](../UX-Research/Screens/schematic-editor-canvas.md)), roadmap P2 item “egui schematic editor (place, wire, probe)”; the P3 breadboard view is specified in [`breadboard.md`](breadboard.md).
 
-This note specifies how schematic net paths should be generated so they follow ordinary schematic and PCB trace conventions, while keeping the existing Ohmforge schematic look and feel exactly. It is the implementation design under d1 (grid-disciplined, first-class nets, orthogonal snap-to-grid routing). Live voltage colouring and Falstad-style current animation ([`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §9) can ride on the same polylines later; they are not part of the first PRs.
+This note specifies how schematic net paths should be generated so they follow ordinary schematic and PCB trace conventions, while keeping the existing Slabvolt schematic look and feel exactly. It is the implementation design under d1 (grid-disciplined, first-class nets, orthogonal snap-to-grid routing). Live voltage colouring and Falstad-style current animation ([`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §9) can ride on the same polylines later; they are not part of the first PRs.
 
 ## 1. Current state (before the router, kept for history)
 
@@ -12,12 +12,12 @@ There is no router and no stored net geometry. Each live demo draws its board as
 
 | File | Role |
 |---|---|
-| `crates/of-ui/src/blink/schematic.rs` | LED blink board |
-| `crates/of-ui/src/adc_pwm/schematic.rs` | Pot dimmer / LED fade board |
-| `crates/of-ui/src/button/schematic.rs` | Push-button board (SW1) |
-| `crates/of-ui/src/schematic.rs` | Shared symbols: `draw_psu`, `draw_switch`, hover / hold-to-press targets |
-| `crates/of-ui/src/meters_ui.rs` | Probe hit targets and a straight teal meter line between two probes (an overlay, not a net) |
-| `crates/of-ui/src/theme.rs` | Stroke colours (`TEAL`, `LED_RED`, muted from the egui style) |
+| `crates/slabvolt-ui/src/blink/schematic.rs` | LED blink board |
+| `crates/slabvolt-ui/src/adc_pwm/schematic.rs` | Pot dimmer / LED fade board |
+| `crates/slabvolt-ui/src/button/schematic.rs` | Push-button board (SW1) |
+| `crates/slabvolt-ui/src/schematic.rs` | Shared symbols: `draw_psu`, `draw_switch`, hover / hold-to-press targets |
+| `crates/slabvolt-ui/src/meters_ui.rs` | Probe hit targets and a straight teal meter line between two probes (an overlay, not a net) |
+| `crates/slabvolt-ui/src/theme.rs` | Stroke colours (`TEAL`, `LED_RED`, muted from the egui style) |
 
 Component symbols are also polylines or shared primitives, often mixed into the same path as the net: the series resistor is a zigzag on the GPIO-to-LED polyline; the LED is a triangle, bar and arrows; GND is three decreasing bars; the pot is a stroked track plus a teal wiper; the switch is `draw_switch`. Stroke language today: 1.7 px muted wires, 2.0 px teal when the GPIO/LED net is on, 2.4 px red LED body when lit, filled 3 px dots at T-junctions (for example the GND symbol tap at `(222, 154)`, and SW1 joining the return).
 
@@ -42,7 +42,7 @@ The router replaces only net polylines. Symbols stay as hand-drawn or shared pri
 
 ## 3. Data model
 
-A small in-repo model, not a file format yet (the engine plan's circuit file, phase E4, will carry it). Likely a module in `of-ui` at first; a separate `of-schematic` crate only if the breadboard view or KiCad export (P3) needs the same types outside the GUI.
+A small in-repo model, not a file format yet (the engine plan's circuit file, phase E4, will carry it). Likely a module in `slabvolt-ui` at first; a separate `of-schematic` crate only if the breadboard view or KiCad export (P3) needs the same types outside the GUI.
 
 - **Component** — id, reference, body `Rect` (obstacle), and pins.
 - **Pin** — id, name, position in schematic units, departure direction (N/E/S/W), and the net it belongs to.
@@ -107,7 +107,7 @@ Small, reviewable PRs. None of the first five starts editor chrome (palette, und
 
 ## 8. Roadmap placement
 
-This work sits under the still-open P2 item “egui schematic editor (place, wire, probe)”, not as a new P3 track. The breadboard view and KiCad schematic/netlist export (`of-kicad`) in P3 should consume the same routes rather than inventing a second path generator.
+This work sits under the still-open P2 item “egui schematic editor (place, wire, probe)”, not as a new P3 track. The breadboard view and KiCad schematic/netlist export (`slabvolt-kicad`) in P3 should consume the same routes rather than inventing a second path generator.
 
 ## 9. Open questions
 
@@ -115,7 +115,7 @@ This work sits under the still-open P2 item “egui schematic editor (place, wir
 2. **Pin snapping** — leave pins at their hand-authored coordinates (stubs take up the off-grid remainder) or nudge symbols onto the grid in a dedicated, visually reviewed step.
 3. **Power and ground** — keep labelled stubs and implicit name-based connectivity (current demos and d1) as the default, and only draw a full rail when the net has no label or the user asks for one?
 4. **Hop style** — decided: a small semicircle in the same stroke, on the later-routed net (power and ground first, then fanout, then name). A vertical hopping wire bulges east; a horizontal hopping wire bulges north. Junction dots are never drawn at a crossing.
-5. **Where the code lives** — `of-ui` module vs a later `of-schematic` crate. Start in `of-ui`; extract when P3 breadboard or KiCad export needs the types without pulling in egui.
+5. **Where the code lives** — `slabvolt-ui` module vs a later `of-schematic` crate. Start in `slabvolt-ui`; extract when P3 breadboard or KiCad export needs the types without pulling in egui.
 6. **Persisting routes** — recompute always (simpler, must stay deterministic) vs storing geometry once waypoints exist so a user’s jog does not vanish on the next open. Proposal: recompute until PR 6, then store waypoints (and the cache) with the project.
 7. **Live styling** — when §9 voltage colouring or current dots arrive, do they attach to the generated polylines only, leaving symbol strokes as they are? (Recommended: yes.)
 

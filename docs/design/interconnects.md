@@ -12,11 +12,11 @@ What exists on `main` (23 November 2026):
 
 | Piece | Where it lives today | What it does |
 |---|---|---|
-| Nets in the solver | `of-engine` (`EngineBuilder::net`, `pin_node` looks up the net's node) and `of-analog` (`Circuit::node`) | **Every net is one ideal node.** All pins on a net share one voltage; a wire has zero resistance, zero inductance and zero capacitance, and carries any current |
-| Supply resistance | `of-components::psu` (`series_r`, default from `of-ui::supply`) | The bench PSU's internal series resistance is the only resistance between the supply and the board |
-| Schematic net geometry | `of-ui::wiring` (`Net { terminals, waypoints, route }`, `Route { polylines, junctions, hops }`) | Drawn paths in schematic units; they carry no physical length, size or material |
+| Nets in the solver | `slabvolt-engine` (`EngineBuilder::net`, `pin_node` looks up the net's node) and `slabvolt-analog` (`Circuit::node`) | **Every net is one ideal node.** All pins on a net share one voltage; a wire has zero resistance, zero inductance and zero capacitance, and carries any current |
+| Supply resistance | `slabvolt-components::psu` (`series_r`, default from `slabvolt-ui::supply`) | The bench PSU's internal series resistance is the only resistance between the supply and the board |
+| Schematic net geometry | `slabvolt-ui::wiring` (`Net { terminals, waypoints, route }`, `Route { polylines, junctions, hops }`) | Drawn paths in schematic units; they carry no physical length, size or material |
 | Circuit file plan | [`engine-components.md`](engine-components.md) §3h (`[[net]] name, kind, pins`) | No wire objects or physical attributes planned yet |
-| Device models | `of-analog::devices::passive` (resistor with `tc1`/`tc2`), MNA solver | Everything needed to stamp a conductor as a temperature-dependent resistor already exists |
+| Device models | `slabvolt-analog::devices::passive` (resistor with `tc1`/`tc2`), MNA solver | Everything needed to stamp a conductor as a temperature-dependent resistor already exists |
 | Breadboard view, PCB export | Roadmap P3 items (not started) | Where physical wires and traces first get a real topology |
 
 There is no gauge, trace width, copper weight, conductor material, ampacity or voltage-drop check anywhere in the code or the parts library.
@@ -34,7 +34,7 @@ Goals:
 
 Non-goals:
 
-- Mains installation design. Fixed wiring rules (IEC 60364-5-52, and SANS 10142-1 in South Africa) are out of scope; Ohmforge is for low-voltage electronics and says so in its warnings.
+- Mains installation design. Fixed wiring rules (IEC 60364-5-52, and SANS 10142-1 in South Africa) are out of scope; Slabvolt is for low-voltage electronics and says so in its warnings.
 - Certifying a design. Ampacity figures are guidance from published formulas and our own models, not a compliance statement.
 - Field solving, skin and proximity effect, impedance-controlled routing or signal-integrity analysis beyond the lumped values in W4. IBIS pin models are a later, table-driven extension (P5; [`model-and-waveform-interop.md`](model-and-waveform-interop.md)), not a field solver, and are not part of W1–W4.
 - A PCB layout editor. Trace attributes come from the user or from an imported or exported layout.
@@ -43,7 +43,7 @@ Non-goals:
 
 Many of these standards are sold, not free. **Tables from paywalled standards are not copied into the repository.** We use published formulas, physical constants and our own derived data, cite the standard by number and clause, and let users enter values from their own copy where a table is the only source.
 
-| Topic | Standard | Free? | How Ohmforge uses it |
+| Topic | Standard | Free? | How Slabvolt uses it |
 |---|---|---|---|
 | Metric conductor sizes and classes | IEC 60228 | No | Nominal sizes (0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10 mm² and up) and class names (1 solid, 2 stranded, 5 flexible, 6 very flexible) as labels; its maximum-resistance tables are not copied; resistance is computed from resistivity (section 4) |
 | Small metric sizes for vehicles | ISO 6722-1 | No | Sizes below 0.5 mm² used in vehicle and hook-up wire (for example 0.13, 0.22, 0.35 mm²) as selectable labels, to be checked against the standard before release; other hook-up sizes sold by area (0.08, 0.14, 0.25, 0.34 mm²) are free entries |

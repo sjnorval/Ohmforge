@@ -4,8 +4,8 @@
 # (74 columns, 25 °C; switching with CL = 50 pF, Figure 7-1).
 # The output and timing fits are the SN74HC04 ones: the two datasheets give
 # the same output table and the same tpd and tt (45/9/8 and 38/8/6 ns).
-# Ohmforge's own fit of the behavioural gate (of-analog CmosGate, see
-# crates/of-analog/src/devices/cmos.rs and docs/design/component-packs.md):
+# Slabvolt's own fit of the behavioural gate (slabvolt-analog CmosGate, see
+# crates/slabvolt-analog/src/devices/cmos.rs and docs/design/component-packs.md):
 # - Output transistors: level-1 square law with mobility degradation,
 #   least-squares fitted to the SN74HC04 Figures 6-1 (VOH) and 6-2 (VOL) at
 #   2, 4.5 and 6 V (six traced points each; within 1 % for the NMOS, 4 % for

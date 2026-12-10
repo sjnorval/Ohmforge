@@ -2,15 +2,15 @@
 
 One folder per part: `parts/<category>/<manufacturer>-<part>/part.toml`, or
 `parts/<category>/<part>/` for generic parts. The schema is defined in
-`crates/of-parts`; the `[analog]` section maps a part onto solver devices
-(`of_components::analog`, see `AGENTS.md` section 3b). See
+`crates/slabvolt-parts`; the `[analog]` section maps a part onto solver devices
+(`slabvolt_components::analog`, see `AGENTS.md` section 3b). See
 [CONTRIBUTING.md](../CONTRIBUTING.md) for how to add a part, and
 [LICENSE.md](LICENSE.md) for licensing rules. Under the engine plan
 ([`docs/design/engine-components.md`](../docs/design/engine-components.md))
 each part becomes a component on the engine API, so list every pin,
 including supply and ground pins. Instrument profiles (multimeter, scope, PSU, logic analyser) live under `parts/instruments/` as `instrument.toml`. A planned part creator for authoring packs is specified in [`docs/design/part-creator.md`](../docs/design/part-creator.md).
 
-Every part is a **pack** (format 1): top-level `format = 1`, `[part] api` and `capabilities`, `bom = false` for bench equipment, and a `[symbol]` the schematic draws from shape data. The format is described in [`docs/design/component-packs.md`](../docs/design/component-packs.md). `ohmforge validate-parts parts/` checks every pack. Symbols that are not parts (the ground mark) live in `parts/symbols/<name>/symbol.toml`.
+Every part is a **pack** (format 1): top-level `format = 1`, `[part] api` and `capabilities`, `bom = false` for bench equipment, and a `[symbol]` the schematic draws from shape data. The format is described in [`docs/design/component-packs.md`](../docs/design/component-packs.md). `slabvolt validate-parts parts/` checks every pack. Symbols that are not parts (the ground mark) live in `parts/symbols/<name>/symbol.toml`.
 
 Current parts:
 

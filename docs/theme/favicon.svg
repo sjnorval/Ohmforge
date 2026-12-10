@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
-  <title id="t">Ohmforge icon</title>
-  <rect width="256" height="256" rx="44" fill="#060608"/><rect x="3" y="3" width="250" height="250" rx="41" fill="none" stroke="#26262c" stroke-width="3"/><g transform="translate(33 36) scale(0.72)">
-  <g transform="translate(9 9)" fill="none" stroke="#ff2bd6" stroke-width="31" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"><path d="M121 44 H86 L54 76 V152 L88 192 V212 H20"/><path d="M135 44 H170 L202 76 V152 L168 192 V212 H236"/></g>
-  <g fill="none" stroke="#f4f4f6" stroke-width="31" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"><path d="M121 44 H86 L54 76 V152 L88 192 V212 H20"/><path d="M135 44 H170 L202 76 V152 L168 192 V212 H236"/></g>
-  <path d="M128 28 V92 M128 116 V230" fill="none" stroke="#19f0ff" stroke-width="8"/><circle cx="128" cy="104" r="12" fill="none" stroke="#ff2bd6" stroke-width="8"/>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64.00 64.00"><title>Slabvolt icon</title><rect width="64.00" height="64.00" fill="#060608"/><g transform="translate(6.40 6.40) scale(0.23273)"><path d="M28.00 0.00 L0.00 0.00 L0.00 28.00 L0.00 84.00 L28.00 84.00 L28.00 28.00 L84.00 28.00 L84.00 0.00 Z M192.00 84.00 L220.00 84.00 L220.00 28.00 L220.00 0.00 L192.00 0.00 L136.00 0.00 L136.00 28.00 L192.00 28.00 Z M28.00 136.00 L0.00 136.00 L0.00 192.00 L0.00 220.00 L28.00 220.00 L84.00 220.00 L84.00 192.00 L28.00 192.00 Z M192.00 220.00 L220.00 220.00 L220.00 192.00 L220.00 136.00 L192.00 136.00 L192.00 192.00 L136.00 192.00 L136.00 220.00 Z" fill="#f4f4f6" fill-rule="evenodd"/><path d="M110.00 28.60 L50.31 120.85 L96.43 120.85 L74.73 191.40 L169.69 82.87 L120.85 82.87 L158.84 28.60 Z" fill="#ff5a14" fill-rule="evenodd"/></g></svg>

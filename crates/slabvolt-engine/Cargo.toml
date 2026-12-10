@@ -1,0 +1,23 @@
+[package]
+name = "slabvolt-engine"
+description = "Base engine: elaborates components into the analog solver and checks invariants."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slabvolt-core.workspace = true
+slabvolt-analog.workspace = true
+slabvolt-component-api.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+slabvolt-components.workspace = true
+slabvolt-parts.workspace = true

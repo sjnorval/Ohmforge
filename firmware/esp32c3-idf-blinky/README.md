@@ -20,4 +20,4 @@ Outputs (committed, mode 644): `partitions.bin` (flash `0x8000`), `app.bin`
 
 ## Tests
 
-`crates/of-soc-esp32c3/tests/idf_blinky.rs` (needs the fetched ROM/bootloader).
+`crates/slabvolt-soc-esp32c3/tests/idf_blinky.rs` (needs the fetched ROM/bootloader).

@@ -4,7 +4,7 @@
 # A0 to A2 are not connected on the 24XX02), Table 1-1 DC and Table 1-2 AC
 # characteristics.
 #
-# Ohmforge's model (crates/of-components/src/i2c/eeprom.rs, model
+# Slabvolt's model (crates/slabvolt-components/src/i2c/eeprom.rs, model
 # `rust:24lc02b`): the protocol (addresses 0x50 to 0x57, 8-byte page
 # write, ACK polling through the write cycle, WP, current/random/
 # sequential reads, no writes below 1.5 V on VCC) and the pins:
@@ -18,8 +18,8 @@
 #   the filtered SCL fall, plus the output stage.
 # - tWC: 3 ms typical (`t_wc`, at most the 5 ms maximum).
 # A0 to A2 may be wired or left open; the model does not use them.
-# Benches: crates/of-instruments/tests/i2c_eeprom.rs and
-# crates/of-soc-esp32c3/tests/esp_hal_i2c.rs.
+# Benches: crates/slabvolt-instruments/tests/i2c_eeprom.rs and
+# crates/slabvolt-soc-esp32c3/tests/esp_hal_i2c.rs.
 format = 1
 
 [part]

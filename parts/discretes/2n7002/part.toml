@@ -1,6 +1,6 @@
 # onsemi 2N7002 N-channel enhancement MOSFET, 60 V, 115 mA, SOT-23.
 # Datasheet: onsemi 2N7000/2N7002/NDS7002A, NDS7002A/D Rev. 11 (March
-# 2025), 25 °C typicals. Ohmforge's own fit, not a vendor model:
+# 2025), 25 °C typicals. Slabvolt's own fit, not a vendor model:
 # - Channel: SPICE level 3 (W = L = 100 µm, TOX 100 nm), fitted
 #   to VGS(th) 2.1 V at 250 µA, RDS(on) 1.2 Ω (10 V, 500 mA) and 1.7 Ω
 #   (5 V, 50 mA), gFS 320 mS at 200 mA, and the output (Figure 1) and
@@ -16,7 +16,7 @@
 # - Gate-drain capacitance (`cgd_*`): a depletion capacitor fitted to
 #   Crss in Figure 9 (19.4 pF at 1.1 V, 4.0 pF at 25 V, 2.8 pF at 48 V).
 #   Cgs is the overlap `cgso` plus the Meyer oxide capacitance (3.45 pF).
-# Benches: crates/of-components/tests/n7002_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/n7002_datasheet.rs.
 format = 1
 
 [part]
@@ -61,7 +61,7 @@ vsd = { typ = 0.88, max = 1.5, unit = "V", note = "body diode, VGS = 0 V, IS = 1
 kind = "nmos"
 pins = ["D", "G", "S"]
 params = { level = 3.0, vto = { typ = 2.3834, min = 1.28, max = 2.78, unit = "V", note = "extrapolated; VGS(th) at 250 µA is about 0.28 V lower" }, kp = { typ = 0.52386, unit = "A/V^2" }, theta = { typ = 0.38641, unit = "1/V" }, vmax = { typ = 7737.0, unit = "m/s" }, nfs = { typ = 9.706e11, unit = "1/cm^2" }, rd = { typ = 0.0849, unit = "ohm" }, rs = { typ = 0.0849, unit = "ohm" }, is = 1e-30, cgso = { typ = 1.345e-7, unit = "F/m", note = "13.45 pF at W = 100 µm" }, tnom = 25.0, bd_is = { typ = 3.23e-16, unit = "A" }, bd_n = 1.0, bd_xti = { typ = 9.0, note = "fits the Figure 8 shifts at 125 °C and -55 °C" }, bd_rs = { typ = 0.166, unit = "ohm" }, bd_cjo = { typ = 21.59e-12, unit = "F" }, bd_vj = 2.298, bd_m = 0.4424, bd_bv = { typ = 65.0, min = 60.0, unit = "V", note = "BVDSS min 60 V at 10 µA; typ is an assumption" }, bd_ibv = { typ = 10e-6, unit = "A" }, cgd_cj0 = { typ = 39.52e-12, unit = "F" }, cgd_vj = 0.4329, cgd_m = 0.5631 }
-note = "Ohmforge level-3 fit to the onsemi datasheet typicals and figures; not a vendor model."
+note = "Slabvolt level-3 fit to the onsemi datasheet typicals and figures; not a vendor model."
 
 [[variant]]
 label = "2N7002LT1G, SOT-23"

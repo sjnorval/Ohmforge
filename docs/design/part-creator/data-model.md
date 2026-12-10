@@ -1,10 +1,10 @@
 # Part creator: data model
 
-Status: proposed (design only). Grounded in `crates/of-parts/src/lib.rs` as of `main` through PR #99.
+Status: proposed (design only). Grounded in `crates/slabvolt-parts/src/lib.rs` as of `main` through PR #99.
 Date: 2026-11-26.
 Parent: [`../part-creator.md`](../part-creator.md).
 
-This note is the field-by-field contract for what the creator reads and writes. Types below are the Rust types in `of-parts`. Anything marked **planned** is not in `PartFile` today and needs a schema version bump (section 8) before official packs use it.
+This note is the field-by-field contract for what the creator reads and writes. Types below are the Rust types in `slabvolt-parts`. Anything marked **planned** is not in `PartFile` today and needs a schema version bump (section 8) before official packs use it.
 
 ## 1. File layout
 
@@ -13,7 +13,7 @@ One folder per part, as `parts/README.md` and `CONTRIBUTING.md` already say:
 - Official: `parts/<category>/<manufacturer>-<part>/part.toml`, or `parts/<category>/<part>/` for generics (`parts/passives/resistor`).
 - A SPICE macromodel lives next to `part.toml` and is named by `[analog].file` (relative path only). Examples: `parts/timers/ne555/ne555.lib`, `parts/regulators/ams1117/ams1117.lib`.
 - Instrument profiles are a *different* schema (`parts/instruments/<vendor>.<model>/instrument.toml`) and are out of scope for C1–C3.
-- `load_dir` in `of-parts` walks every `part.toml` below a directory, sorted by path. It does not require the folder name to match `part.id`. The creator should still follow the folder convention, and C1 validation for official packs should warn (then, once decided, error) on a mismatch.
+- `load_dir` in `slabvolt-parts` walks every `part.toml` below a directory, sorted by path. It does not require the folder name to match `part.id`. The creator should still follow the folder convention, and C1 validation for official packs should warn (then, once decided, error) on a mismatch.
 
 There is no `format` or schema-version field today.
 
@@ -21,7 +21,7 @@ There is no `format` or schema-version field today.
 
 | Field | Type | Required today | Notes |
 |---|---|---|---|
-| `id` | `String` | yes (serde) | Stable library id, for example `ti.ne555`, `generic.resistor`, `espressif.esp32-c3`. Used as the key in `of_bom::load_parts_map` and in circuit files. **Do not rename**; a new id is a new part. The unit test `every_library_part_parses_and_checks` requires uniqueness across `parts/`; `PartFile::check` and `validate-parts` do not. C1 official validation must. |
+| `id` | `String` | yes (serde) | Stable library id, for example `ti.ne555`, `generic.resistor`, `espressif.esp32-c3`. Used as the key in `slabvolt_bom::load_parts_map` and in circuit files. **Do not rename**; a new id is a new part. The unit test `every_library_part_parses_and_checks` requires uniqueness across `parts/`; `PartFile::check` and `validate-parts` do not. C1 official validation must. |
 | `name` | `String` | yes | Display name. |
 | `category` | `String` | yes | Path-like, free string. Values in the tree today include `passive/resistor`, `passive/capacitor`, `passive/potentiometer`, `optoelectronic/led`, `discrete/bjt`, `electromechanical/switch`, `power/regulator/linear`, `sensor/environmental`, `ic/timer`, `ic/mcu`, `instrument/power-supply`. The creator should offer this list and allow a new path, not invent a second taxonomy. |
 | `datasheet` | `Option<String>` | no | URL only. Never commit the PDF (`parts/LICENSE.md`). Official datasheet-verified parts should have this set. |
@@ -67,7 +67,7 @@ Planned (compatibility checks / D2): a structured interface/limits block with `s
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `kind` | `String` | yes | Must be one of `ANALOG_KINDS` in `of-parts`: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch`, `potentiometer`, `subckt`. There is **no MOSFET kind** in the parts bridge (`COMPONENTS.md` already says so); MOSFETs can appear in a SPICE deck but not in a `part.toml` until a kind or a subcircuit is added. |
+| `kind` | `String` | yes | Must be one of `ANALOG_KINDS` in `slabvolt-parts`: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch`, `potentiometer`, `subckt`. There is **no MOSFET kind** in the parts bridge (`COMPONENTS.md` already says so); MOSFETs can appear in a SPICE deck but not in a `part.toml` until a kind or a subcircuit is added. |
 | `pins` | `Vec<String>` | yes | Terminal order, as above. |
 | `params` | `BTreeMap<String, ModelParam>` | default empty | See below. |
 | `file` | `Option<String>` | required if `kind = "subckt"` | Relative to the part directory. |
@@ -76,7 +76,7 @@ Planned (compatibility checks / D2): a structured interface/limits block with `s
 
 `ModelParam` is untagged: a bare `f64` or a `ParamSpec` table (`min`, `typ`, `max`, `tol`, `unit`, `note`) with `deny_unknown_fields`. `check()` requires every param to have a typical value (`typ`, or the mid-point of `min`/`max`, or just `min` or `max`).
 
-Primitive param names expected by `of-components/src/analog.rs` (from `AnalogModel` rustdoc and the bridge):
+Primitive param names expected by `slabvolt-components/src/analog.rs` (from `AnalogModel` rustdoc and the bridge):
 
 | kind | pins (order) | params |
 |---|---|---|
@@ -104,7 +104,7 @@ Placement-time parameters (`resistance` on a generic resistor, `closed`, `positi
 
 `Offer`: `supplier` (string key, e.g. `lcsc`), `sku`, optional `url`, optional `price_zar_cents` (`Option<u64>` — **integer ZAR cents**, not rand, not millionths). There is **no date, currency, or quantity-break field** on `Offer` today. Staleness cannot be represented in the current schema; A1 in `parts-availability.md` plans `fetched_at` and a `Money` type in millionths. The creator must write `price_zar_cents` until that migration is accepted (open decision).
 
-**BOM pitfall:** `Bom::from_placements` (`crates/of-bom/src/lib.rs`) buys the first `[[variant]]` whose `params` match the placement's value (E6: a resistor's `resistance`, a capacitor's `capacitance`; no match is an error naming the reference), then the first offer that has a price, else the first offer. Variants that differ only in package still resolve to the first: `ti.ne555` lists DIP-8 (`NE555P`) first and SOIC-8 (`NE555DR`) second, so a BOM today always buys the DIP. The creator must show this clearly, and circuit files still need a way to name a package variant (open decision).
+**BOM pitfall:** `Bom::from_placements` (`crates/slabvolt-bom/src/lib.rs`) buys the first `[[variant]]` whose `params` match the placement's value (E6: a resistor's `resistance`, a capacitor's `capacitance`; no match is an error naming the reference), then the first offer that has a price, else the first offer. Variants that differ only in package still resolve to the first: `ti.ne555` lists DIP-8 (`NE555P`) first and SOIC-8 (`NE555DR`) second, so a BOM today always buys the DIP. The creator must show this clearly, and circuit files still need a way to name a package variant (open decision).
 
 Bench instruments (`bench.psu`) have no variant and are omitted from the BOM on purpose. Official *circuit* parts need at least one orderable variant; `validate-parts` does not yet enforce that (BOM build fails with `NoVariant` instead).
 
@@ -115,7 +115,7 @@ Bench instruments (`bench.psu`) have no variant and are omitted from the BOM on 
 | `data` | `String` | yes | Official tree: `CC-BY-SA-4.0`. |
 | `artwork` | `String` | yes | Official tree: `CC-BY-SA-4.0`. |
 
-`validate-parts` and the `of-parts` library test require both fields to be exactly `CC-BY-SA-4.0`. That is correct for `parts/` and **wrong** for a personal pack with another declared licence. C1 needs an official mode (default when the path is the in-tree library) and a personal mode (licence must be *declared*, not necessarily CC-BY-SA). See [licensing.md](licensing.md).
+`validate-parts` and the `slabvolt-parts` library test require both fields to be exactly `CC-BY-SA-4.0`. That is correct for `parts/` and **wrong** for a personal pack with another declared licence. C1 needs an official mode (default when the path is the in-tree library) and a personal mode (licence must be *declared*, not necessarily CC-BY-SA). See [licensing.md](licensing.md).
 
 **Planned:** a model-source record (`[model_source]` or `[license].model`) with URL, checksum, retrieved date, licence, and a redistributable flag. Not in the schema today.
 
@@ -125,7 +125,7 @@ Today a `part.toml` has no version. Planned, as part of C1 or a tiny RFC before 
 
 - Add `format = 1` on `[part]` (or a top-level `format`, matching circuit files' `format = 1` in RFC 0003). **Name is an open decision.**
 - `format = 1` is today's schema plus optional planned fields (`model_source`, structured citations, `[symbol]`) that must be ignored by old loaders if we use `#[serde(default)]` and do **not** put `deny_unknown_fields` on `PartFile` (it currently does not; `AnalogModel` and `ParamSpec` do). Adding a field to `AnalogModel` without a default will break every existing subcircuit part.
-- A future `format = 2` may move prices to millionths, tighten `[electrical]`, and add `[symbol]`. Old files migrate with `ohmforge part fmt` / `validate-parts --write`. Never rewrite official packs in a way that changes ids, pin numbers, or subcircuit port order.
+- A future `format = 2` may move prices to millionths, tighten `[electrical]`, and add `[symbol]`. Old files migrate with `slabvolt part fmt` / `validate-parts --write`. Never rewrite official packs in a way that changes ids, pin numbers, or subcircuit port order.
 - `part.id` is stable forever. Aliases, if ever needed, are a new optional field, not a silent rename.
 
 ## 9. What the creator writes in C1 versus later

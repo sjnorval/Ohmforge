@@ -1,8 +1,8 @@
 # Common components checklist
 
-A living list of the parts a hobbyist or maker ESP32 project most often needs in Ohmforge. It is a planning aid for the parts library, not a schedule. Growth targets and the quality bar are below; the detailed checklist follows.
+A living list of the parts a hobbyist or maker ESP32 project most often needs in Slabvolt. It is a planning aid for the parts library, not a schedule. Growth targets and the quality bar are below; the detailed checklist follows.
 
-Every Ohmforge part is a real, orderable part: data lives in `parts/<category>/…/part.toml` (CC-BY-SA-4.0), and behaviour is a Rust, WASM or SPICE model (AGPL-3.0-or-later). Request a part with the [New part or model](https://github.com/sjnorval/Ohmforge/issues/new?template=new_part.yml) issue form, or add one by following [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-part).
+Every Slabvolt part is a real, orderable part: data lives in `parts/<category>/…/part.toml` (CC-BY-SA-4.0), and behaviour is a Rust, WASM or SPICE model (AGPL-3.0-or-later). Request a part with the [New part or model](https://github.com/slabvolt/slabvolt/issues/new?template=new_part.yml) issue form, or add one by following [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-part).
 
 ## Library growth targets
 
@@ -32,7 +32,7 @@ Status: 26 November 2026 (Africa/Johannesburg), checked against `main` after the
 
 ## Already in the library
 
-Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench PSU (Rust models, no `[analog]` bridge kind) and four instrument profiles under `parts/instruments/`. The I²C parts (`rust:bme280`, `rust:bme280-lga`, `rust:24lc02b`) are Rust models in `of_components::i2c`.
+Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench PSU (Rust models, no `[analog]` bridge kind) and four instrument profiles under `parts/instruments/`. The I²C parts (`rust:bme280`, `rust:bme280-lga`, `rust:24lc02b`) are Rust models in `slabvolt_components::i2c`.
 
 | Part id | Folder | What the model does |
 |---|---|---|
@@ -42,7 +42,7 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `generic.led-red-0603` | `parts/leds/red-0603` | Red 0603 LED (Shockley plus light output), typical 2.0 V at 20 mA |
 | `generic.led-green-0603` | `parts/leds/green-0603` | Green 0603 LED (APT1608SGC), typical 2.2 V at 20 mA |
 | `generic.led-blue-0603` | `parts/leds/blue-0603` | Blue 0603 LED (APT1608QBC/D), typical 3.3 V at 20 mA |
-| `generic.npn-small-signal` | `parts/discretes/npn-small-signal` | MMBT3904-class Gummel-Poon NPN (Ohmforge parameters, not a vendor model) |
+| `generic.npn-small-signal` | `parts/discretes/npn-small-signal` | MMBT3904-class Gummel-Poon NPN (Slabvolt parameters, not a vendor model) |
 | `onsemi.2n3904` | `parts/discretes/2n3904` | 2N3904 NPN, Gummel-Poon fit to onsemi 2N3904/D |
 | `onsemi.p2n2222a` | `parts/discretes/p2n2222a` | P2N2222A NPN, Gummel-Poon fit to onsemi P2N2222A/D |
 | `onsemi.bc547b` | `parts/discretes/bc547b` | BC547B NPN, Gummel-Poon fit to onsemi BC546/D |
@@ -63,13 +63,13 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `espressif.esp32-c3` | `parts/mcu/esp32-c3` | ESP32-C3 as an engine component (`rust:esp32c3`); GPIO, ADC, LEDC, UART0, I2C0, datasheet supply current, and pad ESD clamps with a warning outside -0.3 V to VDD + 0.3 V |
 | `bench.psu` | `parts/bench/psu` | Bench power supply (CV with a current limit); bench equipment, omitted from the BOM |
 
-These parts are already used in the blinky co-simulation (resistor + red LED), the esp-hal button co-simulation (push button on GPIO9 with the internal pull-up, LED on GPIO8; `crates/of-soc-esp32c3/tests/esp_hal_button.rs`), the esp-hal ADC/PWM co-simulation (potentiometer wiper on GPIO2, PWM-dimmed LED on GPIO8; `tests/esp_hal_adc_pwm.rs`) and in the MVP analog board check (USB 5 V stimulus, AMS1117, both capacitors, NPN switch and LEDs).
+These parts are already used in the blinky co-simulation (resistor + red LED), the esp-hal button co-simulation (push button on GPIO9 with the internal pull-up, LED on GPIO8; `crates/slabvolt-soc-esp32c3/tests/esp_hal_button.rs`), the esp-hal ADC/PWM co-simulation (potentiometer wiper on GPIO2, PWM-dimmed LED on GPIO8; `tests/esp_hal_adc_pwm.rs`) and in the MVP analog board check (USB 5 V stimulus, AMS1117, both capacitors, NPN switch and LEDs).
 
 ## Simulator readiness (what parts can hook up to)
 
-Taken from `of-analog`, `of-components`, `of-soc-esp32c3` and the roadmap. This will go stale as P2 continues; treat the crates as the authority.
+Taken from `slabvolt-analog`, `slabvolt-components`, `slabvolt-soc-esp32c3` and the roadmap. This will go stale as P2 continues; treat the crates as the authority.
 
-**Analog solver and parts bridge (phase P1, done).** The solver has R, C (ESR/ESL), L, coupled inductors, diodes (including LED and breakdown/Zener), Gummel-Poon BJTs, MOSFET levels 1 and 3, voltage/current sources, controlled sources, and voltage- or current-controlled switches (`S`/`W`). The parts bridge (`of_components::analog`) maps library parts onto these kinds: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch` (an ideal on/off resistor, `ron`/`roff`, switched at run time), `potentiometer` (two resistors split at the wiper, turned at run time) and `subckt`. MOSFETs have the `nmos`/`pmos` kinds and light sensors the `photodiode` kind (see `docs/design/component-packs.md`). There is not yet a parts-bridge kind for the solver's voltage- and current-controlled switches. `of-digital` is still only a 4-state logic enum.
+**Analog solver and parts bridge (phase P1, done).** The solver has R, C (ESR/ESL), L, coupled inductors, diodes (including LED and breakdown/Zener), Gummel-Poon BJTs, MOSFET levels 1 and 3, voltage/current sources, controlled sources, and voltage- or current-controlled switches (`S`/`W`). The parts bridge (`slabvolt_components::analog`) maps library parts onto these kinds: `resistor`, `capacitor`, `inductor`, `diode`, `led`, `npn`, `pnp`, `load`, `switch` (an ideal on/off resistor, `ron`/`roff`, switched at run time), `potentiometer` (two resistors split at the wiper, turned at run time) and `subckt`. MOSFETs have the `nmos`/`pmos` kinds and light sensors the `photodiode` kind (see `docs/design/component-packs.md`). There is not yet a parts-bridge kind for the solver's voltage- and current-controlled switches. `slabvolt-digital` is still only a 4-state logic enum.
 
 **ESP32-C3 peripherals already modelled, with gaps:**
 
@@ -82,9 +82,9 @@ Taken from `of-analog`, `of-components`, `of-soc-esp32c3` and the roadmap. This 
 - LEDC PWM (#24): four timers and six channels (fractional dividers, 1- to 14-bit duty, Hpoint, dither, hardware fades, overflow counters, interrupts), each PWM edge at its exact counter tick in the circuit. The cost grows with PWM frequency (one kernel event per edge); there is no averaged mode.
 - Also present: SYSTIMER, timer groups, watchdogs, the interrupt matrix, the SYSTEM CPU clock, RNG, and ROM/bootloader boot.
 
-**Not modelled on the C3 (no register block in `of-soc-esp32c3` yet):** I2C, general-purpose SPI, RMT and TWAI/CAN (UART0 RX is modelled: #25, #30). The roadmap places I2C, SPI, RMT and DAC on phase P3. The ESP32-C3 has no DAC; a DAC model is for classic ESP32 / S3. 1-Wire is not a C3 peripheral; it would be bit-banged GPIO (or RMT) once inputs and timing are honest.
+**Not modelled on the C3 (no register block in `slabvolt-soc-esp32c3` yet):** I2C, general-purpose SPI, RMT and TWAI/CAN (UART0 RX is modelled: #25, #30). The roadmap places I2C, SPI, RMT and DAC on phase P3. The ESP32-C3 has no DAC; a DAC model is for classic ESP32 / S3. 1-Wire is not a C3 peripheral; it would be bit-banged GPIO (or RMT) once inputs and timing are honest.
 
-**Other chips and the breadboard view.** `of-soc-esp32` is a placeholder. Classic ESP32 through a QEMU sidecar is phase P3; an owned Xtensa core is P4; ESP32-S3 and ESP32-C6 are P6. The breadboard view sits in P3 beside the schematic editor, which is itself still to do (the desktop app today is a demo picker for the blink, pot dimmer, LED fade and push-button).
+**Other chips and the breadboard view.** `slabvolt-soc-esp32` is a placeholder. Classic ESP32 through a QEMU sidecar is phase P3; an owned Xtensa core is P4; ESP32-S3 and ESP32-C6 are P6. The breadboard view sits in P3 beside the schematic editor, which is itself still to do (the desktop app today is a demo picker for the blink, pot dimmer, LED fade and push-button).
 
 **Engine plan.** Under [`design/engine-components.md`](design/engine-components.md) every part here is a component on one engine API (E2 and E3 in P2, done; E4 done and E5 nearly done in P3; E6, #50, still open): its `part.toml` declares all pins, including supply and ground pins (no hidden connections to ground), names a registered model, and later gains a `[symbol]` and a `bom` flag. The bench supply (`bench.psu`, E2) and the ESP32-C3 (`espressif.esp32-c3`, E3) are on `main`; the bench supply is bench equipment and stays out of the BOM. Instrument profiles live under `parts/instruments/` (E5f, E5g).
 
@@ -107,9 +107,9 @@ LEDs are listed under [Output](#output).
 - [ ] **Rectifier diode** (1N400x class) — Analog; passive. P2. Same `diode` kind, different ratings. No new peripheral needed.
 - [ ] **Schottky diode** (SS14 / BAT54 class) — Analog; passive. P2. Common on power inputs and reverse-protection. No new peripheral needed.
 - [ ] **Zener diode** (3.3 V and 5.1 V class) — Analog (diode with breakdown); passive. P2. The solver already models `BV`/`IBV`. No new peripheral needed.
-- [x] **Small-signal NPN** (`generic.npn-small-signal`, MMBT3904 class) — Analog (Gummel-Poon); GPIO to the base through a resistor. P1. Already used as an LED/relay switch on the MVP board. Firmware hook is GPIO output, which is modelled. Datasheet-fitted NPNs: `onsemi.2n3904`, `onsemi.p2n2222a` and `onsemi.bc547b` (hFE against current and temperature, VBE(on), saturation, fT, capacitances and storage time; `of-components/tests/bjt_datasheet.rs`).
+- [x] **Small-signal NPN** (`generic.npn-small-signal`, MMBT3904 class) — Analog (Gummel-Poon); GPIO to the base through a resistor. P1. Already used as an LED/relay switch on the MVP board. Firmware hook is GPIO output, which is modelled. Datasheet-fitted NPNs: `onsemi.2n3904`, `onsemi.p2n2222a` and `onsemi.bc547b` (hFE against current and temperature, VBE(on), saturation, fT, capacitances and storage time; `slabvolt-components/tests/bjt_datasheet.rs`).
 - [ ] **Small-signal PNP** (MMBT3906 class) — Analog; GPIO. P2. The bridge already has a `pnp` kind; no library part yet. No new SoC peripheral needed.
-- [x] **N-channel MOSFET** (2N7002 / AO3400 class) — Analog; GPIO. P1. `onsemi.2n7002` (`parts/discretes/2n7002`): the `nmos` bridge kind on the level 3 model with a body diode and a nonlinear gate-drain capacitance, fit to onsemi NDS7002A/D (Rds(on), threshold, output, transfer and capacitance curves) (`of-components/tests/n7002_datasheet.rs`). An AO3400 class part is still to do.
+- [x] **N-channel MOSFET** (2N7002 / AO3400 class) — Analog; GPIO. P1. `onsemi.2n7002` (`parts/discretes/2n7002`): the `nmos` bridge kind on the level 3 model with a body diode and a nonlinear gate-drain capacitance, fit to onsemi NDS7002A/D (Rds(on), threshold, output, transfer and capacitance curves) (`slabvolt-components/tests/n7002_datasheet.rs`). An AO3400 class part is still to do.
 - [ ] **P-channel MOSFET** (high-side load switch, AO3401 class) — Analog; GPIO. P2. The `pmos` bridge kind exists; the part needs a datasheet fit.
 - [ ] **Power MOSFET** (logic-level, for motors and heavier loads) — Analog; GPIO or PWM/LEDC. P2. The MOSFET parts kind exists (`nmos`); needs a part and, for heat, the thermal model. PWM drive can use LEDC.
 
@@ -126,7 +126,7 @@ LEDs are listed under [Output](#output).
 
 ## Switches and input devices
 
-- [x] **Tactile push-button** (`generic.pushbutton`) — Analog (ideal switch, `switch` kind) with the GPIO's internal or an external pull-up; GPIO. P1. Read by esp-hal firmware, polled and on a GPIO interrupt, with contact bounce driven as press/release events (`firmware/esp32c3-esp-hal-button`). Bounce is not generated by the part itself (the switch is still `ron`/`roff`); the live bench and the firmware tests share a seeded, toggleable script (`of_components::bounce`, default on, seed 0 is the canonical train). Contact resistance does not vary.
+- [x] **Tactile push-button** (`generic.pushbutton`) — Analog (ideal switch, `switch` kind) with the GPIO's internal or an external pull-up; GPIO. P1. Read by esp-hal firmware, polled and on a GPIO interrupt, with contact bounce driven as press/release events (`firmware/esp32c3-esp-hal-button`). Bounce is not generated by the part itself (the switch is still `ron`/`roff`); the live bench and the firmware tests share a seeded, toggleable script (`slabvolt_components::bounce`, default on, seed 0 is the canonical train). Contact resistance does not vary.
 - [ ] **Slide switch** — Analog switch; GPIO. P2. Can reuse the `switch` kind (SPDT needs two switches or a `subckt`); GPIO inputs now exist.
 - [ ] **DIP switch** — Analog switches; GPIO. P3. One `switch` per position; GPIO inputs now exist.
 - [x] **Potentiometer** (`bourns.ptv09a-b103`, 10 kΩ linear, 9 mm) — Analog (`potentiometer` kind: two resistors split at the wiper; placement `position`, turned at run time with `BuiltBoard::pot_params`); ADC. P1. Read through the C3 ADC by esp-hal firmware that dims an LED (`firmware/esp32c3-esp-hal-adc-pwm`). Linear taper only; end (residual) resistance, wiper noise and the taper's shape error are not modelled. The desktop dimmer demo turns it at run time with a slider.
@@ -164,7 +164,7 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 - [ ] **MPU6050** (or a later MPU/ICM 6-axis IMU) — Digital protocol plus a supply load; I2C (sometimes SPI). P2. Blocked on I2C (and SPI if that path is offered).
 - [ ] **HC-SR04 ultrasonic** — Digital (trigger pulse, echo pulse width) with optional analog supply current; GPIO. P2. GPIO inputs now exist; needs the sensor's echo model. Measuring the pulse width needs only GPIO plus a timer.
 - [ ] **PIR motion** (HC-SR501 class) — Digital level, optional analog supply; GPIO. P2. GPIO inputs now exist; needs a part with a scriptable output.
-- [x] **PIN photodiode** (BPW34 class) — Analog (photocurrent into a load resistor or transimpedance stage); ADC or GPIO through a MOSFET. P2. `vishay.bpw34` (`parts/optoelectronic/photodiode-bpw34`): a diode plus `sensitivity × irradiance` at 950 nm, scaled by the datasheet's spectral (Figure 7) and angular (Figure 8) curves and TKIk; irradiance, wavelength and angle are live host parameters (`of-components/tests/bpw34_datasheet.rs`). The rise of the photocurrent with reverse bias is not modelled.
+- [x] **PIN photodiode** (BPW34 class) — Analog (photocurrent into a load resistor or transimpedance stage); ADC or GPIO through a MOSFET. P2. `vishay.bpw34` (`parts/optoelectronic/photodiode-bpw34`): a diode plus `sensitivity × irradiance` at 950 nm, scaled by the datasheet's spectral (Figure 7) and angular (Figure 8) curves and TKIk; irradiance, wavelength and angle are live host parameters (`slabvolt-components/tests/bpw34_datasheet.rs`). The rise of the photocurrent with reverse bias is not modelled.
 - [ ] **LDR (photoresistor)** — Analog (light-dependent resistance in a divider); ADC. P2. The C3 ADC now exists; needs a light-dependent resistance model.
 - [ ] **NTC thermistor** — Analog (resistance against temperature, typically a 10 kΩ divider); ADC. P2. The C3 ADC now exists; needs a temperature-dependent resistance part. A simple interpolating table is enough; a full Steinhart–Hart model can come later.
 - [ ] **Hall sensor** (digital latch such as A3144, or a linear hall) — Digital GPIO, or analog into ADC. P2. The digital form can use GPIO inputs; the linear form can use the ADC once a part exists.
@@ -193,7 +193,7 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 - [ ] **Op-amp** (LM358 class) — Analog macromodel or `subckt`; analog pins, sometimes ADC. P2. Named with AMS1117 and TL431 in the roadmap for phase P3. The `subckt` path already works (as the AMS1117 shows). Firmware can read the result through the ADC.
 - [ ] **Comparator** (LM393 class) — Analog macromodel; GPIO or analog. P2. Same `subckt` path. Its output can drive a C3 GPIO input.
 - [ ] **Shunt reference, TL431** — Analog macromodel or `subckt`; power / analog. P2. Also named in the phase P3 macromodel work. No SoC peripheral needed.
-- [ ] **Logic gates** (74HC00 / 08 / 32 / 04 class) — Digital (and analog I/O levels if a mixed model is used); GPIO. P3. `of-digital` is only a 4-state logic stub, so even a purely digital gate needs that kernel to grow. Electrical levels would use the analog solver.
+- [ ] **Logic gates** (74HC00 / 08 / 32 / 04 class) — Digital (and analog I/O levels if a mixed model is used); GPIO. P3. `slabvolt-digital` is only a 4-state logic stub, so even a purely digital gate needs that kernel to grow. Electrical levels would use the analog solver.
 - [x] **Shift register, 74HC595** (`ti.sn74hc595n`) — Digital (serial-in, parallel-out); GPIO or SPI. P2. Can be bit-banged on GPIO outputs (modelled) once a digital model exists; a SPI-attached version needs general-purpose SPI. Cascade and output-enable are GPIO.
 - [ ] **Shift register, 74HC165** — Digital (parallel-in, serial-out); GPIO or SPI. P2. Blocked on a digital model (GPIO inputs exist).
 - [ ] **I2C GPIO expander** (PCF8574 or MCP23017 class) — Digital protocol; I2C. P2. Blocked on I2C. The PCF8574 is also the usual HD44780 backpack.
@@ -202,11 +202,11 @@ Electromechanical models (DC motor with back-EMF and inertia, servo) are listed 
 
 ## Boards and interconnect
 
-There are no board, breadboard, wire or connector parts in `parts/` today. The ESP32-C3 *SoC* is modelled in `of-soc-esp32c3`; that is not the same as a DevKit part with a pinout, USB, regulator and onboard LED.
+There are no board, breadboard, wire or connector parts in `parts/` today. The ESP32-C3 *SoC* is modelled in `slabvolt-soc-esp32c3`; that is not the same as a DevKit part with a pinout, USB, regulator and onboard LED.
 
 - [ ] **ESP32-C3 DevKitM-1 class board** — Both (board pinout, USB, regulator, strapping, onboard LED/button, plus the existing C3 SoC); GPIO, UART or USB Serial/JTAG, power. P1. The SoC, ROM boot, flash and GPIO output path already exist. A board part still needs a pin map, usually the AMS1117 (already in the library) or another 3.3 V regulator, USB 5 V, and the onboard button (the push button and GPIO inputs now exist; GPIO9 is the BOOT button, also a strapping pin). Some C3 boards use the SoC's USB Serial/JTAG; others include a discrete USB-UART chip.
 - [ ] **ESP32-C3 SuperMini class board** — Both, same pieces as the DevKitM in a smaller pinout; GPIO, USB Serial/JTAG, power. P1. Same SoC and the same missing board-level part.
-- [ ] **ESP32 DevKitC class board** (classic Xtensa ESP32) — Both; GPIO, UART (usually a CP2102 or CH340), ADC, LEDC, and later I2C/SPI/RMT. P2. `of-soc-esp32` is a placeholder crate. Classic ESP32 is planned through a QEMU sidecar in phase P3, then an owned Xtensa core in P4.
+- [ ] **ESP32 DevKitC class board** (classic Xtensa ESP32) — Both; GPIO, UART (usually a CP2102 or CH340), ADC, LEDC, and later I2C/SPI/RMT. P2. `slabvolt-soc-esp32` is a placeholder crate. Classic ESP32 is planned through a QEMU sidecar in phase P3, then an owned Xtensa core in P4.
 - [ ] **ESP32-S3 DevKit class board** — Both; GPIO, USB, ADC, LEDC, I2C/SPI/RMT. P3. ESP32-S3 support is planned in phase P6; there is no SoC model yet.
 - [ ] **Solderless breadboard** (830-point / 400-point class) — Connectivity and mechanical fit, not a SPICE device; interconnect. P1. The part is the place to build; the roadmap's breadboard view (true 2.54 mm geometry, shorted rows, parts that do not fit) is phase P3 and depends on the schematic editor, which is not built yet.
 - [ ] **Jumper wires** (male–male, male–female) — BOM and breadboard artwork, not an electrical model beyond the net they belong to; interconnect. P1. Useful once a breadboard or schematic view can show wire colour and length (phase P3 view).
@@ -254,4 +254,4 @@ This is not a commitment, just a way to grow the library in step with the SoC:
 - [`docs/ROADMAP.md`](ROADMAP.md) — phase checklists, including the 50-part and electromechanical items
 - [`docs/DESIGN_AND_PLAN.md`](DESIGN_AND_PLAN.md) — device-model table (section 4) and the part format
 - [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-part) — how to add a part
-- [New part or model issue form](https://github.com/sjnorval/Ohmforge/issues/new?template=new_part.yml)
+- [New part or model issue form](https://github.com/slabvolt/slabvolt/issues/new?template=new_part.yml)

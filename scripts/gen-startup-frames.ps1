@@ -25,7 +25,7 @@ if (-not (Test-Path -LiteralPath $Src)) {
     throw "missing source video: $Src"
 }
 
-$Tmp = Join-Path $env:TEMP ("ohmforge-splash-" + [guid]::NewGuid().ToString("n"))
+$Tmp = Join-Path $env:TEMP ("slabvolt-splash-" + [guid]::NewGuid().ToString("n"))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 try {
     $pattern = Join-Path $Tmp "frame-%03d.jpg"

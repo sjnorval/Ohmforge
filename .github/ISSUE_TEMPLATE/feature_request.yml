@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Please check the [roadmap](https://github.com/sjnorval/Ohmforge/blob/main/docs/ROADMAP.md) and the [design plan](https://github.com/sjnorval/Ohmforge/blob/main/docs/DESIGN_AND_PLAN.md) first; the feature may already be planned for a later phase.
-        Open-ended ideas and questions fit better in [Discussions](https://github.com/sjnorval/Ohmforge/discussions/categories/ideas). Big changes (the component API, file formats, the QEMU sync protocol) need an RFC in `rfcs/`.
+        Thanks for the idea. Please check the [roadmap](https://github.com/slabvolt/slabvolt/blob/main/docs/ROADMAP.md) and the [design plan](https://github.com/slabvolt/slabvolt/blob/main/docs/DESIGN_AND_PLAN.md) first; the feature may already be planned for a later phase.
+        Open-ended ideas and questions fit better in [Discussions](https://github.com/slabvolt/slabvolt/discussions/categories/ideas). Big changes (the component API, file formats, the QEMU sync protocol) need an RFC in `rfcs/`.
         To request a new part or model, use the "New part or model" form instead.
   - type: textarea
     id: problem
@@ -20,7 +20,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: What should Ohmforge do? Include example netlists, firmware or UI sketches if you have them.
+      description: What should Slabvolt do? Include example netlists, firmware or UI sketches if you have them.
     validations:
       required: true
   - type: textarea

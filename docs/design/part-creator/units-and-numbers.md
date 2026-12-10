@@ -1,10 +1,10 @@
 # Part creator: units and numbers
 
-Status: proposed (design only). Grounded in `of_netlist::spice::parse_value` (`crates/of-netlist/src/spice.rs`) and `ParamSpec` (`crates/of-parts/src/lib.rs`).
+Status: proposed (design only). Grounded in `slabvolt_netlist::spice::parse_value` (`crates/slabvolt-netlist/src/spice.rs`) and `ParamSpec` (`crates/slabvolt-parts/src/lib.rs`).
 Date: 2026-11-26.
 Parent: [`../part-creator.md`](../part-creator.md).
 
-Two number languages exist in Ohmforge. Mixing them is the most likely way a part will simulate a thousand times too small or too large.
+Two number languages exist in Slabvolt. Mixing them is the most likely way a part will simulate a thousand times too small or too large.
 
 ## 1. `part.toml` is raw SI, not SPICE text
 
@@ -17,11 +17,11 @@ Values in `[analog].params` and in `[electrical]` tables are TOML numbers deseri
 
 The creator UI may *display* `1 kΩ` or `5 ms`, but it must **write** `1000.0` and `5e-3`. A TOML string `"1k"` will not deserialize as `ModelParam::Value(f64)` and will fail `parse_part`. A bare `1k` is invalid TOML.
 
-Units are strings (`ohm`, `V`, `A`, `s`, …), not parsed by `of-parts`. Prefer the spellings already in the library (`ohm`, not `Ω`, in the file). The UI may render the symbol.
+Units are strings (`ohm`, `V`, `A`, `s`, …), not parsed by `slabvolt-parts`. Prefer the spellings already in the library (`ohm`, not `Ω`, in the file). The UI may render the symbol.
 
 ## 2. SPICE decks use `parse_value`
 
-`ohmforge run` on a `.cir` file, subcircuit flattening in `of-components`, and any imported `.lib` go through `of_netlist::spice::parse_value`. That function:
+`slabvolt run` on a `.cir` file, subcircuit flattening in `slabvolt-components`, and any imported `.lib` go through `slabvolt_netlist::spice::parse_value`. That function:
 
 1. Trims and converts the token to **ASCII lowercase**.
 2. Reads a decimal mantissa (optional exponent with `e`).
@@ -51,12 +51,12 @@ The creator and the SPICE importer must:
 
 ## 3. Tolerances and corners
 
-`ParamSpec` in `of-parts`:
+`ParamSpec` in `slabvolt-parts`:
 
 - `tol` is **relative**, `0.01` means 1 %, not 1 Ω.
 - If `min`/`max` are absent, `low = typ * (1 - tol)` and `high = typ * (1 + tol)`.
 - If `typ` is absent, `typical()` is the mid-point of `min` and `max`, or whichever one is present.
-- `Corner::Min` / `Max` / `Deviation(k)` with `k` in `[-1, 1]` feed the analog bridge (`of-components` builds a board at a corner).
+- `Corner::Min` / `Max` / `Deviation(k)` with `k` in `[-1, 1]` feed the analog bridge (`slabvolt-components` builds a board at a corner).
 - `tolerance()` derives a relative spread from min/max around typ when `tol` is missing. If typ is 0, relative tolerance is `None`.
 
 Pitfalls:
@@ -71,13 +71,13 @@ The creator should display both “±1 %” and the implied min/max, and write `
 
 There is no first-class `temp` or `vcc` field on a rating today. Conditions live in `note` (`"VCC = 15 V, IOL = 50 mA"`, `"at 100 V DC"`, `"thick film, +/-100 ppm/K"`). `.temp` is a SPICE directive the parser understands at deck level (`spice.rs`).
 
-Until a structured conditions table exists, official ratings that depend on supply, temperature or load **must** put those conditions in `note`. “Check model” fixtures must use the same conditions (the NE555 tests already distinguish 5 V and 15 V cases in `crates/of-components/tests/ne555_datasheet.rs`).
+Until a structured conditions table exists, official ratings that depend on supply, temperature or load **must** put those conditions in `note`. “Check model” fixtures must use the same conditions (the NE555 tests already distinguish 5 V and 15 V cases in `crates/slabvolt-components/tests/ne555_datasheet.rs`).
 
 `tc1`/`tc2` are per-degree-K tempcos on primitives. Do not treat them as ratings.
 
 ## 5. Float precision and formatting
 
 - Store TOML numbers that round-trip through `toml` / `f64` without pretty but lossy rounding. Prefer decimal or scientific notation that shows the datasheet digits (`13.3`, `30e-9`), not a 17-digit dump.
-- Canonical formatting (C1 `ohmforge part fmt`) must be deterministic so official packs do not churn in git. Pin a style: period decimal, no thousands separators, scientific notation for magnitudes below 1e-3 or above 1e6 unless the file already uses a clear decimal.
+- Canonical formatting (C1 `slabvolt part fmt`) must be deterministic so official packs do not churn in git. Pin a style: period decimal, no thousands separators, scientific notation for magnitudes below 1e-3 or above 1e6 unless the file already uses a clear decimal.
 - Comparisons in tests should follow the existing patterns: exact for integers and pin maps; relative or absolute bands for analogue values (see [verification.md](verification.md)). Do not compare raw `f64` bit patterns from two formatters.
 - `price_zar_cents` is `u64` integer cents. Never store a fractional rand in that field (`12` means R0.12, `4590` means R45.90 on the ESP32-C3 module offer).

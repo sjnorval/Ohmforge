@@ -6,7 +6,7 @@
  * ROM, the ESP-IDF second-stage bootloader, then this app from flash.
  * It prints a banner on UART0 and toggles GPIO8 every 500 µs.
  *
- * Copyright (C) 2026 Ohmforge contributors
+ * Copyright (C) 2026 Slabvolt contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
