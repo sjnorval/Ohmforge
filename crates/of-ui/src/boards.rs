@@ -10,7 +10,7 @@ use crate::wiring::{self, Schematic};
 pub(crate) fn board(kind: DemoKind, position: Option<f64>) -> Schematic {
     file_board(kind, position).unwrap_or_else(|e| {
         // Unreachable for the shipped files (tested).
-        eprintln!("Ohmforge: {} schematic: {e}", session_sim::source_path(kind));
+        eprintln!("Slabvolt: {} schematic: {e}", session_sim::source_path(kind));
         Schematic::default()
     })
 }

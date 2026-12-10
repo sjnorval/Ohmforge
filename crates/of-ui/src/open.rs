@@ -18,7 +18,7 @@ pub(crate) fn pick_circuit(ctx: &Context, dir: Option<PathBuf>) -> std::io::Resu
     let run = move || {
         let mut dialog = rfd::FileDialog::new()
             .set_title("Open circuit")
-            .add_filter("Ohmforge circuit", &["toml"])
+            .add_filter("Slabvolt circuit", &["toml"])
             .add_filter("All files", &["*"]);
         if let Some(dir) = dir.filter(|d| d.is_dir()) {
             dialog = dialog.set_directory(dir);

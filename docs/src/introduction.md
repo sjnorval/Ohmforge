@@ -1,6 +1,6 @@
-# Ohmforge
+# Slabvolt
 
-Ohmforge is an open-source, true-to-life ESP32 circuit simulator. It runs
+Slabvolt is an open-source, true-to-life ESP32 circuit simulator. It runs
 unmodified ESP32 firmware against a SPICE-grade analog circuit in one
 deterministic simulation.
 

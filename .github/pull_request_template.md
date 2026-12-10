@@ -1,5 +1,5 @@
 <!--
-Thanks for contributing to Ohmforge. Please read CONTRIBUTING.md first.
+Thanks for contributing to Slabvolt. Please read CONTRIBUTING.md first.
 Contributions to the application, solver and emulation are AGPL-3.0-or-later; the interop crates of-netlist, of-parts, of-bom, of-kicad and of-circuit-format are MIT OR Apache-2.0; parts data, artwork and docs are CC-BY-SA-4.0.
 -->
 

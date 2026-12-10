@@ -316,13 +316,13 @@ pub fn load_from(path: &Path) -> AppPrefs {
     match toml::from_str::<AppPrefs>(&text) {
         Ok(mut prefs) => {
             if let Err(err) = of_instruments::ring::checked_event_headroom(prefs.scope.event_headroom) {
-                eprintln!("Ohmforge preferences: {err} ({})", path.display());
+                eprintln!("Slabvolt preferences: {err} ({})", path.display());
                 prefs.scope.event_headroom = of_instruments::ring::EVENT_HEADROOM;
             }
             prefs
         }
         Err(err) => {
-            eprintln!("Ohmforge preferences: {err} ({})", path.display());
+            eprintln!("Slabvolt preferences: {err} ({})", path.display());
             AppPrefs::default()
         }
     }

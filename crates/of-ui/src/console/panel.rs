@@ -446,7 +446,7 @@ fn export_file_name(unix: u64, ext: &str) -> String {
     format!("ohmforge-log-{unix}.{ext}")
 }
 
-/// The Save dialog's starting folder: `logs` in the Ohmforge config folder.
+/// The Save dialog's starting folder: `logs` in the Slabvolt config folder.
 #[cfg(not(target_arch = "wasm32"))]
 fn export_dir() -> std::path::PathBuf {
     crate::prefs::config_dir()

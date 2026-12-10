@@ -3,7 +3,7 @@
 # comparison tests.
 #
 # ngspice is used ONLY as an external program to produce data files. It is
-# never linked, vendored or shipped with Ohmforge (most of ngspice is BSD,
+# never linked, vendored or shipped with Slabvolt (most of ngspice is BSD,
 # but one GPL file exists in its tree; running the binary keeps us clear of
 # it entirely).
 #
@@ -26,7 +26,7 @@ for cir in "$cir_dir"/*.cir; do
   # Deck without .end, plus a control block that writes the vectors.
   # Relative .include paths are made absolute (the deck runs from $tmp).
   grep -vi '^\.end$' "$cir" | DIR="$cir_dir" perl -pe 's{^(\.inc(?:lude)?\s+)(?!/)(\S+)}{$1$ENV{DIR}/$2}i' > "$deck"
-  # "* ngspice-replace: FROM => TO" lines rewrite Ohmforge-only syntax
+  # "* ngspice-replace: FROM => TO" lines rewrite Slabvolt-only syntax
   # (ESR/ESL, LED models, ...) into plain SPICE for the reference run; a
   # literal \n in TO starts a new line.
   while IFS= read -r rep; do

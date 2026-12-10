@@ -4,7 +4,7 @@
 # electrical characteristics, 6.6 timing requirements, 6.7 switching
 # characteristics and 6.8 Cpd (74 columns, 25 °C; switching with CL = 50 or
 # 150 pF, Figure 7-1), Table 8-1 function table.
-# Ohmforge's model (crates/of-components/src/hc595.rs, the "Mixed-signal
+# Slabvolt's model (crates/of-components/src/hc595.rs, the "Mixed-signal
 # boundary" in docs/design/component-packs.md): the registers live in a
 # kernel engine clocked by VCC/2 threshold crossings of the inputs; the
 # outputs are of-analog CmosOutput stages with the SN74HC04's square-law

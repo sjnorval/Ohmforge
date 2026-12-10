@@ -4,7 +4,7 @@ Status: proposed (design only). Grounded in `of_netlist::spice::parse_value` (`c
 Date: 2026-11-26.
 Parent: [`../part-creator.md`](../part-creator.md).
 
-Two number languages exist in Ohmforge. Mixing them is the most likely way a part will simulate a thousand times too small or too large.
+Two number languages exist in Slabvolt. Mixing them is the most likely way a part will simulate a thousand times too small or too large.
 
 ## 1. `part.toml` is raw SI, not SPICE text
 

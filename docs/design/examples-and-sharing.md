@@ -23,7 +23,7 @@ Goals:
 Non-goals:
 
 - Accounts, a hosted gallery service, or a billing model. Those remain parked under cloud accounts.
-- Uploading a pack to Ohmforge infrastructure.
+- Uploading a pack to Slabvolt infrastructure.
 - Bundling other people's closed toolchains or unlicensed firmware.
 - Real-time collaboration on a running simulation.
 
@@ -33,7 +33,7 @@ Non-goals:
 
 **Packs.** File → Export pack writes a zip or `.ohmforge` archive of the project folder. File → Open pack unpacks into a folder the user chooses and opens it. `ohmforge pack <project>` and `ohmforge unpack <archive> <dir>` do the same on the command line. The pack lists its format version. Secrets never go in a pack: supplier API keys, session tokens and the contents of the OS keychain are excluded, and `bom.toml` only carries prices the user typed themselves.
 
-**Share links.** A pack can be pointed to by a path or an HTTPS URL of the archive (for example a raw file on a git host the user already uses). The desktop app (P3) and the web app (P4) accept that URL, download or open the pack with the user's consent, and then work offline. There is no Ohmforge account in this flow. If the web app is asked to open a pack from the network, it says so and does not send the pack on to any other server.
+**Share links.** A pack can be pointed to by a path or an HTTPS URL of the archive (for example a raw file on a git host the user already uses). The desktop app (P3) and the web app (P4) accept that URL, download or open the pack with the user's consent, and then work offline. There is no Slabvolt account in this flow. If the web app is asked to open a pack from the network, it says so and does not send the pack on to any other server.
 
 ## 4. Technical approach
 

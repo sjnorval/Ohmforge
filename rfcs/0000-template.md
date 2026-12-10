@@ -36,7 +36,7 @@ simulation crates).
 
 ## Licensing impact
 
-Ohmforge code is AGPL-3.0-or-later; parts data, artwork and docs are CC-BY-SA-4.0.
+Slabvolt code is AGPL-3.0-or-later; parts data, artwork and docs are CC-BY-SA-4.0.
 Dependencies must stay on the `deny.toml` allow list (no GPL-2.0-only or LGPL).
 Do not copy code from QEMU, Falstad CircuitJS, SimulIDE or Wokwi. QEMU, if used,
 stays out of process via `of-cpu-qemu-ipc` and is never linked or `dlopen`ed.

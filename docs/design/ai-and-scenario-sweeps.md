@@ -6,11 +6,11 @@ Related: [`compatibility-checks.md`](compatibility-checks.md) (P3 visible check 
 
 Stefan asked for three things that share one foundation:
 
-1. A way to link AI models to Ohmforge so they can look up current BOM details and set up and run checks.
+1. A way to link AI models to Slabvolt so they can look up current BOM details and set up and run checks.
 2. Mass scenario runs: the same circuit simulated many times with changing variables (tolerances, supply, temperature, load, stimuli, firmware inputs), checked against pass/fail rules and graphed, so the operating thresholds of the design being drawn are visible.
 3. A datasheet sweep for the parts in a design, and AI models that can be given those datasheets, read the schematic and advise on it or point out likely failures.
 
-The foundation is one headless, deterministic batch runner and one local tool interface. People use it from the CLI and the app; AI models use it through the Model Context Protocol (MCP). Ohmforge never bundles a model and never links an AI vendor SDK.
+The foundation is one headless, deterministic batch runner and one local tool interface. People use it from the CLI and the app; AI models use it through the Model Context Protocol (MCP). Slabvolt never bundles a model and never links an AI vendor SDK.
 
 ## 1. Current state
 
@@ -26,7 +26,7 @@ What exists on `main` (23 November 2026) that this plan builds on:
 | Base engine first slice: `EngineBuilder` → `BuiltEngine` (`operating_point`, `check_kcl`), `Component` trait with `commit → Health { Ok, Warning, Damaged }`, `readings`, `FaultKind` | `of-engine`, `of-component-api` (RFC 0001) | Each scenario builds a fresh engine; `Health` and readings feed checks. Only the bench PSU returns a non-`Ok` health today |
 | Headless CLI: `ohmforge run <netlist.cir>` (SPICE decks, CSV/VCD out), `validate-parts`, `bom <demo>` | `of-cli` | Grows `sweep`, `review`, `mcp` and `parts datasheets` subcommands |
 | Results writers: `OpPoint`, `Sweep`, `Waveforms` with CSV and VCD | `of-analog::results` | Per-run waveform export |
-| ngspice | Never linked; external tool for golden data only | Unchanged: sweeps run on the Ohmforge solver |
+| ngspice | Never linked; external tool for golden data only | Unchanged: sweeps run on the Slabvolt solver |
 
 What does not exist: circuit files (E4), the measurement service (E5), any batch or parallel runner, seeded random sampling, a results store, plotting, the control API (I1), any MCP server, a datasheet store, a structured limits table, rule-based design checks, or any AI integration. The workspace has no `rayon`, `rand`, `rusqlite` or plotting dependency yet.
 
@@ -35,16 +35,16 @@ What does not exist: circuit files (E4), the measurement service (E5), any batch
 Goals:
 
 - **Mass scenarios.** Run thousands to hundreds of thousands of variants of one circuit headlessly, in parallel on all CPU cores, and show where it stops working: operating regions, thresholds, yield.
-- **Deterministic and resumable.** The same sweep file, seed and Ohmforge version give the same results bit for bit, whatever the thread count; an interrupted sweep continues where it stopped.
+- **Deterministic and resumable.** The same sweep file, seed and Slabvolt version give the same results bit for bit, whatever the thread count; an interrupted sweep continues where it stopped.
 - **Checks people can read.** Pass/fail rules on voltages, currents, timing, power and part ratings, written in a small TOML file next to the circuit.
 - **Any model, local or cloud.** AI clients connect through MCP over stdio or local HTTP: a local model (for example through Ollama) or a cloud model, chosen by the user.
-- **Safe by default.** The AI link is read-only until the user enables writes; every write is a proposal the user confirms; supplier keys never leave Ohmforge; hand entries are never overwritten; every tool call is logged.
+- **Safe by default.** The AI link is read-only until the user enables writes; every write is a proposal the user confirms; supplier keys never leave Slabvolt; hand entries are never overwritten; every tool call is logged.
 - **Datasheets at hand.** Every part in a design has a known datasheet URL, revision and hash; the PDF is cached locally for the user and for an AI reviewer.
 - **Rules first, AI on top.** Deterministic design checks run without any model; AI findings are advisory, cite the datasheet page, and are never applied automatically.
 
 Non-goals:
 
-- Bundling, hosting or paying for a model; linking a vendor SDK; an Ohmforge cloud service.
+- Bundling, hosting or paying for a model; linking a vendor SDK; a Slabvolt cloud service.
 - Letting a model edit `part.toml`, push to Git, order parts or change files outside the project.
 - Committing datasheet PDFs or supplier prices (copyright and supplier terms; see [`parts-availability.md`](parts-availability.md) §3e).
 - Replacing engineering judgement. Sweeps and reviews show evidence; the user decides.
@@ -61,7 +61,7 @@ flowchart TD
         CLI[CLI: ohmforge sweep, review, parts datasheets]
         AI[AI client over MCP<br/>local model, e.g. Ollama, or cloud]
     end
-    subgraph HOST[Ohmforge host process: of-app or ohmforge serve / mcp]
+    subgraph HOST[Slabvolt host process: of-app or ohmforge serve / mcp]
         MCP[MCP server<br/>stdio or loopback HTTP<br/>tools, resources, prompts]
         CTRL[Control API, I1<br/>of-control JSON-RPC]
         GATE[Permission gate<br/>read-only default, confirm writes,<br/>cloud notice, audit log]
@@ -101,12 +101,12 @@ flowchart TD
 
 ### 4a. Why MCP
 
-The Model Context Protocol is an open protocol for giving models tools and context, built on JSON-RPC 2.0 with a stdio transport and a streamable HTTP transport (specification at [modelcontextprotocol.io](https://modelcontextprotocol.io)). Desktop chat apps, VS Code agents and local-model front ends (several of which run models through Ollama) can act as MCP clients. Supporting MCP means Ohmforge works with any model the user already runs, without picking a vendor, and it rides on the JSON-RPC work I1 does anyway.
+The Model Context Protocol is an open protocol for giving models tools and context, built on JSON-RPC 2.0 with a stdio transport and a streamable HTTP transport (specification at [modelcontextprotocol.io](https://modelcontextprotocol.io)). Desktop chat apps, VS Code agents and local-model front ends (several of which run models through Ollama) can act as MCP clients. Supporting MCP means Slabvolt works with any model the user already runs, without picking a vendor, and it rides on the JSON-RPC work I1 does anyway.
 
 ### 4b. Server
 
 - `ohmforge mcp [--project DIR] [--stdio | --listen 127.0.0.1:PORT] [--allow-writes]`; and in the app, Settings → AI link: enable, transport, write permission, connected clients.
-- **Stdio** is the default (the client starts Ohmforge as a subprocess; nothing listens on a port). **Local HTTP** binds loopback only and needs the same per-session token as I1 (session file readable only by the user).
+- **Stdio** is the default (the client starts Slabvolt as a subprocess; nothing listens on a port). **Local HTTP** binds loopback only and needs the same per-session token as I1 (session file readable only by the user).
 - One project per server session; a second client attaches read-only.
 
 ### 4c. Tools, resources and prompts (first set; names illustrative)
@@ -128,9 +128,9 @@ Resources expose the circuit file, the BOM, the latest sweep report and the data
 - **Read-only by default.** Write tools are not even listed until the user enables writes for the session.
 - **Proposals, not edits.** A write tool creates a pending change (a diff of `bom.toml`, the circuit file or a new sweep file). The app shows it; the user accepts or rejects. Headless, `ohmforge mcp --allow-writes` still writes proposals to a `proposals/` folder for review unless `--apply` was also given by the user.
 - **Hand entries win.** No AI tool changes a hand-entered value in `bom.toml` or a hand-entered `part.toml` price ([`parts-availability.md`](parts-availability.md) §7 invariant 8). A model may propose a new hand entry; the old one is kept and shown beside it until the user accepts.
-- **Keys stay home.** The model never sees supplier API keys or keychain entries. `bom.check` and `parts.refresh` run inside Ohmforge with the user's keys and the planner's per-provider budgets; the model sees results only. A per-session lookup cap (default: the planner's daily budget share) stops a looping model from exhausting the user's quota.
+- **Keys stay home.** The model never sees supplier API keys or keychain entries. `bom.check` and `parts.refresh` run inside Slabvolt with the user's keys and the planner's per-provider budgets; the model sees results only. A per-session lookup cap (default: the planner's daily budget share) stops a looping model from exhausting the user's quota.
 - **Run caps.** `sweep.run` takes a maximum run count and wall-time limit (defaults 10,000 runs, 10 minutes, user-configurable); larger sweeps need the user's confirmation.
-- **Cloud notice.** Ohmforge cannot tell where an MCP client's model runs, so the first time a session asks for datasheet text or the full circuit, the app shows which client is asking and what will be sent, with allow once, allow for this project, or deny. An in-app model connector, if one is added later (section 7c), must show the same notice before anything goes to a non-loopback endpoint.
+- **Cloud notice.** Slabvolt cannot tell where an MCP client's model runs, so the first time a session asks for datasheet text or the full circuit, the app shows which client is asking and what will be sent, with allow once, allow for this project, or deny. An in-app model connector, if one is added later (section 7c), must show the same notice before anything goes to a non-loopback endpoint.
 - **Audit log.** Every tool call (time, client name, tool, arguments without secrets, result size, accepted or rejected) goes to `ohmforge-ai.log` in the project's `.ohmforge/` folder, viewable in the app.
 
 ## 5. Scenario sweeps
@@ -268,7 +268,7 @@ keep_waveforms = "failing"   # none | failing | all | sample(50)
   3. a manufacturer product page entered by a maintainer.
 - For each document it records: URL, the final URL after redirects, title, manufacturer revision and date where the PDF states them, SHA-256 of the file, size, `fetched_at`, and the source of the URL.
 - **New revisions**: a later refresh compares `ETag`/`Last-Modified` and then the hash; a changed hash with a new revision string is a new revision, kept side by side; dependent limits (6c) are flagged for re-review.
-- **Where it lives**: the metadata (URL, revision, date, hash, source) is a shareable fact and goes in the `availability/` dataset ([`parts-availability.md`](parts-availability.md) §3e), CC-BY-SA-4.0, through reviewed PRs (the A5 scheduled job can refresh it). The PDFs are the manufacturers' copyright: cached per user in the platform data directory (`%LOCALAPPDATA%\Ohmforge\datasheets\<sha256>.pdf` on Windows), never committed, never redistributed.
+- **Where it lives**: the metadata (URL, revision, date, hash, source) is a shareable fact and goes in the `availability/` dataset ([`parts-availability.md`](parts-availability.md) §3e), CC-BY-SA-4.0, through reviewed PRs (the A5 scheduled job can refresh it). The PDFs are the manufacturers' copyright: cached per user in the platform data directory (`%LOCALAPPDATA%\Slabvolt\datasheets\<sha256>.pdf` on Windows), never committed, never redistributed.
 - Fetching follows the same rules as supplier lookups: official links, polite rate limits, no scraping where terms forbid it, offline mode from the cache.
 
 ### 6b. Text extraction
@@ -413,13 +413,13 @@ Small PRs with tests. P3 already carries E4 to E6, I1 to I4 and A1 to A3; the it
 
 1. **No model bundled, no vendor SDK linked.** MCP only for now; the user chooses the model in their MCP client.
 2. **Read-only by default; writes are proposals** confirmed by the user, and every AI action is in the audit log.
-3. **Keys never leave Ohmforge.** Supplier keys stay in the keychain; models see results only, within budgets and caps.
+3. **Keys never leave Slabvolt.** Supplier keys stay in the keychain; models see results only, within budgets and caps.
 4. **Hand entries are never overwritten** by any AI tool, refresh or sweep.
 5. **Deterministic sweeps.** Same spec, inputs, seed and version give the same stored results for any thread count.
 6. **Simulation crates stay clean.** Runners, stores, MCP and HTTP live in host crates; the wasm32 check keeps passing.
 7. **No copyrighted documents committed.** Datasheet PDFs and extracted text stay in the user's cache; only metadata and cited numeric limits are committed.
 8. **Rules first, AI advisory.** Rule-based findings never depend on a model; AI findings carry their source and evidence and are never auto-applied.
-9. **ngspice never linked**; sweeps run on the Ohmforge solver.
+9. **ngspice never linked**; sweeps run on the Slabvolt solver.
 
 ## 11. Risks
 

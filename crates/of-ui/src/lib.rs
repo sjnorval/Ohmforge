@@ -4,6 +4,8 @@
 mod wiring;
 
 #[cfg(feature = "gui")]
+mod about;
+#[cfg(feature = "gui")]
 mod adc_pwm;
 #[cfg(feature = "gui")]
 mod bench;

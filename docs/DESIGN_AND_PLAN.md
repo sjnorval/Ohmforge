@@ -1,4 +1,6 @@
-# Ohmforge: an ESP32 circuit simulator in Rust
+# Slabvolt: an ESP32 circuit simulator in Rust
+
+> Slabvolt was formerly called Ohmforge; the crates, the CLI binary and the repository still use the old name for now.
 
 > **Design and development plan, draft 1, 12 November 2026.**
 > A researched design and phased development plan for an open-source, true-to-life ESP32 mixed-signal simulator with built-in bill-of-materials tracking.
@@ -63,7 +65,7 @@
 | Renode | Multi-node SoC simulator, deterministic virtual time, Robot tests | Excellent test automation model | Xtensa core only, no ESP32 SoC; C3 interrupt controller unsupported |
 | Velxio (open source) | avr8js and rp2040js in browser; lcgamboa QEMU fork for ESP32; ngspice for analog nets | Proves the QEMU plus ngspice hybrid | Server-side QEMU, Python glue, loose timing coupling |
 
-The gap nobody fills: real firmware, an honest analog solver and the parts you will actually buy, in one deterministic tool. Wokwi wins on MCU breadth, SPICE wins on electrical truth; Ohmforge's job is to join them with tight time synchronisation.
+The gap nobody fills: real firmware, an honest analog solver and the parts you will actually buy, in one deterministic tool. Wokwi wins on MCU breadth, SPICE wins on electrical truth; Slabvolt's job is to join them with tight time synchronisation.
 
 - **Borrow from Wokwi:** declarative text project files, a small custom-chip API, CI-friendly headless runs, GDB.
 - **Borrow from Falstad:** live current animation and reuse of the LU factorisation when the matrix is unchanged.
@@ -74,7 +76,7 @@ The gap nobody fills: real firmware, an honest analog solver and the parts you w
 
 ## 3. ESP32 emulation options
 
-| Peripheral | Espressif QEMU | Wokwi | Ohmforge target |
+| Peripheral | Espressif QEMU | Wokwi | Slabvolt target |
 |---|---|---|---|
 | CPU, interrupts, timers | Yes | Yes | P2 (C3), P4 (Xtensa) |
 | GPIO matrix / IOMUX | No | Yes | P2, with electrical pin model |
@@ -310,7 +312,7 @@ artwork = "CC-BY-SA-4.0"
 
 1. **Accept what the toolchains produce.** ELF from ESP-IDF, Arduino-ESP32, esp-hal/esp-idf-hal (Rust), MicroPython; merged flash `.bin`; UF2. MicroPython on the ESP32-C3 is scheduled in P4 ([`design/micropython.md`](design/micropython.md)); it is not part of the P2 Arduino/ESP-IDF demo family.
 2. **Parse and map.** Our own minimal ELF32 reader in `of-firmware` for segments and symbols (`object`/`goblin` remain options for wider formats), `gimli` for DWARF so the debugger and profiler show source lines and variables.
-3. **Build a flash image.** Ohmforge parses and writes ESP images with its own code (`of_firmware::EspImage`: header, segments, checksum and our own SHA-256; no espflash dependency) and will place bootloader, partition table and app at real offsets; eFuses from a per-chip default file.
+3. **Build a flash image.** Slabvolt parses and writes ESP images with its own code (`of_firmware::EspImage`: header, segments, checksum and our own SHA-256; no espflash dependency) and will place bootloader, partition table and app at real offsets; eFuses from a per-chip default file.
 4. **Boot like silicon.** Run the real mask ROM from Espressif's esp-rom-elfs (Apache-2.0 files around closed-source ROM code, so fetched by a script with a pinned checksum and never committed or bundled), through the ESP-IDF second-stage bootloader (espflash's prebuilt one, fetched the same way; an esp-hal app boots this way), or a fast direct-boot path that skips the bootloader.
 5. **Watch and rebuild.** Optional: watch the build directory and hot-reload the firmware while keeping the circuit state.
 6. **Debug.** GDB remote protocol via the `gdbstub` crate: breakpoints, watchpoints, and pausing virtual time.
@@ -335,7 +337,7 @@ artwork = "CC-BY-SA-4.0"
 | Example gallery | Official, documented projects that open as user-owned copies ([`design/examples-and-sharing.md`](design/examples-and-sharing.md)) |
 | Checks | Visible, cited compatibility and wiring findings ([`design/compatibility-checks.md`](design/compatibility-checks.md)) |
 
-Firmware is written in the user's editor, not inside Ohmforge ([`design/editor-integration.md`](design/editor-integration.md)). The breadboard is a 2D, true-pitch view of the same circuit ([`design/breadboard.md`](design/breadboard.md)), not a 3D bench. A project can be handed on as a file pack, without an account.
+Firmware is written in the user's editor, not inside Slabvolt ([`design/editor-integration.md`](design/editor-integration.md)). The breadboard is a 2D, true-pitch view of the same circuit ([`design/breadboard.md`](design/breadboard.md)), not a 3D bench. A project can be handed on as a file pack, without an account.
 
 Schematic net routing for the editor (and for replacing the hand-authored demo polylines) is specified in [`docs/design/wire-routing.md`](design/wire-routing.md), under decision d1.
 
@@ -396,12 +398,12 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 
 | Item | Licence | How we use it safely |
 |---|---|---|
-| Ohmforge code | AGPL-3.0-or-later, except the interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format` (MIT OR Apache-2.0) | Strong copyleft on the application, solver and emulation: anyone who ships them or runs them as a hosted service must share their full source; patent grant included; compatible with the permissive crates. Closed-source use of the AGPL code needs a separate commercial licence |
+| Slabvolt code | AGPL-3.0-or-later, except the interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format` (MIT OR Apache-2.0) | Strong copyleft on the application, solver and emulation: anyone who ships them or runs them as a hosted service must share their full source; patent grant included; compatible with the permissive crates. Closed-source use of the AGPL code needs a separate commercial licence |
 | Parts data, artwork, docs | CC-BY-SA-4.0 | Reusable with attribution; changed or derived parts must be shared under the same licence |
 | egui, wgpu, faer, nalgebra, serde, object, gimli | MIT and/or Apache-2.0 | Link freely |
 | Espressif ROM ELFs | Apache-2.0 | May redistribute; ship LICENSE and NOTICE; prefer download-on-first-run |
 | ESP-IDF, esp-hal, esp-pacs | Apache-2.0 / MIT | Reference and generate register maps |
-| Espressif QEMU, lcgamboa fork | GPL-2.0 | Separate repo and separate process over a documented socket protocol; never linked or dlopen-ed into Ohmforge |
+| Espressif QEMU, lcgamboa fork | GPL-2.0 | Separate repo and separate process over a documented socket protocol; never linked or dlopen-ed into Slabvolt |
 | Unicorn engine | GPL-2.0 | Avoid; it also lacks Xtensa |
 | ngspice | BSD-3 core; numparam LGPL; table.cm GPL | Optional: loaded at runtime, used as a CI oracle; never ship table.cm; do not use the ngspice name in ours |
 | SuiteSparse KLU | LGPL-2.1 | Avoid in core; faer's sparse LU instead |
@@ -425,7 +427,7 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 |---|---|---|
 | `ohmforge` | Workspace, app, CLI, docs, RFCs | AGPL-3.0-or-later (interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad`, `of-circuit-format`: MIT OR Apache-2.0) |
 | `ohmforge-parts` | Community parts library (or `parts/` in-tree until it grows) | CC-BY-SA-4.0 data, AGPL models |
-| `ohmforge-qemu-bridge` | Patched Espressif QEMU speaking the Ohmforge sync protocol | GPL-2.0 |
+| `ohmforge-qemu-bridge` | Patched Espressif QEMU speaking the Slabvolt sync protocol | GPL-2.0 |
 | `ohmforge-hil` | Hardware rig firmware, capture scripts, reference traces | AGPL-3.0-or-later |
 
 - **Governance:** start as a BDFL project with Stefan as lead maintainer; `GOVERNANCE.md` describes how a contributor becomes a maintainer (sustained, reviewed contributions) and when it moves to a small core team.
@@ -515,7 +517,7 @@ allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
 - A **web demo** that opens a working ESP32 circuit in one click is the strongest recruiting tool; link it from the README.
 - Keep the **first contribution under an hour:** adding a part is TOML-only, with good first issues always stocked.
 - **Accuracy bounties:** credit and a showcase spot for bench captures that expose simulator error.
-- **Fast, friendly review** (target first response within 48 hours), GitHub Discussions for questions, a showcase gallery of real builds made from Ohmforge BOMs.
+- **Fast, friendly review** (target first response within 48 hours), GitHub Discussions for questions, a showcase gallery of real builds made from Slabvolt BOMs.
 
 ---
 
@@ -533,7 +535,7 @@ allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
 
 ```mermaid
 gantt
-    title Ohmforge roadmap (weeks from start, estimate)
+    title Slabvolt roadmap (weeks from start, estimate)
     dateFormat X
     axisFormat %s
     section Phases

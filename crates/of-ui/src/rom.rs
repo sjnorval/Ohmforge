@@ -20,7 +20,7 @@ use of_soc_esp32c3::bootloader::{C3_BOOTLOADER_FILE, C3_BOOTLOADER_SHA256};
 use of_soc_esp32c3::rom::{C3_ROM_FILE, C3_ROM_SHA256, ROM_ELFS_RELEASE, RomImage, boot_from_rom};
 
 /// Shown in the GUI when the ROM or bootloader has not been fetched.
-pub(crate) const MISSING_MESSAGE: &str = "This demo needs Espressif's ESP32-C3 ROM and espflash's second-stage bootloader, which are not bundled with Ohmforge. Run scripts/fetch-esp-rom-elfs.ps1 (or scripts/fetch-esp-rom-elfs.sh) and click Reset. Unlike the LED blink demo, these esp-hal apps (dimmer, fade, and the push-button demos) cannot start from the app image alone.";
+pub(crate) const MISSING_MESSAGE: &str = "This demo needs Espressif's ESP32-C3 ROM and espflash's second-stage bootloader, which are not bundled with Slabvolt. Run scripts/fetch-esp-rom-elfs.ps1 (or scripts/fetch-esp-rom-elfs.sh) and click Reset. Unlike the LED blink demo, these esp-hal apps (dimmer, fade, and the push-button demos) cannot start from the app image alone.";
 
 /// The search folders and checks are `of_circuit::fs::fetch_pinned`'s
 /// (`OF_ESP_ROM_DIR`, `RUNNER_TEMP`, `.cache`; `OF_REQUIRE_ESP_ROM` panics).

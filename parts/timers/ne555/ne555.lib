@@ -1,4 +1,4 @@
-* NE555 precision timer: Ohmforge macromodel (original work, not a vendor
+* NE555 precision timer: Slabvolt macromodel (original work, not a vendor
 * model). Licence: CC-BY-SA-4.0, like the rest of parts/.
 *
 * Source: TI SLFS022K "xx555 Precision Timers" (revised March 2026).

@@ -6,7 +6,7 @@
 # (1.2/2.5/3.3 V and 0.6/1.6/2.0 V). Outputs as the SN74HC04 (same table);
 # the delay law (td_a, td_c) is refitted to the HC14 tpd, 55/12/11 ns, as a
 # compromise across the three supplies: 48.8/12.7/9.8 ns; the edge is kept.
-# Ohmforge's own fit of the behavioural gate (of-analog CmosGate, see
+# Slabvolt's own fit of the behavioural gate (of-analog CmosGate, see
 # crates/of-analog/src/devices/cmos.rs and docs/design/component-packs.md):
 # - Output transistors: level-1 square law with mobility degradation,
 #   least-squares fitted to the SN74HC04 Figures 6-1 (VOH) and 6-2 (VOL) at

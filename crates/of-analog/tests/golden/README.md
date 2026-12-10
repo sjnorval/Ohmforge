@@ -5,13 +5,13 @@ reference values for `tests/ngspice_compare.rs`.
 
 * Generator: `ngspice-41`, the conda-forge `ngspice-exe` package, run in
   batch mode by `scripts/gen-ngspice-golden.sh` on the development box.
-* ngspice was run only as an **external program**. Ohmforge does not link,
+* ngspice was run only as an **external program**. Slabvolt does not link,
   vendor, port or ship any ngspice code. ngspice is mostly BSD-licensed, but
   its tree contains one GPL file; running the binary separately keeps
-  Ohmforge clear of it. Do not add ngspice as a dependency.
+  Slabvolt clear of it. Do not add ngspice as a dependency.
 * Inputs: `tests/circuits/<name>.cir`. The script applies any
   `* ngspice-replace: FROM => TO` lines (literal text; `\n` in TO starts a
-  new line) to turn Ohmforge-only syntax such as capacitor `esr=`/`esl=`,
+  new line) to turn Slabvolt-only syntax such as capacitor `esr=`/`esl=`,
   inductor `rser=` or `led` models into plain SPICE, then appends a
   `.control` block (`set units=degrees`, `wrdata` of the vectors named on
   the `* compare:` line, with `numdgt=12`). AC circuits compare `vm(...)`

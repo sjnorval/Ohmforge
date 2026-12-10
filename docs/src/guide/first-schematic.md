@@ -74,14 +74,14 @@ Build your firmware the way you already do, then load it in one of these ways:
 
 - **From a file**: point the ESP32-C3 at your firmware file. How this is chosen in the app is *planned*.
 - **From the command line**: `ohmforge flash` (I1), or unmodified `esptool` and `idf.py flash` through the virtual serial port (I2).
-- **From your editor**: Upload from VS Code (the Ohmforge extension, I5) or the Arduino IDE 2.x (the Ohmforge board package, I6). With build-folder watching (I4), a rebuild reloads automatically.
+- **From your editor**: Upload from VS Code (the Slabvolt extension, I5) or the Arduino IDE 2.x (the Slabvolt board package, I6). With build-folder watching (I4), a rebuild reloads automatically.
 
 ## 8. Run, pause and watch
 
 *Needs E5 (instruments), V1 to V3 (stress states), B5 (logic analyser decoders).*
 
 1. **Play**, **Pause** and **Reset** as in today's demos.
-2. While **paused**, change a value: Ohmforge solves the new operating point and previews what would happen before you resume (V3).
+2. While **paused**, change a value: Slabvolt solves the new operating point and previews what would happen before you resume (V3).
 3. Watch the **stress states**: a part that approaches or exceeds its rating gets an outline, a shape-coded badge and a tooltip with the value, the limit and its source (V2). Auto-pause on over-limit is optional.
 4. Add **instruments** to the circuit: voltmeter, ammeter, scope, logger and UART console (E5), and the **logic analyser** with UART, I2C and SPI decoders (B5).
 

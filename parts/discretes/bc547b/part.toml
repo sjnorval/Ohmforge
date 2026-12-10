@@ -3,7 +3,7 @@
 # typicals and the BC547/BC548 curves (page 3, which onsemi stamps as
 # obsolete). Pinout from its case drawing (TO-92 case 29, style 17):
 # 1 collector, 2 base, 3 emitter (CBE).
-# Ohmforge's own SPICE Gummel-Poon fit, not a vendor model:
+# Slabvolt's own SPICE Gummel-Poon fit, not a vendor model:
 # - DC by least squares on the table's typicals (hFE 150 at 10 µA, 290 at
 #   2 mA, 180 at 100 mA, VCE = 5 V; VCE(sat) 0.09 V at 10 mA/0.5 mA and
 #   0.2 V at 100 mA/5 mA; VBE(sat) 0.7 V at 10 mA/0.5 mA) and Figure 1's
@@ -68,7 +68,7 @@ cibo = { typ = 10e-12, unit = "F", note = "VEB = 0.5 V" }
 kind = "npn"
 pins = ["C", "B", "E"]
 params = { is = { typ = 2.3656e-14, unit = "A" }, nf = 1.03, bf = { typ = 2000.0, note = "the ideal ceiling; hFE peaks near 300" }, ikf = { typ = 0.042311, unit = "A" }, ise = { typ = 7.2149e-15, unit = "A" }, ne = 1.2626, vaf = { typ = 63.0, unit = "V", note = "assumed; not in the datasheet" }, br = { typ = 4.0, note = "held; no reverse-mode data" }, nr = 1.0019, isc = { typ = 1e-08, unit = "A" }, nc = 3.781, rb = { typ = 24.141, unit = "ohm" }, re = { typ = 1.4045, unit = "ohm" }, rc = { typ = 0.02, unit = "ohm" }, cje = { typ = 8.8859e-12, unit = "F" }, vje = { typ = 0.3, unit = "V" }, mje = 0.34971, cjc = { typ = 3.822e-12, unit = "F" }, vjc = { typ = 1.5, unit = "V" }, mjc = 0.37828, tf = { typ = 6.1598e-10, unit = "s" }, xtf = 21.166, itf = { typ = 0.54056, unit = "A" }, vtf = { typ = 24.415, unit = "V" }, eg = { typ = 1.1867, unit = "eV" }, xti = 3.0, xtb = { typ = 1.5, note = "assumed" }, tnom = 25.0 }
-note = "Ohmforge Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
+note = "Slabvolt Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
 
 [[variant]]
 label = "BC547BTA, TO-92"

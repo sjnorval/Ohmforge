@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Ohmforge is pre-alpha (before 1.0). Only the latest `main` branch is supported; there are no maintained release branches yet, and fixes land on `main`.
+Slabvolt is pre-alpha (before 1.0). Only the latest `main` branch is supported; there are no maintained release branches yet, and fixes land on `main`.
 
 | Version | Supported |
 |---|---|
@@ -16,7 +16,7 @@ Please **do not** report security problems in public issues, pull requests or Di
 Report them privately, either way:
 
 - **GitHub private vulnerability reporting** (preferred): open the [Security tab](https://github.com/sjnorval/Ohmforge/security) and choose "Report a vulnerability", or go straight to [a new advisory](https://github.com/sjnorval/Ohmforge/security/advisories/new).
-- **Email**: [sjnorval@gmail.com](mailto:sjnorval@gmail.com), with "Ohmforge security" in the subject.
+- **Email**: [sjnorval@gmail.com](mailto:sjnorval@gmail.com), with "Slabvolt security" in the subject.
 
 Include what you found, how to reproduce it (for example a crafted ELF, flash image, netlist or `part.toml`), the impact you expect, and the commit you tested.
 
@@ -24,7 +24,7 @@ Things in scope include memory-safety or panic issues triggered by untrusted inp
 
 ## What to expect
 
-Ohmforge is maintained by one person in their spare time, so these are targets, not guarantees:
+Slabvolt is maintained by one person in their spare time, so these are targets, not guarantees:
 
 - An acknowledgement within 7 days.
 - A first assessment (confirmed or not, and how serious) within 14 days.

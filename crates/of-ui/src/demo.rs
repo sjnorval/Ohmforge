@@ -127,6 +127,8 @@ pub struct OhmforgeDemo {
     open_rx: Option<std::sync::mpsc::Receiver<crate::open::Pick>>,
     /// Why the last file could not be opened (shown in the status strip).
     open_error: Option<String>,
+    /// The About dialog is open (an egui Window over the page).
+    about_open: bool,
     /// The files opened before (saved).
     open_prefs: crate::prefs::OpenPrefs,
 }
@@ -209,6 +211,7 @@ impl OhmforgeDemo {
             dash_rects: None,
             open_rx: None,
             open_error: None,
+            about_open: false,
             open_prefs: if cfg!(test) {
                 crate::prefs::OpenPrefs::default()
             } else {
@@ -973,6 +976,8 @@ impl OhmforgeDemo {
             playing: snap.playing,
             can_play: snap.error.is_none() && !snap.booting,
         };
+        // About takes Esc first, so the console does not also react.
+        crate::about::show(ui.ctx(), &mut self.about_open);
         let shown = self.console.show(ui.ctx(), sim);
         if shown.toggle_sim && sim.can_play {
             self.toggle_play(&snap);
@@ -1034,6 +1039,8 @@ impl OhmforgeDemo {
                     self.appearance_controls(ui);
                     ui.add_space(12.0);
                     self.current_flow_toggle(ui, snap.time);
+                    self.about_button(ui);
+                    ui.add_space(12.0);
                 });
                 ui.add_space(4.0);
                 ui.weak(self.kind.hint());
@@ -1148,7 +1155,7 @@ impl OhmforgeDemo {
                     "paused"
                 };
                 let footer = [
-                    concat!("Ohmforge v", env!("CARGO_PKG_VERSION")).to_owned(),
+                    concat!("Slabvolt™ v", env!("CARGO_PKG_VERSION")).to_owned(),
                     self.kind.label().to_owned(),
                     format!("sim {state}"),
                     format!("{} realtime", trace::format_multiplier(snap.rt_factor)),
@@ -1298,7 +1305,7 @@ impl OhmforgeDemo {
             // The Cyber-brutalist header carries the horizontal lockup; Classic keeps its text label.
             match pal.kind {
                 ThemeKind::Classic => {
-                    ui.label(RichText::new("OHMFORGE").strong().size(18.0).color(pal.data));
+                    ui.label(RichText::new("SLABVOLT").strong().size(18.0).color(pal.data));
                 }
                 ThemeKind::CyberBrutalist => {
                     crate::brand::header_lockup(ui, pal.data_alt);
@@ -1334,6 +1341,8 @@ impl OhmforgeDemo {
             };
             crate::kit::status_pill(ui, state, &label);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.about_button(ui);
+                ui.add_space(8.0);
                 self.appearance_controls(ui);
                 ui.add_space(8.0);
                 self.startup_checkbox(ui, Some(snap.time));
@@ -1363,6 +1372,16 @@ impl OhmforgeDemo {
         }
     }
 
+    /// Opens the About dialog.
+    fn about_button(&mut self, ui: &mut Ui) {
+        if ui
+            .button("About")
+            .on_hover_text("About Slabvolt: version, licence and trademark")
+            .clicked()
+        {
+            self.about_open = true;
+        }
+    }
     /// "Open circuit..." and the recent files, beside the demo picker.
     fn open_controls(&mut self, ui: &mut Ui) {
         let busy = self.open_rx.is_some();
@@ -1398,7 +1417,7 @@ impl OhmforgeDemo {
         let mut prefs = crate::prefs::load();
         edit(&mut prefs);
         if let Err(err) = crate::prefs::save(&prefs) {
-            eprintln!("Ohmforge preferences: {err}");
+            eprintln!("Slabvolt preferences: {err}");
             self.log(
                 Level::Error,
                 Source::Ui,
@@ -2840,7 +2859,7 @@ mod render_tests {
                 text = dash_frame(&ctx, &mut app, &mut t, size);
             }
             assert_eq!(crate::brand::header_loaded(&ctx), lockup, "{theme:?}");
-            assert_eq!(text.iter().any(|s| s == "OHMFORGE"), !lockup, "{theme:?} text label");
+            assert_eq!(text.iter().any(|s| s == "SLABVOLT"), !lockup, "{theme:?} text label");
         }
         // The Classic page (no dashboard header) never loads it either.
         let mut app = OhmforgeDemo::new();

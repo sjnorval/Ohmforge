@@ -4,7 +4,7 @@ All part data (`part.toml`), symbols and breadboard artwork in this folder are
 licensed under the **Creative Commons Attribution-ShareAlike 4.0 International**
 licence (CC-BY-SA-4.0): https://creativecommons.org/licenses/by-sa/4.0/
 
-If you share a modified or derived part, you must credit Ohmforge and share it
+If you share a modified or derived part, you must credit Slabvolt and share it
 under the same licence.
 
 Rust or WASM behaviour models that live alongside parts are code, and are

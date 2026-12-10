@@ -3,7 +3,7 @@
 # Rev. 6 (September 2024): Absolute Maximum Ratings (VRRM 100 V, IO 200 mA,
 # IF 300 mA) and Electrical Characteristics (VF 1.0 V max at 10 mA, IR
 # 25 nA max at 20 V, CT 4.0 pF max at 0 V, trr 4.0 ns max). The diode
-# parameters are Ohmforge's own values, fitted to the typical forward
+# parameters are Slabvolt's own values, fitted to the typical forward
 # curve (Figure 4: about 0.61 V at 1 mA and 0.72 V at 10 mA), not a vendor
 # model.
 format = 1

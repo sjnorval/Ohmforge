@@ -62,7 +62,7 @@ const BOOT_LOG: &[&str] = &[
     "boot: Loaded app from partition at offset 0x10000",
 ];
 
-/// Register blocks the bootloader and esp-hal touch that Ohmforge does not
+/// Register blocks the bootloader and esp-hal touch that Slabvolt does not
 /// model (analog, RF, RTC power and clock trimming, debug assist): reads
 /// return 0 and writes are dropped. Anything outside these is a gap.
 const UNMODELLED_OK: &[(u32, u32, &str)] = &[

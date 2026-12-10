@@ -7,7 +7,7 @@
 # PGND1_3, ...) because the bridge maps pins by name; inside the part they
 # are tied (1 mΩ), as are VM2 and VM3.
 #
-# Ohmforge's model (crates/of-components/src/tb6612.rs, the "Mixed-signal
+# Slabvolt's model (crates/of-components/src/tb6612.rs, the "Mixed-signal
 # boundary" in docs/design/component-packs.md): the control logic is a
 # kernel engine clocked by Vcc/2 crossings of the inputs (VIH 0.7·Vcc and
 # VIL 0.3·Vcc bound it); each output is a half bridge of two N-channel

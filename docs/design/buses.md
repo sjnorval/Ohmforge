@@ -128,7 +128,7 @@ Faults per bus, as `FaultKind` extensions and sweep variables ([`ai-and-scenario
 | **B6** TWAI / CAN | P4 | TWAI controller; SN65HVD230 and TJA1051 transceiver parts with CANH/CANL analog models; termination; multi-node with a second C3 or a scripted node; CAN decoder. | B1, B5; multi-chip sessions | Two C3 nodes exchange frames at 500 kbit/s; arbitration lets the lower identifier win; removing both terminators produces errors and error frames; a node with TEC above 255 goes bus-off. |
 | **B7** Bus faults | P5 (with “Fault injection”) | The faults in section 6 as `FaultKind` variants and sweep variables. | B2 to B6; S1/S4 | A sweep over pull-up value and wire length on the I2C bus produces a pass/fail map whose boundary matches the rise-time calculation. |
 
-Classic ESP32 and S3 buses follow their SoC items (P3 QEMU sidecar, P4 own Xtensa core, P6 S3), reusing the device models and bus ports; Espressif QEMU's coverage of these buses is limited (`DESIGN_AND_PLAN.md` §2 and §3), so they are modelled on the Ohmforge side.
+Classic ESP32 and S3 buses follow their SoC items (P3 QEMU sidecar, P4 own Xtensa core, P6 S3), reusing the device models and bus ports; Espressif QEMU's coverage of these buses is limited (`DESIGN_AND_PLAN.md` §2 and §3), so they are modelled on the Slabvolt side.
 
 ## 9. Risks and open questions
 

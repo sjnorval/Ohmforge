@@ -1,4 +1,4 @@
-# AMS1117 1 A LDO. Analog model: ams1117.lib (Ohmforge macromodel, checked
+# AMS1117 1 A LDO. Analog model: ams1117.lib (Slabvolt macromodel, checked
 # against the datasheet's typical values and against ngspice).
 format = 1
 

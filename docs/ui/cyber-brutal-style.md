@@ -1,6 +1,6 @@
 # Cyber-brutalist style guide
 
-Ohmforge's desktop app has two looks: **Classic** (the default) and the optional **Cyber-brutalist** theme, with two layouts: **Classic** (the single scrolling page) and **Dashboard** (a fixed mission-control grid). The theme and layout are picked in the header and saved in `config.toml`:
+Slabvolt's desktop app has two looks: **Classic** (the default) and the optional **Cyber-brutalist** theme, with two layouts: **Classic** (the single scrolling page) and **Dashboard** (a fixed mission-control grid). The theme and layout are picked in the header and saved in `config.toml`:
 
 ```toml
 [appearance]
@@ -28,7 +28,7 @@ The theme is presentation only. Every number, unit, warning and waveform is the 
 6. **No easing.** `animation_time` is 0; hover is an instant invert (chalk fill, black text).
 7. **Errors are visible, never obstructive.** They go to the status strip in the `warn`/`fail` colour, name the schematic component (`R1`, `U1`), reach the log console, and never open a modal or block input.
 8. **Scanlines are a hint.** A static 1 px line every 3 px at white alpha 5, only over plots. Never animated, never over text panels.
-9. **No marketing chrome.** No user name or avatar (generic or omitted), no fake latency, server time or uptime. The window title stays "Ohmforge".
+9. **No marketing chrome.** No user name or avatar (generic or omitted), no fake latency, server time or uptime. The window title stays "Slabvolt".
 10. **Wire current is COD-13.** The theme has a `current` colour slot and `wire` stroke for it; it does not animate wires yet.
 
 ## Tokens
@@ -132,7 +132,7 @@ Stefan chose **logo D** (stacked omega mark, OHM white / FORGE magenta wordmark)
 Rules:
 
 - **Colours.** Magenta `#ff2bd6`, cyan `#19f0ff`, white `#f4f4f6` on near-black `#060608`. The mark is a white omega with a magenta offset edge, a cyan spine and a magenta node ring; the word is OHM white, FORGE magenta. Never recolour by theme.
-- **In-app use.** The header lockup is 24 pt tall; the app loads the 1x, 2x or 3x PNG for the display scale (next whole step up, never enlarged) and falls back to the "OHMFORGE" text label if the art does not decode. It replaces the label only under the Cyber-brutalist theme; Classic's header and the Classic layout are unchanged. The window title stays "Ohmforge".
+- **In-app use.** The header lockup is 24 pt tall; the app loads the 1x, 2x or 3x PNG for the display scale (next whole step up, never enlarged) and falls back to the "OHMFORGE" text label if the art does not decode. It replaces the label only under the Cyber-brutalist theme; Classic's header and the Classic layout are unchanged. The window title stays "Slabvolt".
 - **Splash only.** Digital rain, glitch slices, reflections and city lights are splash art, never in-app chrome (rule 9). Do not ship the `> OHM // FORGE // 001` serial, a user name or a fake build id on the mark.
 - **Regenerate** with `assets/brand/tools/build_brand.py` (deterministic; needs `shapely`, `cairosvg`, `pillow`). The older `assets/icon-*.png`, `favicon*` and `social-preview.png` are unchanged.
 - **Not yet done:** the Windows `.exe` file icon (embedding `ohmforge.ico` with a resource step such as `winresource`) and swapping the web favicons.

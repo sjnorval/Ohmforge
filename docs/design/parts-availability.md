@@ -4,7 +4,7 @@ Status: proposed (design only, no code). Nothing in this document is implemented
 Date: 2026-11-23.
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §7 (component model and `part.toml`), §11 (bill of materials and build tracking), §13.1 (licensing); [`engine-components.md`](engine-components.md) §3g and phase E6 (parts library and BOM from components, #50); [`COMPONENTS.md`](../COMPONENTS.md); [`ecosystem-integrations.md`](ecosystem-integrations.md) (aggregators, inventory imports, interactive HTML BOM, rebuild-and-buy packs); roadmap items “BOM v1” (P2, #59), “E6” (P3, #50) and “Supplier price plugins for the BOM” (P5).
 
-Every Ohmforge part is meant to be a real, orderable part, so a design's BOM should say what it costs and whether it can be bought today. Prices, stock and lifecycle change weekly; the part definitions in `parts/` should not. This note plans a parts-availability service: supplier providers behind one trait, a local cache that works offline, an on-demand check from the CLI and the app, and a scheduled refresh. It never touches the simulation.
+Every Slabvolt part is meant to be a real, orderable part, so a design's BOM should say what it costs and whether it can be bought today. Prices, stock and lifecycle change weekly; the part definitions in `parts/` should not. This note plans a parts-availability service: supplier providers behind one trait, a local cache that works offline, an on-demand check from the CLI and the app, and a scheduled refresh. It never touches the simulation.
 
 ## 1. Current state
 
@@ -35,8 +35,8 @@ Goals:
 
 Non-goals:
 
-- Ordering or checkout from Ohmforge. Cart or BOM upload hands the list to the supplier's site; the user completes the order there.
-- Ohmforge-operated servers or a hosted price database (it would need infrastructure and a billing model; see the parked “Cloud accounts” idea).
+- Ordering or checkout from Slabvolt. Cart or BOM upload hands the list to the supplier's site; the user completes the order there.
+- Slabvolt-operated servers or a hosted price database (it would need infrastructure and a billing model; see the parked “Cloud accounts” idea).
 - Republishing supplier price and stock data (most API terms limit it; section 4).
 - Rewriting `part.toml` automatically. Part definitions change through reviewed PRs only.
 - Price prediction, purchasing optimisation across a whole order book, or parametric part search beyond finding alternates.
@@ -90,7 +90,7 @@ pub trait SupplierProvider: Send + Sync {
 
 ### 3b. Local cache
 
-- SQLite (one file in the platform data directory, `%LOCALAPPDATA%\Ohmforge\availability.sqlite` on Windows, the XDG and macOS equivalents elsewhere), chosen over a file store because it gives atomic updates, concurrent readers (CLI and app at once) and cheap queries by MPN, and is public domain.
+- SQLite (one file in the platform data directory, `%LOCALAPPDATA%\Slabvolt\availability.sqlite` on Windows, the XDG and macOS equivalents elsewhere), chosen over a file store because it gives atomic updates, concurrent readers (CLI and app at once) and cheap queries by MPN, and is public domain.
 - Every fact has `fetched_at` (UTC) and its provider. **TTLs per field** (defaults, configurable): stock and price 24 h, lead time 7 days, lifecycle and alternates 30 days. Stale facts are kept and shown as stale, never deleted silently; `--max-age` and the app's badges use them.
 - A cache export (`ohmforge parts export-cache`) for moving a cache between machines, not for publishing.
 
@@ -109,7 +109,7 @@ pub trait SupplierProvider: Send + Sync {
 
 A “Check availability” action in the BOM view (and on a part's info panel) runs the same planner on a background worker; badges show freshness (fresh, stale with age, never fetched, offline). The app may refresh stale facts once on launch if the user has opted in; it never refreshes on a timer while simulating unless asked.
 
-AI models can ask for the same lookups through Ohmforge's MCP server (items AI1 and AI2 in [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md)): Ohmforge runs them through this planner with the user's keychain keys and budgets, the model sees only the results and never the keys, and its BOM changes are proposals the user confirms that never overwrite hand entries. Datasheet URLs, revisions and hashes join the `availability/` dataset there (item D1).
+AI models can ask for the same lookups through Slabvolt's MCP server (items AI1 and AI2 in [`ai-and-scenario-sweeps.md`](ai-and-scenario-sweeps.md)): Slabvolt runs them through this planner with the user's keychain keys and budgets, the model sees only the results and never the keys, and its BOM changes are proposals the user confirms that never overwrite hand entries. Datasheet URLs, revisions and hashes join the `availability/` dataset there (item D1).
 
 ### 3e. Scheduled refresh and where the data lives
 
@@ -158,7 +158,7 @@ None of these publishes a documented public product API (search on 23 November 2
 
 **Findchips** is the same class of aggregator as Nexar (Octopart): useful for a one-off “who stocks this”, not as the default refresh. It is **not** a provider until a terms and API review is written down in this table the same way Nexar already is. If there is no official API or the terms forbid this use, it stays a link the user can open. See [`ecosystem-integrations.md`](ecosystem-integrations.md) §2.8.
 
-Rules for every provider: official APIs or written permission only; honour `robots.txt`, rate limits and `Retry-After`; identify the client (`User-Agent: Ohmforge/<version> (+repo URL)`); no CAPTCHA or bot-protection bypass; no fetching behind a login on the user's behalf. A supplier that says no gets the manual provider and a link.
+Rules for every provider: official APIs or written permission only; honour `robots.txt`, rate limits and `Retry-After`; identify the client (`User-Agent: Slabvolt/<version> (+repo URL)`); no CAPTCHA or bot-protection bypass; no fetching behind a login on the user's behalf. A supplier that says no gets the manual provider and a link.
 
 ### 4c. Keys
 

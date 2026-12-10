@@ -113,7 +113,7 @@ The external 4 MiB `SpiFlash` is the same object the cache windows read. Choosin
 
 ### 5c. ROM contents
 
-The ROM region is shown **only when the user has fetched the pinned ROM**. If it is absent, the map lists the region as “ROM not fetched” with the same fetch instructions the GUI already uses; the dump stays empty and no placeholder bytes are invented. Ohmforge still never commits or bundles ROM or bootloader blobs.
+The ROM region is shown **only when the user has fetched the pinned ROM**. If it is absent, the map lists the region as “ROM not fetched” with the same fetch instructions the GUI already uses; the dump stays empty and no placeholder bytes are invented. Slabvolt still never commits or bundles ROM or bootloader blobs.
 
 ## 6. Tie-ins
 

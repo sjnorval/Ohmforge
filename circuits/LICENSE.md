@@ -5,11 +5,11 @@ they store, are licensed under the **Creative Commons Attribution-ShareAlike
 4.0 International** licence (CC-BY-SA-4.0):
 https://creativecommons.org/licenses/by-sa/4.0/
 
-If you share a modified or derived circuit, you must credit Ohmforge and share
+If you share a modified or derived circuit, you must credit Slabvolt and share
 it under the same licence.
 
 The firmware a circuit file names is not covered by this licence: it keeps the
-licence of its own source folder (`firmware/`, AGPL-3.0-or-later for Ohmforge's
+licence of its own source folder (`firmware/`, AGPL-3.0-or-later for Slabvolt's
 test firmware). Circuit files reference firmware by path and SHA-256 only.
 
 Do not commit:

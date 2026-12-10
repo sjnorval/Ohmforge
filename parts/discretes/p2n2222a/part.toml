@@ -3,7 +3,7 @@
 # Pinout from its case drawing (TO-92 case 29, style 17): 1 collector,
 # 2 base, 3 emitter (CBE). The Fairchild-lineage PN2222A is EBC and the
 # metal-can 2N2222A is TO-18; neither is this pack.
-# Ohmforge's own SPICE Gummel-Poon fit, not a vendor model:
+# Slabvolt's own SPICE Gummel-Poon fit, not a vendor model:
 # - DC by least squares on Figure 3 (hFE at VCE = 1 V and 10 V, which also
 #   sets VAF), Figure 11 (VBE(sat), VBE(on), VCE(sat) at IC/IB = 10),
 #   traced at 600 dpi. NF is held at 1.03 or less so the VBE temperature
@@ -64,7 +64,7 @@ ts = { max = 225e-9, unit = "s", note = "IC = 150 mA, IB1 = IB2 = 15 mA" }
 kind = "npn"
 pins = ["C", "B", "E"]
 params = { is = { typ = 3.7904e-14, unit = "A" }, nf = 1.03, bf = { typ = 1000.0, note = "the ideal ceiling; hFE peaks at 271" }, ikf = { typ = 0.29475, unit = "A" }, ise = { typ = 2.5533e-14, unit = "A" }, ne = 1.2823, vaf = { typ = 65.46, unit = "V", note = "Figure 3, hFE at 10 V over 1 V" }, br = { typ = 4.0, note = "held; no reverse-mode data" }, nr = 1.0494, isc = { typ = 3.1896e-09, unit = "A" }, nc = 4.0, rb = { typ = 2.4589, unit = "ohm" }, re = { typ = 0.059634, unit = "ohm" }, rc = { typ = 0.30911, unit = "ohm" }, cje = { typ = 2.5746e-11, unit = "F" }, vje = { typ = 0.39975, unit = "V" }, mje = 0.30751, cjc = { typ = 1.1439e-11, unit = "F" }, vjc = { typ = 0.2, unit = "V" }, mjc = 0.27223, tf = { typ = 3.793e-10, unit = "s" }, xtf = 3.076, itf = { typ = 0.088729, unit = "A" }, vtf = { typ = 14.335, unit = "V" }, tr = { typ = 4.6987e-08, unit = "s", note = "Figure 6 storage time" }, eg = { typ = 1.1395, unit = "eV" }, xti = 3.0, xtb = 1.2943, tnom = 25.0 }
-note = "Ohmforge Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
+note = "Slabvolt Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
 
 [[variant]]
 label = "P2N2222AG, TO-92"

@@ -385,7 +385,7 @@ impl SplashView {
                 }
                 Err(err) => {
                     // A decode failure should not trap the user on a black window.
-                    eprintln!("Ohmforge splash: {err}");
+                    eprintln!("Slabvolt splash: {err}");
                     self.state.abort();
                     return;
                 }

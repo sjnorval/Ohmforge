@@ -26,7 +26,7 @@ output's high level does not meet a connected input's Vih at the stated supply.
 Each finding names the parts and the citation, or says it is a topology rule
 that needs no datasheet.
 
-You apply any change yourself; Ohmforge does not rewrite the circuit.
+You apply any change yourself; Slabvolt does not rewrite the circuit.
 
 ## What the first slice covers
 

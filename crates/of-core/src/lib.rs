@@ -1,4 +1,4 @@
-//! Ohmforge simulation kernel.
+//! Slabvolt simulation kernel.
 //!
 //! Owns virtual time and the event queue. Every other engine (CPU cores,
 //! peripherals, digital and analog solvers) advances under this scheduler, so

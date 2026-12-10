@@ -1,4 +1,4 @@
-# Ohmforge workspace.
+# Slabvolt workspace.
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -10,7 +10,7 @@ edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/sjnorval/Ohmforge"
-authors = ["Stefan Norval and Ohmforge contributors"]
+authors = ["Stefan Norval and Slabvolt contributors"]
 publish = false
 
 [workspace.dependencies]

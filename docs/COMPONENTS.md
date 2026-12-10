@@ -1,8 +1,8 @@
 # Common components checklist
 
-A living list of the parts a hobbyist or maker ESP32 project most often needs in Ohmforge. It is a planning aid for the parts library, not a schedule. Growth targets and the quality bar are below; the detailed checklist follows.
+A living list of the parts a hobbyist or maker ESP32 project most often needs in Slabvolt. It is a planning aid for the parts library, not a schedule. Growth targets and the quality bar are below; the detailed checklist follows.
 
-Every Ohmforge part is a real, orderable part: data lives in `parts/<category>/…/part.toml` (CC-BY-SA-4.0), and behaviour is a Rust, WASM or SPICE model (AGPL-3.0-or-later). Request a part with the [New part or model](https://github.com/sjnorval/Ohmforge/issues/new?template=new_part.yml) issue form, or add one by following [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-part).
+Every Slabvolt part is a real, orderable part: data lives in `parts/<category>/…/part.toml` (CC-BY-SA-4.0), and behaviour is a Rust, WASM or SPICE model (AGPL-3.0-or-later). Request a part with the [New part or model](https://github.com/sjnorval/Ohmforge/issues/new?template=new_part.yml) issue form, or add one by following [CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-part).
 
 ## Library growth targets
 
@@ -42,7 +42,7 @@ Twelve circuit parts with an `[analog]` section, plus the ESP32-C3 and the bench
 | `generic.led-red-0603` | `parts/leds/red-0603` | Red 0603 LED (Shockley plus light output), typical 2.0 V at 20 mA |
 | `generic.led-green-0603` | `parts/leds/green-0603` | Green 0603 LED (APT1608SGC), typical 2.2 V at 20 mA |
 | `generic.led-blue-0603` | `parts/leds/blue-0603` | Blue 0603 LED (APT1608QBC/D), typical 3.3 V at 20 mA |
-| `generic.npn-small-signal` | `parts/discretes/npn-small-signal` | MMBT3904-class Gummel-Poon NPN (Ohmforge parameters, not a vendor model) |
+| `generic.npn-small-signal` | `parts/discretes/npn-small-signal` | MMBT3904-class Gummel-Poon NPN (Slabvolt parameters, not a vendor model) |
 | `onsemi.2n3904` | `parts/discretes/2n3904` | 2N3904 NPN, Gummel-Poon fit to onsemi 2N3904/D |
 | `onsemi.p2n2222a` | `parts/discretes/p2n2222a` | P2N2222A NPN, Gummel-Poon fit to onsemi P2N2222A/D |
 | `onsemi.bc547b` | `parts/discretes/bc547b` | BC547B NPN, Gummel-Poon fit to onsemi BC546/D |

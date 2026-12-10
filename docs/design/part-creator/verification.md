@@ -8,15 +8,15 @@ A part is not done when TOML parses. Official parts on `main` already use two st
 
 ## 1. Two kinds of check
 
-**A. Datasheet / behaviour checks** (in-process, Ohmforge only). Pattern: `crates/of-components/tests/ne555_datasheet.rs`. The NE555 comment cites TI SLFS022K and an older revision for timing tolerances, then asserts monostable width to 1 % of `1.1 RC`, astable frequency to 2.25 % of the datasheet formula, and several DC figures with tighter relative bands (0.5 % to 5 % depending on the figure). These checks do not need ngspice.
+**A. Datasheet / behaviour checks** (in-process, Slabvolt only). Pattern: `crates/of-components/tests/ne555_datasheet.rs`. The NE555 comment cites TI SLFS022K and an older revision for timing tolerances, then asserts monostable width to 1 % of `1.1 RC`, astable frequency to 2.25 % of the datasheet formula, and several DC figures with tighter relative bands (0.5 % to 5 % depending on the figure). These checks do not need ngspice.
 
-**B. Oracle checks** (ngspice out of process). Pattern: `scripts/gen-ngspice-golden.sh` produces `crates/of-analog/tests/golden/*.csv`; `ngspice_compare.rs` compares Ohmforge to those goldens. The rustdoc and `LIMIT_PERCENT = 1.0` state the rule:
+**B. Oracle checks** (ngspice out of process). Pattern: `scripts/gen-ngspice-golden.sh` produces `crates/of-analog/tests/golden/*.csv`; `ngspice_compare.rs` compares Slabvolt to those goldens. The rustdoc and `LIMIT_PERCENT = 1.0` state the rule:
 
 - Transient and DC sweep signals: within **1 % of the reference signal’s span**, with a floor of `max(1e-3 * max|ref|, 1e-12)` so a flat signal does not divide by zero.
 - Operating points: 1 % of the reference magnitude (floor `1e-12`).
 - AC magnitudes: point-by-point relative to the reference, with a floor of `1e-3` of the largest magnitude.
 - AC phases: as a percentage of 180°.
-- Nested DC sweeps: row by row (no interpolation). Other sweeps interpolate Ohmforge onto the golden abscissa (`interpolate`).
+- Nested DC sweeps: row by row (no interpolation). Other sweeps interpolate Slabvolt onto the golden abscissa (`interpolate`).
 
 The golden script runs `ngspice -b`, pins `option numdgt=12`, `units=degrees`, and records the ngspice version in a header comment. Goldens are committed; they are not regenerated in ordinary CI. Regeneration is a reviewed, deliberate step.
 
@@ -31,9 +31,9 @@ The golden script runs `ngspice -b`, pins `option numdgt=12`, `units=degrees`, a
 
 Determinism:
 
-- Use the same timestep / analysis statements in the Ohmforge run and the ngspice deck.
+- Use the same timestep / analysis statements in the Slabvolt run and the ngspice deck.
 - No wall-clock seeds. The existing engine is deterministic given the same circuit and options.
-- Record the ngspice version in the report. A divergence after a version change may be an oracle change, not an Ohmforge regression; treat it like a golden update (reviewed diff, not a silent rewrite).
+- Record the ngspice version in the report. A divergence after a version change may be an oracle change, not a Slabvolt regression; treat it like a golden update (reviewed diff, not a silent rewrite).
 
 ## 3. When results diverge
 
@@ -41,7 +41,7 @@ A documented playbook, not an improvisation:
 
 1. Re-run both sides with the exact decks saved next to the report (`ohmforge` CSV/VCD and the ngspice log + `wrdata` file).
 2. Check for export replacements (LED model, `esr`/`esl`, `1M` suffixes, missing `.include`).
-3. If Ohmforge and ngspice disagree by more than the band on a *new* official model, the part does not merge. Either fix the macromodel, shrink the claim (note the limit in `[analog].note`), or add a reviewed, named exception with the same honesty as RFC 0003’s accepted parity exceptions.
+3. If Slabvolt and ngspice disagree by more than the band on a *new* official model, the part does not merge. Either fix the macromodel, shrink the claim (note the limit in `[analog].note`), or add a reviewed, named exception with the same honesty as RFC 0003’s accepted parity exceptions.
 4. If they disagree on a *solver* device (primitives already in the 1 % suite), that is an `of-analog` bug, not a part-authoring waiver.
 5. Never raise `LIMIT_PERCENT` globally to make a part pass.
 
