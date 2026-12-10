@@ -7,12 +7,10 @@
 
 use egui::{RichText, Ui};
 
-pub(crate) const TRADEMARK_URL: &str =
-    "https://github.com/sjnorval/Ohmforge/blob/main/TRADEMARK.md";
+pub(crate) const TRADEMARK_URL: &str = "https://github.com/sjnorval/Ohmforge/blob/main/TRADEMARK.md";
 pub(crate) const REPO_URL: &str = "https://github.com/sjnorval/Ohmforge";
 pub(crate) const COPYRIGHT: &str = "Copyright (c) 2026 Stefan Norval and Slabvolt contributors";
-pub(crate) const TRADEMARK_LINE: &str =
-    "Slabvolt\u{2122} is a trademark of Stefan Norval and Slabvolt contributors.";
+pub(crate) const TRADEMARK_LINE: &str = "Slabvolt\u{2122} is a trademark of Stefan Norval and Slabvolt contributors.";
 pub(crate) const LICENCE_LINE: &str = "Licence: AGPL-3.0-or-later. The interop crates \
      (of-netlist, of-parts, of-bom, of-kicad, of-circuit-format) are MIT OR Apache-2.0.";
 const DESCRIPTION: &str =
