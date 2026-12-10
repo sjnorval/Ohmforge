@@ -8,7 +8,7 @@ Parent: [`../part-creator.md`](../part-creator.md).
 
 - **Code** (the creator, the validator, Rust models in `of-components`, WASM hosts): AGPL-3.0-or-later. The standalone C5 binary stays AGPL. Packs it *writes* are data, not automatically AGPL.
 - **Official part data and artwork** under `parts/`: CC-BY-SA-4.0, as `parts/LICENSE.md` states. `validate-parts` today requires `license.data` and `license.artwork` to equal `CC-BY-SA-4.0` exactly.
-- **Bound model files**: their own terms. Original Ohmforge macromodels (`ne555.lib`, `ams1117.lib`) are CC-BY-SA-4.0. Vendor files may not be redistributable.
+- **Bound model files**: their own terms. Original Slabvolt macromodels (`ne555.lib`, `ams1117.lib`) are CC-BY-SA-4.0. Vendor files may not be redistributable.
 
 ## 2. Official packs
 
@@ -26,7 +26,7 @@ CI on `parts/` always uses official-mode validation.
 
 ## 3. Personal and third-party packs
 
-The user may choose another licence, but it must be declared. Ohmforge will not silently relicense a vendor model as CC-BY-SA-4.0. Upstream contributions to `parts/` still require CC-BY-SA-4.0 and the right to grant it (open question: we do not accept a “personal MIT pack” into the official tree without a relicensing step).
+The user may choose another licence, but it must be declared. Slabvolt will not silently relicense a vendor model as CC-BY-SA-4.0. Upstream contributions to `parts/` still require CC-BY-SA-4.0 and the right to grant it (open question: we do not accept a “personal MIT pack” into the official tree without a relicensing step).
 
 `validate-parts` today would **fail** a personal pack that is lawfully not CC-BY-SA. C1 must add a mode:
 

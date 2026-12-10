@@ -1,9 +1,9 @@
-// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// Copyright (c) 2026 Stefan Norval and Slabvolt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! SPICE netlist subset parser.
 //!
-//! Reads the ngspice-compatible subset Ohmforge uses for tests, imports and
+//! Reads the ngspice-compatible subset Slabvolt uses for tests, imports and
 //! the `ohmforge run` command: element cards (R C L K V I D Q M E G F H S W
 //! X), `.model`, `.subckt`/`.ends` (flattened on parse, with `params:` and
 //! subcircuit-local `.param`/`.model`), `.param` expressions (see

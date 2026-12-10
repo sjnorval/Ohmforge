@@ -251,7 +251,7 @@ fn report() {
 
 #[test]
 fn spice_export_keeps_the_zero_bias_photocurrent_and_notes_the_bias_law() {
-    // Ohmforge's SPICE reader has no B source, so the deck carries the
+    // Slabvolt's SPICE reader has no B source, so the deck carries the
     // zero-bias photocurrent and the bias law for ngspice as a comment, and
     // reads back with Ik unchanged.
     let lib = common::library();

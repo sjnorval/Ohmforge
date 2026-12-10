@@ -1,4 +1,4 @@
-# Contributing to Ohmforge
+# Contributing to Slabvolt
 
 Thank you for helping. This project is pre-alpha, so the best contributions right now are design feedback, part definitions and small, well-tested building blocks.
 
@@ -9,6 +9,10 @@ Thank you for helping. This project is pre-alpha, so the best contributions righ
 - Big changes (component API, file formats, the QEMU sync protocol) start as an RFC in `rfcs/`.
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`).
 - Questions and open-ended ideas go to [Discussions](https://github.com/sjnorval/Ohmforge/discussions) ([SUPPORT.md](SUPPORT.md)); security problems are reported privately ([SECURITY.md](SECURITY.md)).
+
+## Trademark
+
+The code licences do not cover the Slabvolt name or logo. Read [TRADEMARK.md](TRADEMARK.md) before you publish a fork or a build.
 
 ## Issues
 

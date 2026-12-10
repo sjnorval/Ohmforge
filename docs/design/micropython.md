@@ -22,13 +22,13 @@ Goals:
 Non-goals:
 
 - Shipping a fork of MicroPython, or treating a rewritten subset of the language as “MicroPython”.
-- Bundling a MicroPython source tree in the Ohmforge repository if that would confuse licensing or make releases heavy. Prefer a pinned, checksummed official image fetched by a script (never committed when redistribution is unclear), or a CI job that builds the official tree out of tree.
+- Bundling a MicroPython source tree in the Slabvolt repository if that would confuse licensing or make releases heavy. Prefer a pinned, checksummed official image fetched by a script (never committed when redistribution is unclear), or a CI job that builds the official tree out of tree.
 - Making MicroPython a third #60 demo family, or blocking 0.1 on it.
 - A complete port of every MicroPython module on day one. Modules that need Wi-Fi, BLE, or unmodelled peripherals wait for those peripherals. The P4 slice is boot, REPL, and GPIO (then ADC/PWM if the image uses them in the official example).
 
 ## 3. User-facing behaviour
 
-The user obtains or builds the official ESP32-C3 MicroPython image the way they would for a board, or opens an official Ohmforge example that already includes it. They load it like any other flash image, open the serial monitor, and see the REPL. In an official example, `main.py` already blinks the LED on the co-simulated circuit. From P3 I2 onwards, `esptool` / the editor serial monitor can talk to the same REPL over the virtual port.
+The user obtains or builds the official ESP32-C3 MicroPython image the way they would for a board, or opens an official Slabvolt example that already includes it. They load it like any other flash image, open the serial monitor, and see the REPL. In an official example, `main.py` already blinks the LED on the co-simulated circuit. From P3 I2 onwards, `esptool` / the editor serial monitor can talk to the same REPL over the virtual port.
 
 ## 4. Technical approach
 
@@ -47,7 +47,7 @@ The user obtains or builds the official ESP32-C3 MicroPython image the way they 
 - An unmodified official C3 image boots through the real ROM path used by the other firmware families, in CI, without a network.
 - The UART REPL banner appears, and a Pin (or `main.py`) toggles the LED in the co-simulated blink circuit.
 - Missing required peripherals fail the test loudly; they are not ignored.
-- The design does not vendor a MicroPython fork in the Ohmforge workspace.
+- The design does not vendor a MicroPython fork in the Slabvolt workspace.
 
 ## 7. Open questions
 

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Stefan Norval and Ohmforge contributors
+// Copyright (c) 2026 Stefan Norval and Slabvolt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! The shipped parts library through the pure BOM API: a placement's value

@@ -66,7 +66,7 @@ phi_half = { typ = 65.0, unit = "deg", note = "angle of half sensitivity, ±65°
 kind = "photodiode"
 pins = ["A", "K"]
 params = { is = { typ = 2e-9, unit = "A" }, n = 1.3535, tnom = 25.0, eg = 1.05, xti = 0.0, cjo = { typ = 70.62e-12, unit = "F" }, vj = 0.306, m = 0.430, bv = { typ = 60.0, unit = "V", note = "the absolute maximum; no breakdown figure is given" }, ibv = { typ = 100e-6, unit = "A" }, sensitivity = { typ = 4.7e-6, unit = "A/(W/m^2)", note = "Ik / Ee at 950 nm" }, sensitivity_nm = 950.0, tk_iph = { typ = 0.001, unit = "1/K", note = "TKIk" }, bias_a = { typ = 0.01703, note = "Figure 5 photocurrent rise with reverse bias" } }
-note = "Ohmforge photodiode fit to the Vishay datasheet typicals and figures; not a vendor model."
+note = "Slabvolt photodiode fit to the Vishay datasheet typicals and figures; not a vendor model."
 
 # Figure 7, relative spectral sensitivity (1.0 at 920 nm).
 [analog.curves.spectral]

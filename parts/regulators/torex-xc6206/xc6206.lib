@@ -1,4 +1,4 @@
-* Torex XC6206 200 mA CMOS low-dropout regulator: Ohmforge macromodel
+* Torex XC6206 200 mA CMOS low-dropout regulator: Slabvolt macromodel
 * (original work, not a vendor model). Licence: CC-BY-SA-4.0, like the rest
 * of parts/.
 *

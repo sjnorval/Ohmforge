@@ -4,7 +4,7 @@
 //! - `onsemi.p2n2222a`: P2N2222A/D Rev. 7 (January 2013);
 //! - `onsemi.bc547b`: BC546/D Rev. 8 (August 2021).
 //!
-//! Each model is SPICE Gummel-Poon with Ohmforge's own least-squares fit
+//! Each model is SPICE Gummel-Poon with Slabvolt's own least-squares fit
 //! (the fit record is in `docs/design/component-packs.md`). Figure values
 //! were traced from the PDFs at 600 dpi (about ±1 % of a decade, ±3 mV on
 //! the voltage plots). Each check states its tolerance: the fit's residual

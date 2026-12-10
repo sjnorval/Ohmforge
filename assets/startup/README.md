@@ -1,8 +1,8 @@
-# Ohmforge startup animation
+# Slabvolt startup animation
 
-Assets for the Ohmforge desktop load screen, in a warm neon “digital fire forge” style (cyberpunk neon and glitch, Matrix-style digital rain in amber/orange, and Tesla-like industrial geometry).
+Assets for the Slabvolt desktop load screen, in a warm neon “digital fire forge” style (cyberpunk neon and glitch, Matrix-style digital rain in amber/orange, and Tesla-like industrial geometry).
 
-Licence: [CC-BY-SA-4.0](../../parts/LICENSE.md), same as other Ohmforge artwork, parts data and docs.
+Licence: [CC-BY-SA-4.0](../../parts/LICENSE.md), same as other Slabvolt artwork, parts data and docs.
 
 ## Committed files
 

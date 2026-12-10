@@ -5,7 +5,7 @@
 # numbers are on product.mabuchi-motor.com (FA-130RA-2270).
 # Terminals from the end-cap drawing: (+) and (−), 8.5 mm apart.
 #
-# Ohmforge's own fit of the linear motor model (of-analog DcMotor):
+# Slabvolt's own fit of the linear motor model (of-analog DcMotor):
 #   V = R·i + L·di/dt + Vb + Ke·ω,   J·dω/dt = Kt·i − Tc − T_load
 # solved exactly from the no-load and stall points (Kt = Ke in SI units):
 # - ke = Ts / (Is − I0) = 2.55 mN·m / 2.0 A (the torque line's slope);

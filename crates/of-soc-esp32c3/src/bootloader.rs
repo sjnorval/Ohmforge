@@ -7,7 +7,7 @@
 //! `espflash save-image --merge` and `espflash flash` write a prebuilt
 //! bootloader that espflash carries for each chip, built from ESP-IDF
 //! (release/v6.1 for espflash 4.7.0; ESP-IDF is Apache-2.0). It is
-//! Espressif's code, so Ohmforge never commits it: the tests fetch the
+//! Espressif's code, so Slabvolt never commits it: the tests fetch the
 //! pinned file with `scripts/fetch-esp-rom-elfs.sh` (or `.ps1`), check its
 //! SHA-256 and build what espflash writes at flash offset 0 with
 //! [`espflash_flash_image`].

@@ -8,7 +8,7 @@
 # tied inside the model. For I²C tie CSB to VDDIO; SDO picks the address
 # (GND 0x76, VDDIO 0x77). The GY-BME280 breakout is `bosch.bme280`.
 #
-# Ohmforge's model (crates/of-components/src/i2c/bme280.rs, model
+# Slabvolt's model (crates/of-components/src/i2c/bme280.rs, model
 # `rust:bme280-lga`): the registers, modes, measurement timing, IIR filter
 # and data shadowing of the datasheet, with the ambient `temperature`
 # (°C), `pressure` (Pa) and `humidity` (%RH) as parameters; each

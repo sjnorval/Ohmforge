@@ -53,7 +53,7 @@ const BOOT_MARKERS: &[&str] = &[
     "boot: Loaded app from partition at offset 0x10000",
 ];
 
-/// Register blocks the bootloader and ESP-IDF touch that Ohmforge does not
+/// Register blocks the bootloader and ESP-IDF touch that Slabvolt does not
 /// model: reads return 0 and writes are dropped. Anything outside these is
 /// a gap worth investigating.
 const UNMODELLED_OK: &[(u32, u32, &str)] = &[

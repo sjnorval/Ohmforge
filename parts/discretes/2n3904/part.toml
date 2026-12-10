@@ -2,7 +2,7 @@
 # Datasheet: onsemi 2N3904/D Rev. 3 (October 2024), 25 °C typical
 # performance characteristics. Pinout from its marking diagram: 1 emitter,
 # 2 base, 3 collector (EBC), the same in onsemi 2N3903/D Rev. 9.
-# Ohmforge's own SPICE Gummel-Poon fit, not a vendor model:
+# Slabvolt's own SPICE Gummel-Poon fit, not a vendor model:
 # - DC (IS NF BF IKF ISE NE BR NR ISC NC RB RE RC) by least squares on
 #   Figure 1 (hFE at VCE = 5 V), Figure 4 (VBE(on)), Figure 2 (VCE(sat),
 #   IC/IB = 10) and Figure 3 (VBE(sat)), traced from the PDF at 600 dpi.
@@ -64,7 +64,7 @@ ts = { max = 200e-9, unit = "s", note = "IC = 10 mA, IB1 = IB2 = 1 mA" }
 kind = "npn"
 pins = ["C", "B", "E"]
 params = { is = { typ = 1.0688e-14, unit = "A" }, nf = 1.0292, bf = 225.96, ikf = { typ = 0.22877, unit = "A" }, ise = { typ = 9.0564e-18, unit = "A" }, ne = 1.1331, vaf = { typ = 105.0, unit = "V", note = "Figure 16 hoe at 1 mA" }, br = { typ = 4.0, note = "held; no reverse-mode data" }, nr = 1.0344, isc = { typ = 2.2342e-10, unit = "A" }, nc = 1.9705, rb = { typ = 9.3073, unit = "ohm" }, re = { typ = 0.05, unit = "ohm" }, rc = { typ = 0.84272, unit = "ohm" }, cje = { typ = 4.4485e-12, unit = "F" }, vje = { typ = 0.95183, unit = "V" }, mje = 0.26233, cjc = { typ = 3.7018e-12, unit = "F" }, vjc = { typ = 0.47325, unit = "V" }, mjc = 0.24537, tf = { typ = 2.4638e-10, unit = "s" }, tr = { typ = 5.825e-08, unit = "s", note = "Figure 13 storage time" }, eg = { typ = 1.1057, unit = "eV" }, xti = 3.0, xtb = 1.6624, tnom = 25.0 }
-note = "Ohmforge Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
+note = "Slabvolt Gummel-Poon fit to the onsemi datasheet typicals and figures; not a vendor model."
 
 [[variant]]
 label = "2N3904BU, TO-92"

@@ -101,7 +101,7 @@ crt = { curvature = 0.0, flicker = 0.0, bloom = 0.0 }
 
 | Theme | Look | Notes |
 |---|---|---|
-| **Ohmforge** (default) | Today's look: dark panel, muted wires, teal power and live signals, red LED glow | Colours and strokes pixel-identical to today (snapshot test); symbols follow the symbol-style setting |
+| **Slabvolt** (default) | Today's look: dark panel, muted wires, teal power and live signals, red LED glow | Colours and strokes pixel-identical to today (snapshot test); symbols follow the symbol-style setting |
 | ★ **Cyberpunk / Hacker** (highlighted candidate) | Near-black background, neon cyan power, magenta signals, acid green buses, glow on live nets, monospace labels, optional scanlines | Glow and scanlines respect reduce-motion (scanlines become static or off, no flicker); neon colours chosen to pass the 3:1 graphics and 4.5:1 text contrast checks against the background; a favourite for hardware hackers, so it is the first non-default theme to build |
 | ★ **Wasteland Terminal** (highlighted candidate) | Monochrome phosphor green on near-black, with an amber variant; chunky retro monospace labels; soft glow; pixel-style badge icons; optional CRT curvature, scanlines and gentle flicker | Supersedes the separate “retro green CRT” candidate: with effects off it is that theme. Net classes differ by brightness and dash pattern instead of hue, since it is monochrome. All effects off with reduce-motion. See the trademark note below |
 | **Blueprint** | White and pale cyan lines on blueprint blue | Classic drawing-office look |
@@ -130,14 +130,14 @@ crt = { curvature = 0.0, flicker = 0.0, bloom = 0.0 }
 | Item | Phase | Work | Depends on | Acceptance criteria |
 |---|---|---|---|---|
 | **T0** Design | P2 (now) | This document; roadmap, README, mdBook and changelog pointers. | — | Reviewed and merged by Stefan. No code change. |
-| **T1** Theme model and default theme | P3 | `Theme` struct and TOML loader; move the constants from `theme.rs`, `serial.rs`, `demo.rs` and `of-app` into the default theme; theme picker with Ohmforge and Paper. | — (can land early in P3) | Render snapshot tests of the blink, dimmer, fade and button schematics are pixel-identical before and after; Paper renders black on white. |
+| **T1** Theme model and default theme | P3 | `Theme` struct and TOML loader; move the constants from `theme.rs`, `serial.rs`, `demo.rs` and `of-app` into the default theme; theme picker with Slabvolt and Paper. | — (can land early in P3) | Render snapshot tests of the blink, dimmer, fade and button schematics are pixel-identical before and after; Paper renders black on white. |
 | **T2** Built-in themes and validator | P3 | Cyberpunk / Hacker first, then Wasteland Terminal (green and amber), Blueprint, Dark high-contrast, KiCad-like, colour-blind-safe; glow and static scanlines; reduce-motion; `ohmforge themes check`. | T1 | Every built-in theme passes the validator; reduce-motion turns off every animated effect; fonts ship with their OFL licence files. |
 | **T3** Symbol styles | P3 | IEC 60617 and ANSI/IEEE 315 variants in `[symbol]` and the generic parts; setting with a locale-based default (IEC for South Africa and Europe). | T1; E6 (#50) `[symbol]` | Switching style changes symbol shapes only; router goldens unchanged. |
 | **T4** User themes, effects and export | P4 | User theme folder with live reload; CRT curvature, flicker and bloom as GPU post-effects; SVG/PNG/PDF export with an export theme. | T2; the schematic editor | Editing a user theme updates the open schematic within a second; a PDF export uses Paper while the screen shows Cyberpunk; effects cost under 1 ms per frame on the reference machine. |
 
 ## 8. Invariants
 
-1. **Default unchanged**: the Ohmforge theme's colours and strokes are pixel-identical to today; only the symbol style changes, by the setting.
+1. **Default unchanged**: the Slabvolt theme's colours and strokes are pixel-identical to today; only the symbol style changes, by the setting.
 2. **Every theme passes the validator**, including contrast and reduce-motion.
 3. **No third-party trademarks or copied assets** in themes; fonts are openly licensed with their licence files.
 4. **Themes never change geometry**: routing, layout and symbol pin positions are theme-independent.

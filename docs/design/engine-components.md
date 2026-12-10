@@ -4,7 +4,7 @@ Status: E1 (this document) merged in #43. The PSU return and current-averaging f
 Date: 2026-11-22 (status updated 2026-11-26).
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §5 (mixed-signal co-simulation), §6 (system architecture), §7 (component model and library), §11 (BOM); [`wire-routing.md`](wire-routing.md) (the shared schematic router); [`COMPONENTS.md`](../COMPONENTS.md) (the parts the library should grow to); roadmap P2 item “Base engine and plug-in components”.
 
-This note specifies how Ohmforge is split into a **base engine** that stands in for the real world (nets, physics, time, measurement) and **components** that plug into it. Every part with a real-world counterpart is a component that follows one engine API: resistors, LEDs, pots and buttons, the bench PSU, and the ESP32-C3 itself. Wiring, readings, logging and measuring are engine services, so instruments work the same way on every circuit. A demo stops being hand-written glue code and becomes a circuit file: a list of components plus the nets between them.
+This note specifies how Slabvolt is split into a **base engine** that stands in for the real world (nets, physics, time, measurement) and **components** that plug into it. Every part with a real-world counterpart is a component that follows one engine API: resistors, LEDs, pots and buttons, the bench PSU, and the ESP32-C3 itself. Wiring, readings, logging and measuring are engine services, so instruments work the same way on every circuit. A demo stops being hand-written glue code and becomes a circuit file: a list of components plus the nets between them.
 
 ## 1. Current state (pre-E4, kept for history)
 

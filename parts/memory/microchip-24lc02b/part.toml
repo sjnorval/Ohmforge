@@ -4,7 +4,7 @@
 # A0 to A2 are not connected on the 24XX02), Table 1-1 DC and Table 1-2 AC
 # characteristics.
 #
-# Ohmforge's model (crates/of-components/src/i2c/eeprom.rs, model
+# Slabvolt's model (crates/of-components/src/i2c/eeprom.rs, model
 # `rust:24lc02b`): the protocol (addresses 0x50 to 0x57, 8-byte page
 # write, ACK polling through the write cycle, WP, current/random/
 # sequential reads, no writes below 1.5 V on VCC) and the pins:

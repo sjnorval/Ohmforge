@@ -1,12 +1,12 @@
 name: Bug report
-description: Something in Ohmforge is broken or behaves differently from the docs.
+description: Something in Slabvolt is broken or behaves differently from the docs.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Ohmforge is pre-alpha, so please check the [roadmap](https://github.com/sjnorval/Ohmforge/blob/main/docs/ROADMAP.md) first: unchecked items are known gaps, not bugs.
+        Thanks for reporting a bug. Slabvolt is pre-alpha, so please check the [roadmap](https://github.com/sjnorval/Ohmforge/blob/main/docs/ROADMAP.md) first: unchecked items are known gaps, not bugs.
         If the simulation is running but gives the wrong numbers compared with ngspice, a datasheet or real hardware, please still use this form and tick "Simulation accuracy" below.
         **Security problems:** do not open a public issue; see [SECURITY.md](https://github.com/sjnorval/Ohmforge/blob/main/SECURITY.md).
   - type: textarea
@@ -54,7 +54,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Ohmforge version or commit
+      label: Slabvolt version or commit
       description: Output of `cargo run -p of-cli -- --version` and `git rev-parse --short HEAD`.
       placeholder: ohmforge 0.0.1, commit abc1234
     validations:

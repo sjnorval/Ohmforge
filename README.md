@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/social-preview.png" alt="Ohmforge: a true-to-life ESP32 circuit simulator." width="700">
+  <img src="assets/social-preview.png" alt="Slabvolt: a true-to-life ESP32 circuit simulator." width="700">
 </p>
 
 <p align="center">
@@ -8,11 +8,13 @@
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/interop%20crates-MIT%20OR%20Apache--2.0-green" alt="Interop crates: MIT OR Apache-2.0"></a>
 </p>
 
-Ohmforge is an open-source circuit simulator for the ESP32, written in Rust. It runs the firmware you would flash to a real board, unmodified, against an analog circuit solved the way SPICE solves it, and it keeps a bill of materials for the circuit as you build it.
+**Slabvolt (formerly Ohmforge)**
+
+Slabvolt™ is an open-source circuit simulator for the ESP32, written in Rust. It runs the firmware you would flash to a real board, unmodified, against an analog circuit solved the way SPICE solves it, and it keeps a bill of materials for the circuit as you build it.
 
 It is pre-alpha (version 0.0.1). The ESP32-C3 path works end to end today; the rest of the ESP32 family, the web app and most of the editing tools are still ahead. See [what works today](#what-works-today) for the honest list.
 
-## Why Ohmforge
+## Why Slabvolt
 
 - Real firmware meets a real circuit. An esp-hal blinky boots through Espressif's own boot ROM and the ESP-IDF second-stage bootloader, then drives a simulated LED through a simulated resistor. Pins read voltages from the analog circuit and drive currents into it, so pull-ups, thresholds and loading behave as they do on a bench.
 - One clock. The CPU, the peripherals and the analog solver all advance under a single picosecond clock, so a run is deterministic and a PWM edge reaches the circuit at its exact time.
@@ -26,7 +28,7 @@ You need Rust 1.95 or newer (edition 2024). `rust-toolchain.toml` selects stable
 
 ```sh
 git clone https://github.com/sjnorval/Ohmforge.git
-cd Ohmforge
+cd Slabvolt
 
 # Optional: fetch Espressif's ESP32-C3 ROM and the ESP-IDF bootloader.
 # Needed by the real-ROM boot tests and the pot dimmer and LED fade demos. Never committed.
@@ -49,7 +51,7 @@ Add `-- --no-splash` to the app command to skip the load screen (`OF_NO_SPLASH=1
 
 ### Open a circuit file in the app
 
-Choose **Open circuit...** in the app's header and pick a `.circuit.toml` file from the native file dialog. **Recent** lists the last eight files you opened. Ohmforge reads the file where it is and never copies or changes it. It looks for a `parts` folder beside the file or up to five levels above it, and uses the built-in parts when it finds none. Firmware is found relative to the file.
+Choose **Open circuit...** in the app's header and pick a `.circuit.toml` file from the native file dialog. **Recent** lists the last eight files you opened. Slabvolt reads the file where it is and never copies or changes it. It looks for a `parts` folder beside the file or up to five levels above it, and uses the built-in parts when it finds none. Firmware is found relative to the file.
 
 A file that cannot be opened shows an error in the status strip and the log console that names the part or file at fault, and the circuit that was running carries on. An opened circuit has no pot or push-button controls yet, and the BOM panel does not cover it, so run `ohmforge bom FILE` for its parts list.
 
@@ -186,7 +188,7 @@ Each planned feature has a design note in [`docs/design/`](docs/design/): [edito
 
 ## Licence
 
-The application, analog solver, ESP32 emulation, instruments and UI are [GNU AGPL-3.0-or-later](LICENSE). If you distribute Ohmforge or a modified version, or offer it to users over a network, you must share the full source under the same licence.
+The application, analog solver, ESP32 emulation, instruments and UI are [GNU AGPL-3.0-or-later](LICENSE). If you distribute Slabvolt or a modified version, or offer it to users over a network, you must share the full source under the same licence.
 
 Five interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0 text](LICENSE-APACHE)): `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format`. They must not depend on any AGPL crate in this workspace, optional and dev dependencies included, and CI enforces that with `scripts/check-permissive-crates.py`.
 
@@ -195,6 +197,12 @@ Parts data, circuit files, artwork and docs are CC-BY-SA-4.0 ([parts/LICENSE.md]
 The optional Cyber-brutalist theme bundles [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (no-ligature build), copyright The JetBrains Mono Project Authors, under the SIL Open Font License 1.1 ([assets/fonts/JetBrainsMono-OFL.txt](assets/fonts/JetBrainsMono-OFL.txt)).
 
 The architecture diagrams were generated with [Archify](https://github.com/tt-a1i/archify) by [tt-a1i](https://github.com/tt-a1i) (Apache License 2.0); details are in [`docs/architecture.md`](docs/architecture.md#acknowledgements).
+
+## Trademark
+
+Slabvolt™ and its logo are trademarks of the project's copyright holder. The code licences above do not grant any trademark rights. See [TRADEMARK.md](TRADEMARK.md) for what you can and cannot do with the name, including the rule that forks must rename.
+
+In the desktop app, the **About** button (in the Classic page header and in the dashboard top bar) shows the version, the licence and the trademark notice, with links to the trademark policy and the source code.
 
 ## Contributing
 

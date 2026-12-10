@@ -23,7 +23,7 @@ pub fn parse_unchecked(src: &str) -> Result<CircuitFile, CircuitError> {
         return Err(CircuitError::at(
             src,
             file.format.span(),
-            format!("format {v} is not supported (this Ohmforge supports {FORMAT_VERSION})"),
+            format!("format {v} is not supported (this Slabvolt supports {FORMAT_VERSION})"),
         ));
     }
     Ok(file)

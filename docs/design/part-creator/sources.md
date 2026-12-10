@@ -26,7 +26,7 @@ Before spending time on a model, check the official growth list in [`COMPONENTS.
 The existing D3 plan (MIT-licensed PDF crates in process; poppler out of process) remains the default for text. Two user-run helpers sit beside it:
 
 1. **Tabula** — extract a ratings table from a *local* PDF the author already has, to CSV. The creator proposes `[electrical]` min/typ/max and a citation `note` (document id, page or table, conditions). The author accepts field by field.
-2. **WebPlotDigitizer** — digitise a figure to a point file. The creator stores reviewed points only as a citation-backed typ/max or as a verification fixture, never as an automatic model fit. Ohmforge does not link the AGPL frontend and does not upload images to a third-party cloud.
+2. **WebPlotDigitizer** — digitise a figure to a point file. The creator stores reviewed points only as a citation-backed typ/max or as a verification fixture, never as an automatic model fit. Slabvolt does not link the AGPL frontend and does not upload images to a third-party cloud.
 
 Both are proposal-only. Units are still raw SI in `part.toml` ([`units-and-numbers.md`](units-and-numbers.md)). Official packs still fail if a check-used rating has an empty `note`.
 

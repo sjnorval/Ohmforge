@@ -1,7 +1,7 @@
 //! eFuse controller (`0x6000_8800`; register offsets as in ESP-IDF's
 //! `efuse_reg.h`).
 //!
-//! Models a chip of wafer revision v0.3 (the ECO3 die whose ROM Ohmforge
+//! Models a chip of wafer revision v0.3 (the ECO3 die whose ROM Slabvolt
 //! loads) with the factory calibration of a production part and nothing
 //! else programmed: flash encryption, secure boot and download-mode
 //! restrictions are all off. The calibration (BLOCK1 analog trims, BLOCK2

@@ -2,7 +2,7 @@
 //!
 //! Espressif publishes the ROM of each chip revision as an ELF in
 //! [esp-rom-elfs](https://github.com/espressif/esp-rom-elfs) (Apache-2.0;
-//! the ROM code itself is not open source). Ohmforge never commits or
+//! the ROM code itself is not open source). Slabvolt never commits or
 //! bundles these files: `scripts/fetch-esp-rom-elfs.sh` (or `.ps1`) downloads
 //! the pinned release, checks its SHA-256 and unpacks it outside `target/`,
 //! and the ROM tests skip when it is absent.
@@ -37,7 +37,7 @@ pub const ROM_ELFS_RELEASE: &str = "20260528";
 /// SHA-256 of `esp-rom-elfs-<release>.tar.gz`.
 pub const ROM_ELFS_TARBALL_SHA256: &str = "caa463d3cbef2430a5a35847c1d9f2f152403b17a802050927ff60c8da54fe46";
 /// File name of the ROM for ESP32-C3 revision 3 (ECO3, also used by
-/// revision 4 chips), the revision Ohmforge models.
+/// revision 4 chips), the revision Slabvolt models.
 pub const C3_ROM_FILE: &str = "esp32c3_rev3_rom.elf";
 /// SHA-256 of [`C3_ROM_FILE`] in the pinned release.
 pub const C3_ROM_SHA256: &str = "19ac22e08707df926fb0cf4c54795d4067b983fae8635f396ded173a6d78fc3c";

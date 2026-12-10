@@ -1,5 +1,5 @@
 # Small-signal NPN for switching LEDs and relays from a GPIO. Gummel-Poon
-# parameters are Ohmforge's own rounded values (hFE 100, about 0.5 ns
+# parameters are Slabvolt's own rounded values (hFE 100, about 0.5 ns
 # transit time, a few pF of junction capacitance), not a vendor model.
 format = 1
 

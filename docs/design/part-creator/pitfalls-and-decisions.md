@@ -42,7 +42,7 @@ Each item: what goes wrong, how we detect it, how we mitigate it, and how we tes
 
 17. **Canonicalisation churn.** Saving an official part reorders keys or rewrites comments and pollutes git. **Detect:** round-trip goldens for `ti.ne555` and `generic.resistor`. **Mitigate:** `part fmt` is deterministic; comments in the official files are preserved or the format is accepted as canonical with a one-shot reformat PR. **Test:** second fmt is byte-identical.
 
-18. **ngspice and Ohmforge decks are not identical.** `to_spice` may emit LED / ESR syntax that the golden script rewrites. **Detect:** exporter log of replacements; “Check model” fails rather than claims ngspice-runnable if replacements are not applied. **Mitigate:** reuse the `* ngspice-replace:` idea or a maintained mapping table. **Test:** a LED fixture export either contains a documented replacement or the log lists it.
+18. **ngspice and Slabvolt decks are not identical.** `to_spice` may emit LED / ESR syntax that the golden script rewrites. **Detect:** exporter log of replacements; “Check model” fails rather than claims ngspice-runnable if replacements are not applied. **Mitigate:** reuse the `* ngspice-replace:` idea or a maintained mapping table. **Test:** a LED fixture export either contains a documented replacement or the log lists it.
 
 19. **Oracle skipped treated as a pass in CI.** **Detect:** the report line `oracle skipped`. **Mitigate:** allowed on a laptop; official oracle job is visible; a skip in the ngspice CI job is a fail if ngspice was supposed to be installed. **Test:** CLI exit code documentation; CI script asserts ngspice is present in the oracle job.
 

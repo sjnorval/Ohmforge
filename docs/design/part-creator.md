@@ -4,7 +4,7 @@ Status: proposed (design only, no code). Expanded 2026-11-26 so a developer can 
 Date: 2026-11-26.
 Related: the detailed notes under [`part-creator/`](part-creator/), including [`part-creator/sources.md`](part-creator/sources.md); [`ecosystem-integrations.md`](ecosystem-integrations.md); [`model-and-waveform-interop.md`](model-and-waveform-interop.md); [`kicad-export.md`](kicad-export.md); [`compatibility-checks.md`](compatibility-checks.md); [`parts-availability.md`](parts-availability.md); [`engine-components.md`](engine-components.md) E6; [`editor-integration.md`](editor-integration.md); [`CONTRIBUTING.md`](../../CONTRIBUTING.md#adding-a-part); [`parts/README.md`](../../parts/README.md); [`parts/LICENSE.md`](../../parts/LICENSE.md).
 
-The quality and size of the parts library is the main limit on whether common hobby projects actually run in Ohmforge. This note (and the notes it indexes) specify a **part creator**: a tool that authors a complete part pack and, over time, can stand on its own as a general-purpose part authoring tool.
+The quality and size of the parts library is the main limit on whether common hobby projects actually run in Slabvolt. This note (and the notes it indexes) specify a **part creator**: a tool that authors a complete part pack and, over time, can stand on its own as a general-purpose part authoring tool.
 
 **Read this index, then the sub-notes, before writing code.** The current schema is smaller than the finished tool. Do not invent fields in `of-parts` that contradict `crates/of-parts/src/lib.rs`; extend it with a documented schema version.
 
@@ -22,7 +22,7 @@ The quality and size of the parts library is the main limit on whether common ho
 
 ## 1. Why this, and not another plan item
 
-The 2026-11-26 audit added several simulator techniques to the plan. Those are worth doing. The question is which one most improves Ohmforge if we specify it properly now.
+The 2026-11-26 audit added several simulator techniques to the plan. Those are worth doing. The question is which one most improves Slabvolt if we specify it properly now.
 
 - **Always-on simulation in the editor** is an important feel for the schematic editor, but it is blocked on that editor and does not grow the library.
 - **SPICE import, waveform export, Verilog-A, IBIS, a converter switch mode and HDL sidecars** make models richer. They pay off only when someone can bind a model to a real, orderable part. The first of those belong *inside* the part creator.
@@ -33,9 +33,9 @@ The part creator is therefore the largest win. It is not a replacement for the c
 
 ## 2. Users
 
-- **Ohmforge maintainers and contributors** adding official parts to `parts/` (CC-BY-SA-4.0 data and artwork).
+- **Slabvolt maintainers and contributors** adding official parts to `parts/` (CC-BY-SA-4.0 data and artwork).
 - **Project authors** who need a part that is not in the official library yet.
-- **People outside Ohmforge** (a later audience) who want a cited, simulation-ready pack they can export to KiCad or keep as a folder. This path must not depend on an ESP32 being in the circuit.
+- **People outside Slabvolt** (a later audience) who want a cited, simulation-ready pack they can export to KiCad or keep as a folder. This path must not depend on an ESP32 being in the circuit.
 
 ## 3. Current state (code, not plans)
 

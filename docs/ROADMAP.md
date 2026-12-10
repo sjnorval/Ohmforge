@@ -44,7 +44,7 @@ Status: done; the core is implemented and tested (68 unit tests, 1 doc test, 75 
 - [x] `of-cli`: `ohmforge validate-parts parts/` (parses every `part.toml`, runs `PartFile::check`, requires CC-BY-SA-4.0 licence fields)
 - [x] RFC template in `rfcs/0000-template.md` (#16)
 - [x] mdBook docs skeleton (`docs/book.toml`, `docs/src/`; full user guide remains P6)
-- [x] Choose the final project name: Ohmforge
+- [x] Choose the final project name: Slabvolt
 - [x] Fill in the Code of Conduct contact
 - [x] Unused-dependency warnings cleared in stub crates and `of-cli` (#14, #15); planned edges stay in the `AGENTS.md` crate map and return to `[workspace.dependencies]` when a consumer lands
 
@@ -157,6 +157,7 @@ Each step lands with its own tests; firmware is ours and tiny, built with zig an
 
 ## P3 Breadth (weeks 28 to 42), exit 0.2: common hobby projects run
 
+- [ ] Rename phase 2: crate and binary rename `of-*` → `slabvolt-*` (and the `ohmforge` binary), repo move to github.com/slabvolt, and real crates.io releases replacing the 0.0.1 name placeholders `slabvolt` and `slabvolt-core`. Also decide the config and data directory names (a migration, so existing settings are kept), the brand art and logo files, and the copyright holder line. Phase 1 (docs, UI text, TRADEMARK.md) is done; the leftovers are listed in the rename PR.
 - [~] Base engine phases E4 to E6 (moved from P2 on 23 November 2026; design: [`design/engine-components.md`](design/engine-components.md); E1 to E3 are in P2). E4 is complete; E5a to E5g are on `main` with listed follow-ups; the E6 BOM half is on `main` (#129) and the rest of E6 remains. The schematic editor's waypoint and re-edit work and the component-based BOM build on these.
   - [x] E4 (#48) Circuit files (serde, round-trip): blink, dimmer, fade and button drive both the simulation and the shared router, with output parity (firmware traces and wiring goldens match or have reviewed updates). Needs E3. Complete (#73, #77 to #80).
     - [x] E4a Format ([RFC 0003](../rfcs/0003-circuit-file.md)): `of-circuit-format` (MIT OR Apache-2.0, split out of `of-circuit`) parses `*.circuit.toml` with line and column errors, validates refs, nets, ground and pins, and saves a canonical form that round-trips byte for byte; `of-circuit` (AGPL) checks parts and pins against the parts library and firmware SHA-256; `ohmforge circuit check` and `circuit fmt [--check] [--update-hashes]`; `circuits/LICENSE.md` (CC-BY-SA-4.0). On `main` (#73)
@@ -166,7 +167,7 @@ Each step lands with its own tests; firmware is ours and tiny, built with zig an
   - [~] E5 (#49) Instruments as components: measurement service in `of-instruments` (trace store, period-aligned averages, duty/frequency), voltmeter, ammeter, scope, logger and UART console on any circuit. Needs E2 (E4 for the desktop panels). Design: [RFC 0004](../rfcs/0004-instruments.md) (Accepted 2026-11-25, with verified DS1054Z and DP832 figures). E5a to E5g are on `main`; remaining follow-ups are listed on E5f and E5g.
     - [x] E5a Service core: `Signal` names, `Probeable`, `MeasurementService` with `SamplePlan`; `TraceBuf`, `SampleClock` and the averaging, duty/frequency maths moved from `of-ui` unchanged (re-exported), plus min/max and RMS; trace goldens unchanged
     - [x] E5b `Session` as `Probeable`; `SessionSim` samples the files' probes through the service. The LED scope reads the file's `LED current` probe (`i(R…)` from `terminal_currents`), bit-identical to the old V/R; the PSU ring moves in E5d
-    - [x] E5c Ideal multimeter on any branch (`of_instruments::meter`); `CircuitReadout` glue removed. Decided (Stefan): diode current from the solver (`i(D1)`, within 1e-16 A of the series R), voltmeter and ammeter average whole PWM periods like a DMM's integrating ADC, a "through" chooser when several parts join two points (strict rule: U1 is offered wherever it has pins on both nets), resistance mode in E5f. On all five demos every meter the old readout resolved shows the same text and value within max(1 nA, 1 ppm), PSU included (RFC 0004 table; pinned by `the_meters_read_the_recorded_values_on_all_demos`)
+    - [x] E5c Ideal multimeter on any branch (`of_instruments::meter`); `CircuitReadout` glue removed. Decided (the user): diode current from the solver (`i(D1)`, within 1e-16 A of the series R), voltmeter and ammeter average whole PWM periods like a DMM's integrating ADC, a "through" chooser when several parts join two points (strict rule: U1 is offered wherever it has pins on both nets), resistance mode in E5f. On all five demos every meter the old readout resolved shows the same text and value within max(1 nA, 1 ppm), PSU included (RFC 0004 table; pinned by `the_meters_read_the_recorded_values_on_all_demos`)
     - [x] E5d PSU readout and scope on the service: the service owns the sample grid (the desktop loops step to it, grid identical sample for sample), `PsuReadout` builds the PSU face from `r(PSU.*)` recorded after each commit, `Scope` shows a channel raw or period-averaged, and the desktop supply types are `of_components::psu`'s. PSU face and LED average bit-identical on all five demos and in CC; goldens and pinned meters unchanged
     - [x] E5e `[[instrument]]` table (optional, `format` stays 1; ref, kind, profile, mode, probes, at, params, canonical save) and `ohmforge run --log` CSV/VCD of the probes and instruments (ideal, on the `--step` grid, through `Probeable`); `circuit check` parses and resolves every probe and instrument signal (case-sensitive names, two-pin `i(REF)`, instrument kind versus signal) with line and column; the five demos carry an ideal `XMM1` (DC A) and `XSC1` on `LED current`. Digital `d(..)` logging waits for E5g, real profiles for E5f
     - [x] E5f Real-world profiles (Fluke 87V, Rigol DS1054Z, Rigol DP832; Saleae Logic 8 moves to E5g) and load elements: cited figures in `parts/instruments/<vendor>.<model>/instrument.toml`, `of_instruments::profile` (autorange, `OL`, ± bands, scope quantisation, PSU readback), `of_circuit::loads` (a real instrument re-elaborates the circuit with its input; series ammeter burden) and the desktop Profiles row for the meters, scope and PSU readout. Follow-ups: resistance mode (test current) and keeping time and state when a meter is added mid-run
@@ -228,7 +229,7 @@ Each step lands with its own tests; firmware is ours and tiny, built with zig an
   - [ ] V2 Schematic visuals: outline, heat tint, shape-coded badges and tooltips with value, limit and source; colour-blind-safe; reduce-motion; optional auto-pause; the normal state unchanged. Needs V1, E4, T1
   - [ ] V3 Paused edits with preview: DC re-solve of an edit while paused, preview of the new stress states, resume or cancel. Needs V1
 - [ ] Schematic themes, first slice (design: [`design/schematic-themes.md`](design/schematic-themes.md); today's colours and strokes stay the default; symbols move to IEC by default with T3) (#144)
-  - [ ] T1 Theme model (TOML, CC-BY-SA-4.0) and the default theme, pixel-identical to today; theme picker with Ohmforge and Paper
+  - [ ] T1 Theme model (TOML, CC-BY-SA-4.0) and the default theme, pixel-identical to today; theme picker with Slabvolt and Paper
   - [ ] T2 Built-in themes and validator: Cyberpunk / Hacker first, Wasteland Terminal (green and amber phosphor; replaces the retro green CRT idea), Blueprint, Dark high-contrast, KiCad-like, colour-blind-safe; WCAG contrast checks; reduce-motion. Needs T1
   - [ ] T3 Symbol styles: IEC 60617 (rectangular resistor; the default, chosen by locale) and ANSI/IEEE 315 (zigzag, today's look) as a separate setting. Needs T1, E6
 - [ ] Schematic auto-layout, first slice (design: [`design/schematic-layout.md`](design/schematic-layout.md); feeds the existing router) (#145)
@@ -252,7 +253,7 @@ Each step lands with its own tests; firmware is ours and tiny, built with zig an
 - [ ] Energy parts: Li-ion/LiPo with state of charge and internal resistance, coin cell, USB 5 V source
 - [ ] Editor plugins (design: [`design/editor-integration.md`](design/editor-integration.md); need P3 items I1 to I4)
   - [ ] I5 VS Code extension MVP (TypeScript, AGPL-3.0-or-later, talks to the control API, never links Rust): start simulator, upload (on build), serial monitor, `ohmforge` debug type via cortex-debug or `cppdbg` against `of-gdb`, task provider, ESP-IDF / PlatformIO / Cargo snippets; Marketplace and Open VSX
-  - [ ] I6 Arduino IDE 2.x board package: `package_ohmforge_index.json` with an “Ohmforge simulated ESP32-C3” board on the user's installed `esp32:esp32` core and toolchain (not redistributed), port discovery, upload through `ohmforge flash` or esptool, serial monitor and plotter over the virtual port
+  - [ ] I6 Arduino IDE 2.x board package: `package_ohmforge_index.json` with a “Slabvolt simulated ESP32-C3” board on the user's installed `esp32:esp32` core and toolchain (not redistributed), port discovery, upload through `ohmforge flash` or esptool, serial monitor and plotter over the virtual port
 - [ ] Parts availability A4 ([`design/parts-availability.md`](design/parts-availability.md)): Nexar, element14, TME, Arrow and JLCPCB providers after terms reviews, “find alternates” with variant swap, XLSX supplier sheets and supplier BOM/cart upload files. Findchips only if a terms and API review allows it, otherwise a link ([`design/ecosystem-integrations.md`](design/ecosystem-integrations.md) §2.8)
 - [ ] Inventory-aware BOM check: import an InvenTree or Part-DB export (file first) so `ohmforge bom check --inventory` can mark lines the user already owns (same ecosystem note §2.9). Needs A1. Tokens and inventory are never packed
 - [ ] Optional KiCanvas companion for viewing an exported KiCad schematic in the P4 web app (same ecosystem note §2.12). Needs `of-kicad`
@@ -289,7 +290,7 @@ Each step lands with its own tests; firmware is ours and tiny, built with zig an
 - [ ] Signal flow G8 ([`design/signal-flow-visualisation.md`](design/signal-flow-visualisation.md)): on nets with non-ideal conductor data, edge travel can follow the lumped delay from W4; ideal nets keep the metaphor and the label
 - [ ] Component stress states V5 ([`design/component-stress-states.md`](design/component-stress-states.md)): temperature derating from the limits table and thermal stress from the thermal model
 - [ ] Hardware-in-the-loop lab: compare simulation with real boards
-- [ ] Supplier price plugins for the BOM, as parts availability A5 ([`design/parts-availability.md`](design/parts-availability.md)): a scheduled GitHub Action, using project Mouser, DigiKey and LCSC keys Stefan holds as Actions secrets (once each supplier's terms are checked to allow it), that opens PRs updating the shareable `availability/` facts (SKU liveness, lifecycle, alternates; never prices or stock), and South African suppliers (Micro Robotics, Communica, DIYElectronics, Mantech, RS South Africa; all five to be asked for permission or a feed) through agreed feeds or manual CSV import; providers from A2 and A4 are the plugins
+- [ ] Supplier price plugins for the BOM, as parts availability A5 ([`design/parts-availability.md`](design/parts-availability.md)): a scheduled GitHub Action, using project Mouser, DigiKey and LCSC keys the user holds as Actions secrets (once each supplier's terms are checked to allow it), that opens PRs updating the shareable `availability/` facts (SKU liveness, lifecycle, alternates; never prices or stock), and South African suppliers (Micro Robotics, Communica, DIYElectronics, Mantech, RS South Africa; all five to be asked for permission or a feed) through agreed feeds or manual CSV import; providers from A2 and A4 are the plugins
 - [ ] Publish the validation report (simulation against hardware and ngspice); release 0.4
 
 ## P6 1.0 (weeks 70 to 84)
@@ -309,7 +310,7 @@ These are untracked ideas, not scheduled phases. They need design discussion fir
 
 ### In-app firmware editor
 
-P2 to P6 keep Ohmforge a simulator: firmware is written and built in the user's editor and toolchain, then loaded or uploaded into the model ([`design/editor-integration.md`](design/editor-integration.md)). An in-app sketch editor, compiler or bundled core is not a silent extension of that work.
+P2 to P6 keep Slabvolt a simulator: firmware is written and built in the user's editor and toolchain, then loaded or uploaded into the model ([`design/editor-integration.md`](design/editor-integration.md)). An in-app sketch editor, compiler or bundled core is not a silent extension of that work.
 
 - [ ] Whether an in-app sketch editor is ever wanted, and if so for whom, after the VS Code and Arduino IDE 2 integrations exist
 
@@ -339,7 +340,7 @@ An optional account for syncing projects and files across devices. That needs se
 
 S-parameter and harmonic-balance analyses are useful for matching networks, but they are not required for the P2 to P6 firmware-and-board path. The P4 virtual radio already has a fidelity page ([`design/wireless.md`](design/wireless.md)). Design: [`design/model-and-waveform-interop.md`](design/model-and-waveform-interop.md) §3.8.
 
-- [ ] Whether Ohmforge should grow S-parameter or harmonic-balance analyses, and for which boards, after the virtual radio exists
+- [ ] Whether Slabvolt should grow S-parameter or harmonic-balance analyses, and for which boards, after the virtual radio exists
 
 ### Physics interaction layers
 
@@ -351,7 +352,7 @@ Related work already on the P5 checklist, and not replaced by this thread: the t
 
 Open questions, all needing design discussion first:
 
-- [ ] How Ohmforge detects and calculates the interactions
+- [ ] How Slabvolt detects and calculates the interactions
 - [ ] How the interactions are shown on screen
 - [ ] A telemetry report for the engineer working on the schematic
 - [ ] Toggleable layers and the tiered interaction levels

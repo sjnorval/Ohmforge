@@ -1,4 +1,4 @@
-//! Embed the Ohmforge icon in the Windows `of-app.exe`.
+//! Embed the Slabvolt icon in the Windows `of-app.exe`.
 //!
 //! Explorer, shortcuts and the file's version resource then show the same
 //! Logo D mark as the window. The window and taskbar icon at runtime still
@@ -16,8 +16,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon(icon.to_str().expect("icon path is UTF-8"));
-    res.set("ProductName", "Ohmforge");
-    res.set("FileDescription", "Ohmforge");
+    res.set("ProductName", "Slabvolt");
+    res.set("FileDescription", "Slabvolt");
     if let Err(err) = res.compile() {
         panic!("failed to embed the Windows icon ({}): {err}", icon.display());
     }

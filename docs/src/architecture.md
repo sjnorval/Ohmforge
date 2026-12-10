@@ -1,6 +1,6 @@
 # Architecture
 
-How Ohmforge is put together is documented in
+How Slabvolt is put together is documented in
 [`docs/architecture.md`](https://github.com/sjnorval/Ohmforge/blob/main/docs/architecture.md),
 with dark and light diagrams of the runtime.
 

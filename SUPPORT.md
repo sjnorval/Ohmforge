@@ -1,12 +1,12 @@
 # Getting help
 
-Ohmforge is pre-alpha and maintained in spare time. Help is given on a best-effort basis.
+Slabvolt is pre-alpha and maintained in spare time. Help is given on a best-effort basis.
 
 ## Questions and ideas
 
 Use [GitHub Discussions](https://github.com/sjnorval/Ohmforge/discussions):
 
-- **Q&A** for "how do I...?" questions about building, running or using Ohmforge.
+- **Q&A** for "how do I...?" questions about building, running or using Slabvolt.
 - **Ideas** for features and design thoughts that are not yet concrete enough for an issue.
 - **Show and tell** for circuits, parts and firmware you have simulated.
 

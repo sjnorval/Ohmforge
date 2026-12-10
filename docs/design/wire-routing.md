@@ -4,7 +4,7 @@ Status: implemented through phase 4 in `crates/of-ui/src/wiring` (model, orthogo
 Date: 2026-11-21 (status updated 2026-11-26).
 Related: decision d1 ([`docs/UX-Research/decisions/schematic-canvas.md`](../UX-Research/decisions/schematic-canvas.md)), canvas interaction spec ([`docs/UX-Research/Screens/schematic-editor-canvas.md`](../UX-Research/Screens/schematic-editor-canvas.md)), roadmap P2 item “egui schematic editor (place, wire, probe)”; the P3 breadboard view is specified in [`breadboard.md`](breadboard.md).
 
-This note specifies how schematic net paths should be generated so they follow ordinary schematic and PCB trace conventions, while keeping the existing Ohmforge schematic look and feel exactly. It is the implementation design under d1 (grid-disciplined, first-class nets, orthogonal snap-to-grid routing). Live voltage colouring and Falstad-style current animation ([`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §9) can ride on the same polylines later; they are not part of the first PRs.
+This note specifies how schematic net paths should be generated so they follow ordinary schematic and PCB trace conventions, while keeping the existing Slabvolt schematic look and feel exactly. It is the implementation design under d1 (grid-disciplined, first-class nets, orthogonal snap-to-grid routing). Live voltage colouring and Falstad-style current animation ([`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §9) can ride on the same polylines later; they are not part of the first PRs.
 
 ## 1. Current state (before the router, kept for history)
 

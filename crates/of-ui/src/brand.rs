@@ -1,4 +1,4 @@
-//! Ohmforge brand art embedded in the app: the window icon bytes and the
+//! Slabvolt brand art embedded in the app: the window icon bytes and the
 //! header lockup of the Cyber-brutalist theme.
 //!
 //! The artwork is the original vector set in `assets/brand/` (CC-BY-SA-4.0);
@@ -66,9 +66,9 @@ pub fn header_lockup(ui: &mut Ui, fallback: egui::Color32) -> Response {
         Some((texture, scale)) => {
             let [w, h] = texture.resolution();
             let size = vec2(w as f32, h as f32) / f32::from(scale);
-            ui.add(egui::Image::new(egui::load::SizedTexture::new(texture.id(), size)).alt_text("Ohmforge"))
+            ui.add(egui::Image::new(egui::load::SizedTexture::new(texture.id(), size)).alt_text("Slabvolt"))
         }
-        None => ui.label(RichText::new("OHMFORGE").strong().size(18.0).color(fallback)),
+        None => ui.label(RichText::new("SLABVOLT").strong().size(18.0).color(fallback)),
     }
 }
 

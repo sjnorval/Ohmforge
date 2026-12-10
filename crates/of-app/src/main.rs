@@ -1,4 +1,4 @@
-//! Ohmforge desktop application.
+//! Slabvolt desktop application.
 //!
 //! Without the `gui` feature this prints a notice; build with
 //! `cargo run -p of-app --features gui` for the egui window.
@@ -27,7 +27,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
     eframe::run_native(
-        "Ohmforge",
+        "Slabvolt",
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_theme(eframe::egui::ThemePreference::Dark);
@@ -60,7 +60,7 @@ impl App {
                 demo: None,
             },
             Err(err) => {
-                eprintln!("Ohmforge splash: {err}");
+                eprintln!("Slabvolt splash: {err}");
                 Self {
                     splash: None,
                     demo: Some(demo()),
@@ -107,5 +107,5 @@ impl eframe::App for App {
 
 #[cfg(not(feature = "gui"))]
 fn main() {
-    println!("Ohmforge desktop app. Rebuild with `--features gui` for the LED blink, pot dimmer and LED fade demos.");
+    println!("Slabvolt desktop app. Rebuild with `--features gui` for the LED blink, pot dimmer and LED fade demos.");
 }

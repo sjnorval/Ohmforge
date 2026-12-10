@@ -20,7 +20,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: What should Ohmforge do? Include example netlists, firmware or UI sketches if you have them.
+      description: What should Slabvolt do? Include example netlists, firmware or UI sketches if you have them.
     validations:
       required: true
   - type: textarea

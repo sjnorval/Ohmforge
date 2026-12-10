@@ -1,10 +1,10 @@
 # Ecosystem integrations
 
-Status: proposed (design only, no code). This note records how accepted open tools, libraries and data sources fit Ohmforge, with phases, licence and terms constraints, and a ranked build order.
+Status: proposed (design only, no code). This note records how accepted open tools, libraries and data sources fit Slabvolt, with phases, licence and terms constraints, and a ranked build order.
 Date: 2026-11-26.
 Related: [`part-creator.md`](part-creator.md) and [`part-creator/sources.md`](part-creator/sources.md); [`parts-availability.md`](parts-availability.md); [`kicad-export.md`](kicad-export.md); [`examples-and-sharing.md`](examples-and-sharing.md); [`model-and-waveform-interop.md`](model-and-waveform-interop.md); [`schematic-layout.md`](schematic-layout.md); [`COMPONENTS.md`](../COMPONENTS.md); [`parts/LICENSE.md`](../../parts/LICENSE.md); [`ROADMAP.md`](../ROADMAP.md).
 
-Ohmforge already has a co-simulation kernel, a growing cited parts library, BOM v1, instruments, and plans for a part creator, KiCad export, availability and shareable packs. The resources below are not a second product. They are how we fill parts faster, hand a design to a board tool, price and order a build, and teach from a running circuit — without taking other people's content into the official library, and without linking copyleft tools into the workspace.
+Slabvolt already has a co-simulation kernel, a growing cited parts library, BOM v1, instruments, and plans for a part creator, KiCad export, availability and shareable packs. The resources below are not a second product. They are how we fill parts faster, hand a design to a board tool, price and order a build, and teach from a running circuit — without taking other people's content into the official library, and without linking copyleft tools into the workspace.
 
 ## Contents
 
@@ -32,7 +32,7 @@ Non-goals:
 
 - Shipping symbol, footprint or model content from SnapEDA, Component Search Engine, or any similar service whose terms forbid redistribution, in official packs or starter projects.
 - Committing live prices, stock counts, or datasheet PDFs to the repository.
-- Linking GPL, LGPL or AGPL tools into Ohmforge crates (the same rule as QEMU, ngspice, OpenVAF and poppler: out of process only).
+- Linking GPL, LGPL or AGPL tools into Slabvolt crates (the same rule as QEMU, ngspice, OpenVAF and poppler: out of process only).
 - Replacing the part creator, `of-kicad`, or `of-bom` with a third-party application.
 - Treating any of these tools as a product we are comparing ourselves against in this repository.
 
@@ -74,13 +74,13 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 **What it is for us.** The authoritative symbol and footprint names for circuit export and, in C3, for importing a symbol (and later a footprint) into a part pack. This is the library the official KiCad project ships, not a third-party collection.
 
-**User-facing feature.** A circuit exported from Ohmforge opens in a pinned KiCad version with symbols and footprints that resolve against the official libraries the user already has (or that KiCad installs). The part creator can import a symbol from that same pinned library. Missing footprints are listed, not invented.
+**User-facing feature.** A circuit exported from Slabvolt opens in a pinned KiCad version with symbols and footprints that resolve against the official libraries the user already has (or that KiCad installs). The part creator can import a symbol from that same pinned library. Missing footprints are listed, not invented.
 
 **Technical integration.** Share mapping tables between [`kicad-export.md`](kicad-export.md) / the future `of-kicad` crate and part-creator C3 ([`part-creator/ratings-symbols-bom.md`](part-creator/ratings-symbols-bom.md), [`part-creator/sources.md`](part-creator/sources.md)). `part.toml` keeps footprint and library *names*, as `parts/LICENSE.md` already requires. Pin the KiCad library and file-format version in the exporter and in the creator (open decision in the part-creator pitfalls note). Do not copy library files into `parts/`.
 
 **Phase / milestone.** P3 with `of-kicad` (name pinning and export). P4 C3 for import of a pinned symbol.
 
-**Dependencies.** E6 for `[symbol]` on the Ohmforge side (a documented subset may ship first). A documented KiCad format pin.
+**Dependencies.** E6 for `[symbol]` on the Slabvolt side (a documented subset may ship first). A documented KiCad format pin.
 
 **Licence and terms.** Official KiCad libraries are typically CC-BY-SA with a KiCad exception; the exact SPDX of the pinned revision is recorded at implementation and in `parts/LICENSE.md`. We stay clean by *referencing* libraries the user has, not vendoring them. Generated `.kicad_sch` / netlist files are our output in KiCad's documented formats; we do not link KiCad.
 
@@ -110,7 +110,7 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 **What it is for us.** A CC0 drawing set we may study for conventional pin placement, body proportions and annotation, while we draw our own IEC 60617 and ANSI/IEEE 315 artwork ([`schematic-themes.md`](schematic-themes.md) T3, E6 `[symbol]`, C2).
 
-**User-facing feature.** None directly. Authors follow Ohmforge symbol rules. We do not ship this set as official artwork, even though CC0 would allow reuse, so our symbols stay consistent and cited as our own work.
+**User-facing feature.** None directly. Authors follow Slabvolt symbol rules. We do not ship this set as official artwork, even though CC0 would allow reuse, so our symbols stay consistent and cited as our own work.
 
 **Technical integration.** A short “conventions we studied” note in [`part-creator/sources.md`](part-creator/sources.md) and the C2 symbol editor guidance in [`part-creator/ux-and-testing.md`](part-creator/ux-and-testing.md). No files from the set in `parts/`.
 
@@ -148,13 +148,13 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 **User-facing feature.** The C3 fill workflow accepts a CSV or JSON of points the author exported from WebPlotDigitizer, with the figure number in the citation. The creator never silently fits a model to a curve.
 
-**Technical integration.** Same proposal path as Tabula in [`part-creator/sources.md`](part-creator/sources.md) and C3. Optional later: a documented “open this PNG in WebPlotDigitizer” step after a page render (poppler out of process). Do not vendor or link the WebPlotDigitizer application. Do not call Automeris cloud “AI Assist” from Ohmforge.
+**Technical integration.** Same proposal path as Tabula in [`part-creator/sources.md`](part-creator/sources.md) and C3. Optional later: a documented “open this PNG in WebPlotDigitizer” step after a page render (poppler out of process). Do not vendor or link the WebPlotDigitizer application. Do not call Automeris cloud “AI Assist” from Slabvolt.
 
 **Phase / milestone.** P4, with C3 / D3.
 
 **Dependencies.** C3; a local plot image the user supplies.
 
-**Licence and terms.** The WebPlotDigitizer frontend is AGPL-3.0. Automeris cloud features are proprietary. We stay clean by treating it as a **user-run** application: we consume the author's exported points, we do not link or embed the AGPL frontend, and we do not send datasheet images to a third-party cloud from Ohmforge.
+**Licence and terms.** The WebPlotDigitizer frontend is AGPL-3.0. Automeris cloud features are proprietary. We stay clean by treating it as a **user-run** application: we consume the author's exported points, we do not link or embed the AGPL frontend, and we do not send datasheet images to a third-party cloud from Slabvolt.
 
 **Acceptance.** A fixture plot (ours, in tests) round-trips as reviewed points with a figure citation. No AGPL source appears in the workspace. No network call to Automeris is made by our crates.
 
@@ -216,7 +216,7 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 ### 2.9 InvenTree and Part-DB
 
-**What it is for us.** A way to answer “what do I already own?” against a BOM: the user exports (or we read, with permission) their inventory from a local InvenTree or Part-DB instance, and Ohmforge marks BOM lines as in-stock-in-the-lab, short, or untracked.
+**What it is for us.** A way to answer “what do I already own?” against a BOM: the user exports (or we read, with permission) their inventory from a local InvenTree or Part-DB instance, and Slabvolt marks BOM lines as in-stock-in-the-lab, short, or untracked.
 
 **User-facing feature.** `ohmforge bom check --inventory <file>` (and later an in-app import): a column or badge per line, plus a shortfall list. Inventory data never leaves the machine unless the user exports it themselves. Simulation does not depend on it.
 
@@ -272,7 +272,7 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 **What it is for us.** A reference and an optional companion for viewing exported KiCad schematics in a browser, including in the P4 web app, without writing a full KiCad viewer ourselves in the first slice.
 
-**User-facing feature.** After `of-kicad` export, “Open in viewer” can load the `.kicad_sch` in KiCanvas (vendored or clearly attributed) or tell the user how to open it. Ohmforge's own schematic editor remains the place where simulation happens.
+**User-facing feature.** After `of-kicad` export, “Open in viewer” can load the `.kicad_sch` in KiCanvas (vendored or clearly attributed) or tell the user how to open it. Slabvolt's own schematic editor remains the place where simulation happens.
 
 **Technical integration.** Post-export hook in [`kicad-export.md`](kicad-export.md) and, in P4, the web app. Optional vendor of the MIT viewer with its licence file. Not a dependency of desktop `ohmforge run`.
 
@@ -288,7 +288,7 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 ### 2.13 tscircuit (study only)
 
-**What it is for us.** A study input for circuits-as-code and for schematic auto-layout ideas, feeding [`schematic-layout.md`](schematic-layout.md) L1/L2. Ohmforge already has a text circuit file (`crates/of-circuit`, RFC 0003) and a planned deterministic layout.
+**What it is for us.** A study input for circuits-as-code and for schematic auto-layout ideas, feeding [`schematic-layout.md`](schematic-layout.md) L1/L2. Slabvolt already has a text circuit file (`crates/of-circuit`, RFC 0003) and a planned deterministic layout.
 
 **User-facing feature.** None from tscircuit itself. Users keep editing `.circuit.toml` (and later the schematic editor). We may, if useful, document a one-way example of how a simple official demo looks as circuits-as-code — in our format, not theirs.
 
@@ -334,7 +334,7 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 **Dependencies.** `of-kicad`; a pinned KiCad version in CI; licence-clean official library availability in that image.
 
-**Licence and terms.** KiBot is copyleft (confirm SPDX at implementation). Out of process only; not vendored, not linked, not shipped inside the Ohmforge binary. CI images must follow both KiCad's and KiBot's licences.
+**Licence and terms.** KiBot is copyleft (confirm SPDX at implementation). Out of process only; not vendored, not linked, not shipped inside the Slabvolt binary. CI images must follow both KiCad's and KiBot's licences.
 
 **Acceptance.** One official demo export is run through KiBot in CI (or a documented nightly, if the image is too heavy for every PR) and the BOM fields MPN and footprint match a golden. A missing KiBot install skips the job with a clear log, or the job is clearly marked optional, until it is required.
 
@@ -360,11 +360,11 @@ Each subsection uses the same fields: what it is for us, the user-facing feature
 
 ## 3. Differentiation: the end-to-end loop
 
-No one tool in this list, and no one Ohmforge crate on its own, is the product. The point is the loop that the pieces close when they are used together.
+No one tool in this list, and no one Slabvolt crate on its own, is the product. The point is the loop that the pieces close when they are used together.
 
 1. **Datasheet to a verified part.** An author takes a local datasheet, uses Tabula and, when needed, WebPlotDigitizer as user-run helpers, and the part creator to propose ratings, pins, a model and citations. Official KiCad libraries (and only with care, a local footprint lookup) supply names. JLCSearch-style popularity guides *which* part to add so the official set stays buyable. An SMD marking lookup can suggest a variant; the author still confirms it. SPICE import stays licence-recorded and unencrypted. Verification is ngspice out of process and cited datasheet tests (`of-components` tests, `scripts/gen-ngspice-golden.sh`). The official pack that lands in `parts/` is CC-BY-SA-4.0 data we can stand behind.
 
-2. **Simulate with real firmware.** That part is placed in an E4 circuit file and runs on the Ohmforge kernel with unmodified firmware, the same path as the ESP32-C3 demos already on `main`. Instruments (E5) show the analogue and digital behaviour; WaveDrom and standard waveform files make a capture citable in a lesson or a check.
+2. **Simulate with real firmware.** That part is placed in an E4 circuit file and runs on the Slabvolt kernel with unmodified firmware, the same path as the ESP32-C3 demos already on `main`. Instruments (E5) show the analogue and digital behaviour; WaveDrom and standard waveform files make a capture citable in a lesson or a check.
 
 3. **Cited checks.** Compatibility and rating checks ([`compatibility-checks.md`](compatibility-checks.md)) use the citations that came with the part, not unsourced magic numbers. Stress states and signal-flow views can use the same ratings later.
 
@@ -409,7 +409,7 @@ Build in this order. Earlier items unblock later ones or are cheap process wins.
 | **Stale prices and stock** in snapshots or in a docs backlog | Every offer has `fetched_at` (A1). BOM v1 `price_zar_cents` is labelled as a snapshot. JLCSearch backlogs are dated and are not stock. The UI shows staleness badges (A3) and never blocks simulate. |
 | **Mixed or unclear licences** in footprint collections, marking databases, or extracted symbols | Default to name references and user-local files. Official `validate-parts` refuses unlicensed embeds. SnapEDA / Component Search Engine content is banned from official packs and starter projects. |
 | **Copyleft contamination** (WebPlotDigitizer AGPL, KiBot copyleft, Part-DB expected AGPL) | Out-of-process or user-run only; no vendoring of those trees; CI optional when the tool is absent. |
-| **Automeris or other cloud AI** receiving a vendor datasheet we are not allowed to upload | Ohmforge does not send datasheet images or PDFs to a third-party cloud. Digitising stays on the author's machine. |
+| **Automeris or other cloud AI** receiving a vendor datasheet we are not allowed to upload | Slabvolt does not send datasheet images or PDFs to a third-party cloud. Digitising stays on the author's machine. |
 | **KiCad version drift** so exports or KiBot goldens break | Pin the format and the CI KiCad version; record it next to the mapping tables; one official demo as a canary. |
 | **Popularity lists bias the library** toward one assembler or region | The backlog is a guide, not a gate. Maintainers may add a teaching or regional part with a recorded reason. ZAR and South African suppliers remain first-class in the availability plan. |
 | **Inventory or API tokens leaking into packs or logs** | Same secret rules as availability: keychain, never project files, never pack, never crash reports. Inventory imports are local. |

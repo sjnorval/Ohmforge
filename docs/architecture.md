@@ -5,7 +5,7 @@ This page shows how the crates and runtime on `main` fit together. Two views, bo
 - [`architecture.html`](architecture.html) is the crate and data-flow overview, from circuit file to solver, SoC, instruments, UI and BOM. Each crate links to its source. Open it in a browser (GitHub will not run HTML). The same flow is drawn as a Mermaid diagram in the [README](../README.md#how-it-fits-together).
 - The runtime view below is more detailed and is a snapshot of `main` at the commit named there. GitHub renders its SVG and PNG, switching with `prefers-color-scheme`; its interactive HTML is in [`docs/architecture/`](architecture/).
 
-## How Ohmforge works
+## How Slabvolt works
 
 The following diagram reflects the code on `main` at [`0634788`](https://github.com/sjnorval/Ohmforge/commit/06347881c54d84354d8c41e1a7036e0e7b514bb0) (the wire-flow coverage merge, PR #114). It includes time travel in the log console (PR #107), moving-current wires (PR #112, with capacitor, NE555 and AMS1117 terminal currents in #114), and the first Cyber-brutalist theme plus Dashboard layout slice (PR #113; Classic remains the default).
 
@@ -17,7 +17,7 @@ On the desktop, a worker thread owns the session and ticks the kernel. The UI th
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="architecture/ohmforge-how-it-works.svg">
   <source media="(prefers-color-scheme: light)" srcset="architecture/ohmforge-how-it-works-light.svg">
-  <img src="architecture/ohmforge-how-it-works-light.svg" alt="How Ohmforge works: circuit files, parts, firmware and the fetched ROM feed Session and the Kernel; of-analog and the ESP32-C3 run under the kernel; a sim worker publishes snapshots to of-ui, with time travel, current flow, and theme and layout pickers in the UI, and of-cli as the headless path." width="1058">
+  <img src="architecture/ohmforge-how-it-works-light.svg" alt="How Slabvolt works: circuit files, parts, firmware and the fetched ROM feed Session and the Kernel; of-analog and the ESP32-C3 run under the kernel; a sim worker publishes snapshots to of-ui, with time travel, current flow, and theme and layout pickers in the UI, and of-cli as the headless path." width="1058">
 </picture>
 </p>
 

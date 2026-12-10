@@ -130,7 +130,7 @@ Both take `--parts DIR` (default `parts`). A directory argument means every
 
 | Section | Contents |
 |---|---|
-| `format` | Integer schema version. The loader refuses `0` and anything newer than it knows, with "format N is not supported (this Ohmforge supports 1)". |
+| `format` | Integer schema version. The loader refuses `0` and anything newer than it knows, with "format N is not supported (this Slabvolt supports 1)". |
 | `[circuit]` | `name`; `ground` (the one reference net, default `gnd`); optional `description`. |
 | `[sim]` | `quantum_us` (default 50), `max_step` in seconds (default 5e-6), `method` (`trapezoidal` or `gear2`; default `trapezoidal`, the SPICE rule; Gear-2 damps the step-to-step ringing of capacitor currents, at a little numerical loss), `corner` (`typ`, `min` or `max`; default `typ`), optional `temperature_c`, `seed` (default 0), optional `uic` (default `false`: start from initial conditions instead of an operating point, every net at 0 V and the supplies applied at t = 0, for circuits with no DC operating point such as a 555 astable) and `ic` (net name to volts at t = 0; needs `uic = true`). The defaults reproduce today's blink demo; `format` stays 1. |
 | `[[component]]` | `ref`, library `part` id, optional schematic origin `at = [x, y]`, `params` (numbers, booleans, text or lists of names; TOML integers read as numbers), optional `seed` (defaults to `[sim] seed`), optional `nc` (no-connect pins: a datasheet NC pin or an unused output left open; not on any net, never a supply pin), optional `[component.firmware]` and `[component.schematic]`. |
@@ -313,7 +313,7 @@ dependencies: `serde`, `toml` and the internal `of-parts` and `of-firmware`
    familiar to hand-edit than TOML; `part.toml` is TOML already.
 2. **JSON.** No comments, noisy to hand-edit, and no gain over TOML's spans.
 3. **KiCad netlist or `.kicad_sch`.** Carries no simulation settings, firmware
-   or Ohmforge parameters; it stays an export (`of-kicad`), not the source.
+   or Slabvolt parameters; it stays an export (`of-kicad`), not the source.
 4. **Comment-preserving writer (`toml_edit`) now.** Deferred to the editor:
    a canonical writer is simpler, and `note`/`description` fields cover the demos.
 
@@ -338,7 +338,7 @@ routes and the wiring goldens stay byte for byte; the pot wiper is drawn at the
 live `position`. The desktop builds the files with the parts embedded by
 `of_circuit::demos::parts`. The flag is `--circuit-files` (also the
 `OF_CIRCUIT_FILES` environment variable and the `circuit_files` preference;
-the window title stays "Ohmforge"). The hand-wired boards draw the same
+the window title stays "Slabvolt"). The hand-wired boards draw the same
 ESP32-C3 supply current and have the same GPIO2 pad (see Determinism), so both
 paths show the same readings.
 

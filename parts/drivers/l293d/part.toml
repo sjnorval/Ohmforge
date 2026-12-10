@@ -8,7 +8,7 @@
 # GND13) because the bridge maps pins by name; inside the part they are one
 # lead frame (1 mΩ ties).
 #
-# Ohmforge's own fit of the behavioural channel (of-analog HalfH, see
+# Slabvolt's own fit of the behavioural channel (of-analog HalfH, see
 # crates/of-analog/src/devices/halfh.rs): every number below either is a
 # datasheet typical or is solved from one, except where marked "assumed".
 # - VOH = VCC2 − 1.4 V at IOH = −0.6 A: the pseudo-Darlington source is two

@@ -4,7 +4,7 @@ Status: proposed (design only, no code). Nothing in this document is implemented
 Date: 2026-11-23.
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §8 (firmware loading, steps 1 to 6), §9 (user interface and instruments), §13.1 (licensing); [`engine-components.md`](engine-components.md) (the base engine, the ESP32-C3 component and circuit files this builds on); [`arduino-idf-mvp-demos.md`](arduino-idf-mvp-demos.md) (P2 committed Arduino/ESP-IDF MVP test firmware, #60 — not I6); roadmap items “`of-gdb`” (phase one), “Flash like real hardware” (P3) and “Editor integration” (P3, P4, P6).
 
-Ohmforge is a simulator, not an editor. People write ESP32 firmware in VS Code (often with the ESP-IDF or PlatformIO extensions) or in the Arduino IDE 2.x, and they expect to press Upload, open a serial monitor and start a debugger. This note plans how those editors drive Ohmforge the way they drive a real board: a small shared foundation in the simulator (a control API, a virtual serial port, a GDB stub and a build watcher), a VS Code extension, and Arduino IDE support through a board package. The plugins never link Rust code; they talk to the running simulator over local sockets.
+Slabvolt is a simulator, not an editor. People write ESP32 firmware in VS Code (often with the ESP-IDF or PlatformIO extensions) or in the Arduino IDE 2.x, and they expect to press Upload, open a serial monitor and start a debugger. This note plans how those editors drive Slabvolt the way they drive a real board: a small shared foundation in the simulator (a control API, a virtual serial port, a GDB stub and a build watcher), a VS Code extension, and Arduino IDE support through a board package. The plugins never link Rust code; they talk to the running simulator over local sockets.
 
 ## 1. Current state
 
@@ -33,14 +33,14 @@ Goals:
 
 - Use the firmware workflow people already have. Arduino IDE 2.x, VS Code with ESP-IDF or PlatformIO, and plain `esptool`, `espflash` or `idf.py` upload to the simulator the way they upload to a board, and their serial monitors and debuggers work against it.
 - One foundation for every editor. Both plugins (and scripts, CI and future editors) use the same control API, the same virtual serial port and the same GDB stub; editor-specific code stays thin.
-- No linking across the boundary. Plugins talk to Ohmforge over local sockets, so the plugin languages (TypeScript, Arduino platform files) and their licences stay separate from the Rust workspace, and editor crashes cannot take the simulation down (or the other way round).
+- No linking across the boundary. Plugins talk to Slabvolt over local sockets, so the plugin languages (TypeScript, Arduino platform files) and their licences stay separate from the Rust workspace, and editor crashes cannot take the simulation down (or the other way round).
 - Faithful by default where it matters, fast where it does not: a real-ROM upload path for realism and tests, and a direct flash-write path for the everyday edit, upload, run loop.
 - Deterministic: an upload, a reset or a debugger pause happens at a defined virtual time and is logged, so a run can be replayed.
 - Local only and safe: listeners bind to loopback (or a named pipe / Unix socket) and need a per-session token.
 
 Non-goals:
 
-- An editor, code completion, a compiler or a build system inside Ohmforge. The toolchains (ESP-IDF, Arduino-ESP32, PlatformIO, esp-hal with cargo) stay where they are. This is a firm decision for P2 to P6: Ohmforge is a simulator, not a firmware IDE. An in-app sketch editor would be a new future-ideas item, not a silent addition to I5–I7 (see [`ROADMAP.md`](../ROADMAP.md)). The planned part creator ([`part-creator.md`](part-creator.md)) is a separate tool for authoring library parts (symbols, models, citations); it is not a firmware editor and not the circuit schematic editor.
+- An editor, code completion, a compiler or a build system inside Slabvolt. The toolchains (ESP-IDF, Arduino-ESP32, PlatformIO, esp-hal with cargo) stay where they are. This is a firm decision for P2 to P6: Slabvolt is a simulator, not a firmware IDE. An in-app sketch editor would be a new future-ideas item, not a silent addition to I5–I7 (see [`ROADMAP.md`](../ROADMAP.md)). The planned part creator ([`part-creator.md`](part-creator.md)) is a separate tool for authoring library parts (symbols, models, citations); it is not a firmware editor and not the circuit schematic editor.
 - Redistributing Espressif toolchains, cores or tools. The plugins find what the user has installed (section 5d).
 - Remote or multi-user access to a running simulator. The control API is a local developer tool; the web app (`of-web`, P4) has its own path.
 - A stable public protocol before P6. The control API is versioned from the start but may change until 1.0, like the component API.
@@ -55,7 +55,7 @@ flowchart LR
         ARD[Arduino IDE 2.x<br/>board package, upload tool,<br/>optional extension]
         CLI[Scripts and CI<br/>esptool, espflash, idf.py, gdb]
     end
-    subgraph SIM[Ohmforge process: of-app or ohmforge serve]
+    subgraph SIM[Slabvolt process: of-app or ohmforge serve]
         CTRL[Control API server<br/>JSON-RPC 2.0, loopback or named pipe]
         VSP[Virtual serial port<br/>RFC 2217 / raw TCP, later COM/PTY bridge]
         GDB[of-gdb<br/>GDB remote stub on TCP]
@@ -91,7 +91,7 @@ All four services run inside the process that owns the simulation: the desktop a
 
 | Group | Methods | Notes |
 |---|---|---|
-| Session | `session.info`, `session.shutdown` | Protocol version, Ohmforge version, chip, ROM present or not |
+| Session | `session.info`, `session.shutdown` | Protocol version, Slabvolt version, chip, ROM present or not |
 | Project | `project.open` (circuit file, E4), `project.openDemo` (blink, dimmer, fade, button, until E4), `project.save` | Flash contents and settings persist with the project |
 | Firmware | `firmware.load` (ELF: direct boot), `flash.write` (image or bootloader + partition table + app at offsets), `flash.read`, `flash.erase` | `flash.write` is the fast upload path: it writes the SPI flash model directly, verifies with `EspImage::parse` and MD5, then resets |
 | Run control | `sim.run`, `sim.pause`, `sim.reset` (power-on, EN pin, or into download mode), `sim.setSpeed`, `sim.state` | Pauses land on a quantum boundary at a reported virtual time |
@@ -118,8 +118,8 @@ All four services run inside the process that owns the simulation: the desktop a
 - `of-gdb` implements the GDB remote serial protocol with the `gdbstub` crate (named in `DESIGN_AND_PLAN.md` §8 step 6 and §16), on TCP `127.0.0.1:<port>` (`target extended-remote`).
 - Target: RV32IMC registers and CSRs with a target description XML; memory reads and writes through the SoC bus (so peripheral registers are visible); software breakpoints through the existing breakpoint set; hardware watchpoints once the roadmap's debug-trigger item (`tselect`/`tdata1`/`tdata2`) lands.
 - **Virtual time stops while halted.** A breakpoint stops the hart, and the kernel stops the analog engine at the same virtual instant (a host stop), so the circuit does not move on while the user reads variables. Resuming continues from the same instant.
-- Works with any RISC-V GDB: `riscv32-esp-elf-gdb` ships with ESP-IDF and with the Arduino-ESP32 core's tools, so users already have it. DWARF symbols come from the user's ELF in GDB itself; Ohmforge does not need `gimli` for this (it stays planned for Ohmforge's own debugger panel).
-- `monitor` commands for Ohmforge actions (`monitor reset halt`, `monitor speed 0.1`), matching the OpenOCD names editors already send where that is sensible.
+- Works with any RISC-V GDB: `riscv32-esp-elf-gdb` ships with ESP-IDF and with the Arduino-ESP32 core's tools, so users already have it. DWARF symbols come from the user's ELF in GDB itself; Slabvolt does not need `gimli` for this (it stays planned for Slabvolt's own debugger panel).
+- `monitor` commands for Slabvolt actions (`monitor reset halt`, `monitor speed 0.1`), matching the OpenOCD names editors already send where that is sensible.
 
 ### 4d. Build-folder watch and hot reload (I4, DESIGN step 5)
 
@@ -139,20 +139,20 @@ All four services run inside the process that owns the simulation: the desktop a
 
 | Command | What it does |
 |---|---|
-| Ohmforge: Start Simulator | Starts `ohmforge serve` or `of-app --listen` (setting: headless or window), connects through the session file; status bar item with run state and virtual time |
-| Ohmforge: Open Project / Demo | `project.open` or `project.openDemo` |
-| Ohmforge: Upload Firmware | Fast path (`flash.write`) or faithful path (runs the user's `esptool` against the virtual port); picks the build output from the active ESP-IDF, PlatformIO or Cargo project, or asks |
-| Ohmforge: Upload on Build | Toggle: uses the build watcher (I4) or a task dependency to upload after each successful build |
-| Ohmforge: Run / Pause / Reset | Run control from the status bar and command palette |
-| Ohmforge: Serial Monitor | A terminal (pseudoterminal API) bound to the virtual port or to `uart.subscribe`, with send support |
-| Ohmforge: Open Schematic | MVP: brings the native `of-app` window to the front (or starts it). A webview comes in I7 |
+| Slabvolt: Start Simulator | Starts `ohmforge serve` or `of-app --listen` (setting: headless or window), connects through the session file; status bar item with run state and virtual time |
+| Slabvolt: Open Project / Demo | `project.open` or `project.openDemo` |
+| Slabvolt: Upload Firmware | Fast path (`flash.write`) or faithful path (runs the user's `esptool` against the virtual port); picks the build output from the active ESP-IDF, PlatformIO or Cargo project, or asks |
+| Slabvolt: Upload on Build | Toggle: uses the build watcher (I4) or a task dependency to upload after each successful build |
+| Slabvolt: Run / Pause / Reset | Run control from the status bar and command palette |
+| Slabvolt: Serial Monitor | A terminal (pseudoterminal API) bound to the virtual port or to `uart.subscribe`, with send support |
+| Slabvolt: Open Schematic | MVP: brings the native `of-app` window to the front (or starts it). A webview comes in I7 |
 
 **Debugging.** A debug type `ohmforge` in `launch.json`, provided by a `DebugConfigurationProvider` that starts or attaches to the simulator, loads the firmware, halts at reset and then hands over to an existing GDB front end:
 
 - the Microsoft C/C++ extension (`cppdbg`, MI mode with `miDebuggerServerAddress` pointing at `of-gdb`), or
 - `cortex-debug` with `servertype: external` and `gdbTarget` at the `of-gdb` port (it works with non-ARM GDBs, though its peripheral views assume SVD files; Espressif publishes an SVD for the C3).
 
-Ohmforge does not ship its own Debug Adapter Protocol adapter in the MVP; a native DAP adapter (so variables can show circuit readings) is an I7 option.
+Slabvolt does not ship its own Debug Adapter Protocol adapter in the MVP; a native DAP adapter (so variables can show circuit readings) is an I7 option.
 
 **Tasks.** A `TaskProvider` with `ohmforge` tasks (`serve`, `upload`, `watch`) so users can chain them in `tasks.json` after their build task (`dependsOn`).
 
@@ -162,21 +162,21 @@ Ohmforge does not ship its own Debug Adapter Protocol adapter in the MVP; a nati
 - PlatformIO: an `[env:ohmforge]` snippet with `upload_port = rfc2217://127.0.0.1:<port>` (or `upload_protocol = custom` with `ohmforge flash`), `monitor_port` the same, and `debug_tool = custom` with `debug_server` empty and `debug_port = localhost:<gdb port>`.
 - Rust (esp-hal): a `runner` line for `.cargo/config.toml` that calls `ohmforge flash --run`, the simulator's equivalent of `espflash flash --monitor`.
 
-**Licence decision: AGPL-3.0-or-later.** The extension is part of Ohmforge, so it takes the project's code licence, as `.github` workflows and scripts do. This is compatible on every side: the extension runs inside VS Code's extension host as a separate program that talks to Ohmforge over sockets, so it neither links nor is linked by Ohmforge's Rust code, and VS Code's own licence (MIT for Code-OSS, Microsoft's product licence for the VS Code build) places no conditions on extension licences; both marketplaces accept AGPL extensions. Its npm dependencies must be AGPL-compatible (MIT, ISC, BSD, Apache-2.0; no GPL-2.0-only), checked in CI by a licence checker, mirroring `cargo-deny`. MIT was considered: it would let others copy the client code into closed tools, but nothing in the extension needs that, and one licence for all code keeps the dual-licensing option in `DESIGN_AND_PLAN.md` §13.1 simple. If third parties want to embed a client, the protocol schema (documentation, CC-BY-SA-4.0) is enough to write one; a permissively licensed client library is an open question (section 9).
+**Licence decision: AGPL-3.0-or-later.** The extension is part of Slabvolt, so it takes the project's code licence, as `.github` workflows and scripts do. This is compatible on every side: the extension runs inside VS Code's extension host as a separate program that talks to Slabvolt over sockets, so it neither links nor is linked by Slabvolt's Rust code, and VS Code's own licence (MIT for Code-OSS, Microsoft's product licence for the VS Code build) places no conditions on extension licences; both marketplaces accept AGPL extensions. Its npm dependencies must be AGPL-compatible (MIT, ISC, BSD, Apache-2.0; no GPL-2.0-only), checked in CI by a licence checker, mirroring `cargo-deny`. MIT was considered: it would let others copy the client code into closed tools, but nothing in the extension needs that, and one licence for all code keeps the dual-licensing option in `DESIGN_AND_PLAN.md` §13.1 simple. If third parties want to embed a client, the protocol schema (documentation, CC-BY-SA-4.0) is enough to write one; a permissively licensed client library is an open question (section 9).
 
 ### 5b. Arduino IDE 2.x board package (I6)
 
 **Proposed.** A board package in this repository (`editors/arduino/`) and a Boards Manager index, `package_ohmforge_index.json`, published with each release (for example on GitHub Pages), that users add under Preferences, Additional boards manager URLs.
 
-- **Board.** One platform, `ohmforge:esp32sim`, with one board, “Ohmforge simulated ESP32-C3”. Its `boards.txt` reuses Espressif's core and toolchain through Arduino's cross-platform references (`build.core=esp32:esp32`, the `esp32c3` variant and the `esp32:` tools), so sketches compile with the user's installed `esp32:esp32` platform exactly as for an ESP32C3 Dev Module. Arduino references share the core, variant and tools, not the build recipes, so `platform.txt` carries the ESP32-C3 compile recipes, generated by a script from a pinned, tested `esp32:esp32` release and checked in CI (section 9 has the alternative if that proves too brittle).
+- **Board.** One platform, `ohmforge:esp32sim`, with one board, “Slabvolt simulated ESP32-C3”. Its `boards.txt` reuses Espressif's core and toolchain through Arduino's cross-platform references (`build.core=esp32:esp32`, the `esp32c3` variant and the `esp32:` tools), so sketches compile with the user's installed `esp32:esp32` platform exactly as for an ESP32C3 Dev Module. Arduino references share the core, variant and tools, not the build recipes, so `platform.txt` carries the ESP32-C3 compile recipes, generated by a script from a pinned, tested `esp32:esp32` release and checked in CI (section 9 has the alternative if that proves too brittle).
 - **Prerequisite.** The index format has no platform-to-platform dependency, so the board needs the user to install “esp32 by Espressif Systems” first; the board's documentation and an early compile check (a clear error if `esp32:esp32` is missing or an untested version) cover this.
-- **Port discovery.** A small pluggable discovery tool (`ohmforge-discovery`, part of the Ohmforge release, a few hundred lines of Rust on the Arduino pluggable discovery protocol) reads session files and lists running simulators as ports with protocol `ohmforge` (label “Ohmforge: <project>”), so they appear in the IDE's port menu next to real boards.
-- **Upload.** `upload.tool.ohmforge=ohmforge_upload`; the recipe calls the Ohmforge CLI, `ohmforge flash --session <port address> --bootloader {build.path}/{build.project_name}.bootloader.bin --partitions {build.path}/{build.project_name}.partitions.bin --app {build.path}/{build.project_name}.bin`, which uses the fast `flash.write` path. A board menu option (“Upload path: fast / through the ROM”) switches to the user's `esptool` from the esp32 core against the RFC 2217 port, for a faithful upload.
+- **Port discovery.** A small pluggable discovery tool (`ohmforge-discovery`, part of the Slabvolt release, a few hundred lines of Rust on the Arduino pluggable discovery protocol) reads session files and lists running simulators as ports with protocol `ohmforge` (label “Slabvolt: <project>”), so they appear in the IDE's port menu next to real boards.
+- **Upload.** `upload.tool.ohmforge=ohmforge_upload`; the recipe calls the Slabvolt CLI, `ohmforge flash --session <port address> --bootloader {build.path}/{build.project_name}.bootloader.bin --partitions {build.path}/{build.project_name}.partitions.bin --app {build.path}/{build.project_name}.bin`, which uses the fast `flash.write` path. A board menu option (“Upload path: fast / through the ROM”) switches to the user's `esptool` from the esp32 core against the RFC 2217 port, for a faithful upload.
 - **Serial monitor.** A pluggable monitor for protocol `ohmforge` (`ohmforge-monitor`) that bridges the IDE's monitor and serial plotter to the virtual port, baud setting included.
 - **Debugging.** Arduino IDE 2's debugger is built on cortex-debug and configured through `debug.*` properties; the board sets them to use `riscv32-esp-elf-gdb` from the esp32 core against `of-gdb` as an external server. Whether the current Arduino CLI accepts an external GDB server without OpenOCD needs a spike (section 9).
-- **Tools in the index.** `ohmforge` (CLI with `flash`, discovery and monitor) per host (Windows x86-64, macOS arm64 and x86-64, Linux x86-64 and arm64) from Ohmforge's release artefacts, with checksums, under AGPL-3.0-or-later with a source link.
+- **Tools in the index.** `ohmforge` (CLI with `flash`, discovery and monitor) per host (Windows x86-64, macOS arm64 and x86-64, Linux x86-64 and arm64) from Slabvolt's release artefacts, with checksums, under AGPL-3.0-or-later with a source link.
 
-**Licences and redistribution.** Arduino-ESP32 (the core) is LGPL-2.1; its GCC toolchain is GPL-3.0 with the GCC runtime library exception; `esptool` is GPL-2.0-or-later. Ohmforge does not redistribute any of them and does not link them: the board package refers to the user's installed `esp32:esp32` platform, and `esptool` runs as a separate program. The firmware the user builds contains the LGPL core, as it does on hardware; that is the user's binary, which Ohmforge only executes, the same as any other firmware (no third-party firmware is ever committed, `DESIGN_AND_PLAN.md` §13.1). The board package files themselves are ours (AGPL-3.0-or-later). Trademarks: the board is described as “simulated ESP32-C3” and uses no Espressif or Arduino logos.
+**Licences and redistribution.** Arduino-ESP32 (the core) is LGPL-2.1; its GCC toolchain is GPL-3.0 with the GCC runtime library exception; `esptool` is GPL-2.0-or-later. Slabvolt does not redistribute any of them and does not link them: the board package refers to the user's installed `esp32:esp32` platform, and `esptool` runs as a separate program. The firmware the user builds contains the LGPL core, as it does on hardware; that is the user's binary, which Slabvolt only executes, the same as any other firmware (no third-party firmware is ever committed, `DESIGN_AND_PLAN.md` §13.1). The board package files themselves are ours (AGPL-3.0-or-later). Trademarks: the board is described as “simulated ESP32-C3” and uses no Espressif or Arduino logos.
 
 ### 5c. Arduino IDE 2 extension (I7, optional)
 
@@ -184,7 +184,7 @@ Ohmforge does not ship its own Debug Adapter Protocol adapter in the MVP; a nati
 
 ### 5d. Finding the user's tools
 
-The plugins locate, in order: an explicit setting, the active ESP-IDF or PlatformIO environment, the Arduino data directory's `packages/esp32/tools/`, then `PATH`. Ohmforge itself is found the same way (setting, then `PATH`, then the default install location). Nothing is downloaded silently.
+The plugins locate, in order: an explicit setting, the active ESP-IDF or PlatformIO environment, the Arduino data directory's `packages/esp32/tools/`, then `PATH`. Slabvolt itself is found the same way (setting, then `PATH`, then the default install location). Nothing is downloaded silently.
 
 ## 6. Phasing
 
@@ -198,14 +198,14 @@ Each item lands in small PRs with tests. The foundation (I1 to I4) is in P3 beca
 | **I3** `of-gdb` | P3 (the phase-one roadmap item, scheduled here) | `gdbstub` target for the C3 hart; registers, memory through the bus, breakpoints, halt with virtual time stopped, `monitor` commands; watchpoints after the debug-trigger item. | Hart debugger API (exists); kernel host stops (exist); E3 for the component wiring | `riscv32-esp-elf-gdb` (or `gdb-multiarch`) connects, breaks at `main` of the esp-hal blinky, steps, reads a variable and a GPIO register, continues; while halted, virtual time and the analog solution do not change; a scripted GDB session runs in CI if a RISC-V GDB is available there. |
 | **I4** Watch and hot reload | P3 | Build-folder watcher in the host crate; reload with circuit state kept; `firmware.loaded` notification. | I1 | Rebuilding the blinky with a different period while the dimmer circuit runs reloads it within one second of wall time, the pot position and PSU set point are unchanged, and the new period shows on the LED trace. |
 | **I5** VS Code extension MVP | P4 | Commands, status bar, serial monitor, `ohmforge` debug type via `cppdbg` or cortex-debug, task provider, ESP-IDF/PlatformIO/Cargo snippets; CI build, tests (`@vscode/test-electron`) and licence check; Marketplace and Open VSX publishing. | I1 to I4 | From a fresh ESP-IDF or esp-hal blink project: Start, Upload, see output in the serial monitor, hit a breakpoint, change code, rebuild and see the change, without leaving VS Code; extension tests run headless in CI on Linux. |
-| **I6** Arduino IDE board package | P4 | `package_ohmforge_index.json`, `ohmforge:esp32sim` platform, generated `platform.txt`, discovery and monitor tools, upload recipe (fast and ROM paths), debug properties. | I1, I2 (ROM path), I3 (debug) | In Arduino IDE 2.x with `esp32:esp32` installed: install the Ohmforge board from the index URL, pick the simulator port, upload the Blink and AnalogReadSerial examples, see Serial output in the monitor and plotter; `arduino-cli compile` and `upload` against the board run in CI. This also delivers the P2 MVP's “Arduino-ESP32 ELF” demo path for users. |
+| **I6** Arduino IDE board package | P4 | `package_ohmforge_index.json`, `ohmforge:esp32sim` platform, generated `platform.txt`, discovery and monitor tools, upload recipe (fast and ROM paths), debug properties. | I1, I2 (ROM path), I3 (debug) | In Arduino IDE 2.x with `esp32:esp32` installed: install the Slabvolt board from the index URL, pick the simulator port, upload the Blink and AnalogReadSerial examples, see Serial output in the monitor and plotter; `arduino-cli compile` and `upload` against the board run in CI. This also delivers the P2 MVP's “Arduino-ESP32 ELF” demo path for users. |
 | **I7** Rich views | P6 | Schematic and instruments in a VS Code webview (the `of-web` wasm build from P4 hosted in the webview, so no second UI); readings in the debugger's variables view (DAP adapter or `evaluate` requests); the trimmed extension for Arduino IDE 2. | I5; `of-web` (P4); E4 to E6 | The webview shows the live schematic of the running session and stays in sync with the native window's state; the Arduino IDE 2 extension installs from a `.vsix` and shows run state and readings. |
 
 I5 and I6 were placed in P4 rather than P3 because P3 already carries E4 to E6, the classic ESP32 and the foundation itself; if the foundation lands early, I6 is small and can move into P3 (it is the piece Arduino users will notice most).
 
 ## 7. Invariants
 
-1. **No linking across the boundary.** Plugins and helper tools reach Ohmforge only through the control API, the virtual port and the GDB stub. No editor code is linked into a Rust crate and no Rust crate is loaded into an editor.
+1. **No linking across the boundary.** Plugins and helper tools reach Slabvolt only through the control API, the virtual port and the GDB stub. No editor code is linked into a Rust crate and no Rust crate is loaded into an editor.
 2. **Simulation crates stay clean.** Listeners, file watchers and OS serial bridges live in host crates (`of-cli`, `of-app`, or a new host-only crate), never in `of-core`, `of-analog`, `of-soc-esp32c3` or `of-engine`; the wasm32 check keeps passing.
 3. **Local and authenticated.** Loopback or pipe/socket only, token required, session file user-readable only.
 4. **Defined virtual time.** Every external action (upload, reset, pause, DTR/RTS change, GDB halt) applies at a recorded virtual time; replaying the log gives the same run.
@@ -227,7 +227,7 @@ I5 and I6 were placed in P4 rather than P3 because P3 already carries E4 to E6, 
 
 ## 9. Open questions
 
-1. **Arduino board shape.** Own board (`ohmforge:esp32sim`, generated `platform.txt`), as proposed, or no own board: users select Espressif's stock “ESP32C3 Dev Module” and only the Ohmforge port discovery, monitor and an `upload.tool.ohmforge` mapping are added? The second needs no recipe copy but depends on Arduino CLI resolving an upload tool for a port protocol the board does not declare. Proposal: spike both in I6, prefer the stock board if it works.
+1. **Arduino board shape.** Own board (`ohmforge:esp32sim`, generated `platform.txt`), as proposed, or no own board: users select Espressif's stock “ESP32C3 Dev Module” and only the Slabvolt port discovery, monitor and an `upload.tool.ohmforge` mapping are added? The second needs no recipe copy but depends on Arduino CLI resolving an upload tool for a port protocol the board does not declare. Proposal: spike both in I6, prefer the stock board if it works.
 2. **Control transport default.** Named pipe / Unix socket first (better isolation) or TCP first (one code path, reachable by the Arduino tools and from WSL)? Proposal: both from I1, TCP used by the tools.
 3. **Client library licence.** Is a permissively licensed (MIT) TypeScript client for the protocol wanted, so other tools can embed it, while the extension stays AGPL? Proposal: not before P6; the schema is enough.
 4. **One process or many.** One simulator per project window, or one daemon hosting several sessions (several boards talking over the P4 Wi-Fi radio)? Proposal: one session per process now; multi-board sessions with the Wi-Fi work.

@@ -1,4 +1,4 @@
-# NE555 precision timer. Analog model: ne555.lib (Ohmforge macromodel,
+# NE555 precision timer. Analog model: ne555.lib (Slabvolt macromodel,
 # original work, CC-BY-SA-4.0 like the rest of parts/). Figures from TI
 # "xx555 Precision Timers", SLFS022K (September 1973, revised March 2026):
 # section 5.3 Recommended Operating Conditions (VCC 4.5 to 16 V, IO

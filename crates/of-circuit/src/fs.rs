@@ -59,7 +59,7 @@ impl Resolver for FsResolver {
         fetch_rom(source).map_err(|e| match e {
             FetchError::Missing(file) => format!(
                 "{part}: {file} was not found. The mask ROM and second-stage bootloader are not bundled \
-                 with Ohmforge; run scripts/fetch-esp-rom-elfs.sh (or .ps1)"
+                 with Slabvolt; run scripts/fetch-esp-rom-elfs.sh (or .ps1)"
             ),
             FetchError::Invalid(msg) => msg,
         })
