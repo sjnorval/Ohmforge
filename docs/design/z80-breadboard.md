@@ -131,7 +131,7 @@ All the permissive crates are acceptable under `deny.toml`. A thin wrapper crate
 1. **Tidy-ups (S):** `BootKind::Image`; `GateKind::Or` and HCT fits; a shared `register_all`; several `--parts` folders; BOM variant by value; the checklist rail text. These unblock the BOM story; the "needs digital.logic" hurdle is untouched.
 2. **Digital scheduler spike (L) and net-domain pass:** the biggest unknown and the biggest design cost. Start it before anything that depends on it.
 3. **Boundary helper (M):** generalise the 74HC595 pad code, then `rust:hc574`, `rust:clock-oscillator` and `rust:connector` on it.
-4. **Memory models (S–M each):** ROM and SRAM.
+4. **Memory models (S–M each):** ROM and SRAM. The W27C512 ROM model spec, with the datasheet timings and the -12 grade assumed, is [z80-rom-w27c512.md](z80-rom-w27c512.md).
 5. **`rust:z80` (M–L):** spike `hg80` first.
 6. **`rust:mc6850` (M).**
 7. **Pack fixes from §3, the examples folder, README and route golden**, once the circuit runs; then move to `circuits/demos/` as §4 describes.
