@@ -21,7 +21,7 @@
 # - EG 1.19 eV (XTI 3) fits -2.2 mV/K at 1 mA (Figure 4); XTB 1.5 is
 #   assumed. There is no switching data, so TR is not set (no inverse
 #   charge storage).
-# Benches: crates/of-components/tests/bjt_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/bjt_datasheet.rs.
 format = 1
 
 [part]

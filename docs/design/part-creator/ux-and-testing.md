@@ -13,7 +13,7 @@ Flows already sketched in the index (new part, edit panes, import SPICE, export 
 - **Autosave.** Autosave to a sibling `*.autosave` (or a user cache), not to the official file, every few seconds while dirty. Recovery offers “Restore autosave” on next open. Never autosave over a clean git checkout of `parts/`.
 - **Validation as you type (C2).** The same checks as `PartFile::check` plus official/personal rules run on a debounce (about 300 ms) and on save. The pin table, the subcircuit port map, and the licence row show inline errors. Save of an official pack with errors is refused; a personal pack may save with warnings but not with parse errors or an encrypted model.
 - **Error messages.** Use the same voice as the CLI today (`FAIL id (path)` then `- problem`). Include file, field, and, for SPICE, the parser’s `line N: message` from `ParseError`. Suffix mistakes must show the parsed SI value (`1M` → 0.001 milli; did you mean 1meg?). Missing `analog.file` must name the expected path. Licence errors must name official versus personal mode.
-- **Check model** is a visible button (and `ohmforge part check`). It produces a report the user can save (TOML or Markdown): steps run, bands used, ngspice version or “oracle skipped”, and decks written to a temp or `check/` folder.
+- **Check model** is a visible button (and `slabvolt part check`). It produces a report the user can save (TOML or Markdown): steps run, bands used, ngspice version or “oracle skipped”, and decks written to a temp or `check/` folder.
 - **Read-only official parts.** Editing `parts/ti.ne555` in a dirty checkout is allowed; the UI should say “you are editing the official library” and offer “copy to a personal pack” as the default suggestion for experiments.
 
 Keyboard: tab through the pin table, escape cancels a mapping dialog, and the CLI remains usable without the GUI (C1 can land first).
@@ -31,7 +31,7 @@ Keyboard: tab through the pin table, escape cancels a mapping dialog, and the CL
 ### C2 — UI
 
 - Headless or egui tests for: undo of a pin reorder, autosave does not overwrite a clean file, validation messages appear for a known-bad pack, “Check model” shows “oracle skipped” when ngspice is absent.
-- Manual acceptance: author a resistor-class part and a subcircuit part, validate, `ohmforge run` a hand-written circuit file that uses it.
+- Manual acceptance: author a resistor-class part and a subcircuit part, validate, `slabvolt run` a hand-written circuit file that uses it.
 
 ### C3 — KiCad and datasheets
 
@@ -42,15 +42,15 @@ Keyboard: tab through the pin table, escape cancels a mapping dialog, and the CL
 ### C4–C5
 
 - Missing sidecar is a hard, clear failure (no link of a GPL compiler).
-- Standalone binary crate graph does not depend on `of-soc-esp32c3` or the demo set (a `cargo tree` or deny rule in CI).
+- Standalone binary crate graph does not depend on `slabvolt-soc-esp32c3` or the demo set (a `cargo tree` or deny rule in CI).
 
 ## 3. Acceptance criteria (C1–C5)
 
 These refine, not replace, the phase list in the index.
 
-**C1.** A contributor can add a `subckt` part without inventing licence or pin-map conventions. `ohmforge part new`, `import-spice`, `export-spice`, and `validate-parts` (official and personal modes) exist. Encrypted files are refused. An unencrypted public subcircuit imports, maps ports, validates, and, when ngspice is present, compares a fixture within the 1 %-of-span rule or a tighter cited band. Official CI fails missing licences, id clashes, pin-map mismatches, missing `analog.file`, and encrypted bodies. At least one official part is re-checked with the CLI (NE555 or a new P3 macromodel).
+**C1.** A contributor can add a `subckt` part without inventing licence or pin-map conventions. `slabvolt part new`, `import-spice`, `export-spice`, and `validate-parts` (official and personal modes) exist. Encrypted files are refused. An unencrypted public subcircuit imports, maps ports, validates, and, when ngspice is present, compares a fixture within the 1 %-of-span rule or a tighter cited band. Official CI fails missing licences, id clashes, pin-map mismatches, missing `analog.file`, and encrypted bodies. At least one official part is re-checked with the CLI (NE555 or a new P3 macromodel).
 
-**C2.** A window edits identity, pins, ratings, variants, licence, and (once E6 allows) a basic symbol. Undo and autosave work as above. “Check model” surfaces the C1 report next to the field. Saving `ti.ne555` or `ams.ams1117-3.3` as a working copy does not introduce a noisy diff. A new contributor authors a part in the UI and uses it from a hand-written circuit file under `ohmforge run`.
+**C2.** A window edits identity, pins, ratings, variants, licence, and (once E6 allows) a basic symbol. Undo and autosave work as above. “Check model” surfaces the C1 report next to the field. Saving `ti.ne555` or `ams.ams1117-3.3` as a working copy does not introduce a noisy diff. A new contributor authors a part in the UI and uses it from a hand-written circuit file under `slabvolt run`.
 
 **C3.** A pinned KiCad symbol for a single-unit part imports and exports and opens in the pinned KiCad version; missing footprints are listed. Datasheet-assisted fill is proposal-only. Official KiCad libraries are the name authority; Tabula and WebPlotDigitizer are user-run helpers as in [`sources.md`](sources.md) and [`../ecosystem-integrations.md`](../ecosystem-integrations.md).
 

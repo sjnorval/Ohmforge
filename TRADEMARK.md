@@ -4,7 +4,7 @@
 
 ## The code licences do not cover the name
 
-The source code is licensed under AGPL-3.0-or-later. The interop crates (`of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format`) are licensed under MIT OR Apache-2.0. Parts data is CC-BY-SA-4.0. None of these licences grants any right to use the Slabvolt name or logo. You can copy, change and share the code as those licences allow, but the name stays with the project.
+The source code is licensed under AGPL-3.0-or-later. The interop crates (`slabvolt-netlist`, `slabvolt-parts`, `slabvolt-bom`, `slabvolt-kicad` and `slabvolt-circuit-format`) are licensed under MIT OR Apache-2.0. Parts data is CC-BY-SA-4.0. None of these licences grants any right to use the Slabvolt name or logo. You can copy, change and share the code as those licences allow, but the name stays with the project.
 
 ## What you can do
 
@@ -25,4 +25,4 @@ The first mention of the name in documentation and in the app shows "Slabvolt™
 
 ## Questions
 
-Ask in [GitHub Discussions](https://github.com/sjnorval/Ohmforge/discussions) if you are unsure whether a use is fine, before you publish. Security reports go through [SECURITY.md](SECURITY.md), not here.
+Ask in [GitHub Discussions](https://github.com/slabvolt/slabvolt/discussions) if you are unsure whether a use is fine, before you publish. Security reports go through [SECURITY.md](SECURITY.md), not here.

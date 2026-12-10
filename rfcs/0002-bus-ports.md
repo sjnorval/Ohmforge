@@ -17,7 +17,7 @@ device has **one protocol model** that serves both simulation levels of
 - **pin level**, where a bit-level front end drives real open-drain or
   push-pull pads through the analog solver and calls the same model.
 
-This RFC adds `of_component_api::bus` and a defaulted `Component::bus_ports`.
+This RFC adds `slabvolt_component_api::bus` and a defaulted `Component::bus_ports`.
 RFC 0001 is not amended: the new method has a default, so every existing
 component compiles unchanged.
 
@@ -47,12 +47,12 @@ level `I2cPinTarget` puts the same model behind a bit-level front end with an
 open-drain SDA pad (a switch to ground plus the pin capacitance); the pull-ups
 and bus wiring capacitance are ordinary parts on the nets, so wired-AND, the
 RC rise time and slow edges come from the solver. An `I2cMonitor` records the
-lines at the UM10204 Table 10 thresholds, and `of_instruments::i2c::decode`
+lines at the UM10204 Table 10 thresholds, and `slabvolt_instruments::i2c::decode`
 turns the edges into the same `I2cEvent`s.
 
 ## Reference-level design
 
-`of_component_api::bus` (pure data, wasm32-clean):
+`slabvolt_component_api::bus` (pure data, wasm32-clean):
 
 - `BusKind { I2c, Spi, Uart, Can }`, `BusLevel { Transaction (default), Pin }`
   with `parse("transaction" | "pin")`, `BusPort { name, kind, pins: Vec<(role, pin)> }`.
@@ -73,11 +73,11 @@ Bus semantics shared by both levels:
 - a NACK on the address or on a written byte ends the transaction with STOP;
 - the controller ACKs every read byte but the last.
 
-Pin level (`of_components::i2c`):
+Pin level (`slabvolt_components::i2c`):
 
 - pads: `OpenDrainPad { r_on, c_pin }`; `um10204_limit(mode)` just meets
   Table 10 (VOL 0.4 V at IOL: 133 Ω at 3 mA, 20 Ω at 20 mA for Fm+;
-  Ci 10 pF). The switch is an of-analog `PinDriver` to ground whose `r` the
+  Ci 10 pF). The switch is a slabvolt-analog `PinDriver` to ground whose `r` the
   engine sets through analog event codes (bit 30, engine id in bits 23:16,
   bit 12, line in bit 1, sink in bit 0: clear of the ESP32-C3 pad codes);
 - inputs: `watch_relative` crossings of 0.7 VDD rising and 0.3 VDD falling
@@ -92,20 +92,20 @@ Pin level (`of_components::i2c`):
 ## Determinism and wasm32 impact
 
 All new state is ordered (`Vec`, `VecDeque`); no clocks, threads or hash
-maps. `of-component-api` stays wasm32-clean. The pin level only uses existing
+maps. `slabvolt-component-api` stays wasm32-clean. The pin level only uses existing
 solver features (watches, event codes), so runs replay bit-identically.
 
 ## Licensing impact
 
-None. No new external dependencies; `of-instruments` gains `of-component-api`
-(and `of-analog`, `of-netlist` as dev-dependencies). Limits are quoted from
+None. No new external dependencies; `slabvolt-instruments` gains `slabvolt-component-api`
+(and `slabvolt-analog`, `slabvolt-netlist` as dev-dependencies). Limits are quoted from
 NXP UM10204 with section and table numbers; no text or code is copied.
 
 ## Alternatives
 
 - **Amending RFC 0001** instead of a new RFC: rejected in buses.md §7.
-- **Routing in `of-engine`:** buses.md §8 puts the transaction-level router in
-  `of-engine`. This first slice keeps `I2cBus` in `of-components` (next to the
+- **Routing in `slabvolt-engine`:** buses.md §8 puts the transaction-level router in
+  `slabvolt-engine`. This first slice keeps `I2cBus` in `slabvolt-components` (next to the
   front ends, with no engine dependency) until a circuit-file bus exists to
   route; moving it is mechanical.
 - **Logic-level pads** (no RC): rejected; rise time, wired-AND and pull-up

@@ -1,6 +1,6 @@
 # Part creator: ratings, citations, symbols and BOM
 
-Status: proposed (design only). Grounded in `[electrical]` as used in `parts/**/part.toml`, [`../compatibility-checks.md`](../compatibility-checks.md), [`../kicad-export.md`](../kicad-export.md), `crates/of-bom/src/lib.rs`, and [`../parts-availability.md`](../parts-availability.md). Datasheet-fill and KiCad-library sources: [`sources.md`](sources.md) and [`../ecosystem-integrations.md`](../ecosystem-integrations.md).
+Status: proposed (design only). Grounded in `[electrical]` as used in `parts/**/part.toml`, [`../compatibility-checks.md`](../compatibility-checks.md), [`../kicad-export.md`](../kicad-export.md), `crates/slabvolt-bom/src/lib.rs`, and [`../parts-availability.md`](../parts-availability.md). Datasheet-fill and KiCad-library sources: [`sources.md`](sources.md) and [`../ecosystem-integrations.md`](../ecosystem-integrations.md).
 Date: 2026-11-26.
 Parent: [`../part-creator.md`](../part-creator.md).
 
@@ -54,7 +54,7 @@ When E6 and C2 land, the following rules apply so the later KiCad path does not 
 
 ## 3. BOM and MPN
 
-`crates/of-bom/src/lib.rs` builds the BOM from placements (`of_circuit::bom` makes them from a circuit file): the first `[[variant]]` whose `params` match the placement's value (an error naming the reference when none does), then the first offer with `price_zar_cents`, else the first offer. Prices are integer ZAR cents; `Bom::format_zar` prints `R12.34`. There is no currency field (ZAR is implied). There is no lifecycle field. There is no date on the offer.
+`crates/slabvolt-bom/src/lib.rs` builds the BOM from placements (`slabvolt_circuit::bom` makes them from a circuit file): the first `[[variant]]` whose `params` match the placement's value (an error naming the reference when none does), then the first offer with `price_zar_cents`, else the first offer. Prices are integer ZAR cents; `Bom::format_zar` prints `R12.34`. There is no currency field (ZAR is implied). There is no lifecycle field. There is no date on the offer.
 
 Creator rules:
 

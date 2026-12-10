@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if a MIT OR Apache-2.0 interop crate depends on an AGPL workspace crate.
 
-Checks cargo metadata for of-netlist, of-parts, of-bom, of-kicad and of-circuit-format: each must
+Checks cargo metadata for slabvolt-netlist, slabvolt-parts, slabvolt-bom, slabvolt-kicad and slabvolt-circuit-format: each must
 be licensed MIT OR Apache-2.0, and none of their normal, optional, build or
 dev dependencies may be a workspace crate licensed AGPL-3.0-or-later.
 """
@@ -13,7 +13,7 @@ import os
 import subprocess
 import sys
 
-PERMISSIVE = ("of-netlist", "of-parts", "of-bom", "of-kicad", "of-circuit-format")
+PERMISSIVE = ("slabvolt-netlist", "slabvolt-parts", "slabvolt-bom", "slabvolt-kicad", "slabvolt-circuit-format")
 EXPECTED = "MIT OR Apache-2.0"
 
 
@@ -41,7 +41,7 @@ def main() -> int:
     packages = {p["name"]: p for p in meta["packages"]}
     members = set()
     for mid in meta["workspace_members"]:
-        # "of-parts 0.0.1 (path+file://...)"
+        # "slabvolt-parts 0.0.1 (path+file://...)"
         members.add(mid.split(" ", 1)[0])
 
     errors: list[str] = []
@@ -71,14 +71,14 @@ def main() -> int:
         for e in errors:
             sys.stderr.write(f"  {e}\n")
         sys.stderr.write(
-            "Interop crates (of-netlist, of-parts, of-bom, of-kicad, of-circuit-format) are MIT OR "
+            "Interop crates (slabvolt-netlist, slabvolt-parts, slabvolt-bom, slabvolt-kicad, slabvolt-circuit-format) are MIT OR "
             "Apache-2.0 and must not depend on an AGPL workspace crate, including "
             "optional and dev dependencies.\n"
         )
         return 1
     print(
         "check-permissive-crates: ok "
-        "(of-netlist, of-parts, of-bom, of-kicad, of-circuit-format are MIT OR Apache-2.0 "
+        "(slabvolt-netlist, slabvolt-parts, slabvolt-bom, slabvolt-kicad, slabvolt-circuit-format are MIT OR Apache-2.0 "
         "with no AGPL workspace deps)"
     )
     return 0

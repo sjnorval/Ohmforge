@@ -19,7 +19,7 @@
 #   11 ns).
 # - EG 1.14 eV (XTI 3) and XTB 1.29 fit the -55 °C and 125 °C hFE of
 #   Figure 3 and -2.0 mV/K at 1 mA of Figure 12.
-# Benches: crates/of-components/tests/bjt_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/bjt_datasheet.rs.
 format = 1
 
 [part]

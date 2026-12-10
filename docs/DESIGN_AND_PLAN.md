@@ -1,6 +1,6 @@
 # Slabvolt: an ESP32 circuit simulator in Rust
 
-> Slabvolt was formerly called Ohmforge; the crates, the CLI binary and the repository still use the old name for now.
+> Slabvolt was formerly called Ohmforge. Crates now use the `slabvolt-` prefix (they were `of-*`), and the CLI binary is `slabvolt`.
 
 > **Design and development plan, draft 1, 12 November 2026.**
 > A researched design and phased development plan for an open-source, true-to-life ESP32 mixed-signal simulator with built-in bill-of-materials tracking.
@@ -48,7 +48,7 @@
 | Part authoring | A part-creator tool writes `part.toml` packs (symbol, pins, model, citations, MPN); later usable standalone ([`design/part-creator.md`](design/part-creator.md)) |
 | Vendor models | Unencrypted public SPICE (and later Verilog-A or IBIS) may be bound with a licence record; encrypted models are refused; restrictive models stay URL plus checksum, fetched by the user, never committed ([`design/model-and-waveform-interop.md`](design/model-and-waveform-interop.md)) |
 | Ecosystem integrations | Open tools and data sources (official KiCad libraries, Tabula, WebPlotDigitizer, JLCSearch-guided backlog, Nexar/Findchips after terms review, InvenTree/Part-DB inventory, interactive HTML BOM, WaveDrom, KiCanvas, KiBot, and others) are planned in [`design/ecosystem-integrations.md`](design/ecosystem-integrations.md); copyleft tools stay out of process or user-run; official packs never include SnapEDA or Component Search Engine content |
-| Licence | App, solver and emulation AGPL-3.0-or-later (commercial licence available separately); interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format` MIT OR Apache-2.0; parts data and docs CC-BY-SA-4.0; QEMU, OpenVAF and other GPL or LGPL tools stay out of process |
+| Licence | App, solver and emulation AGPL-3.0-or-later (commercial licence available separately); interop crates `slabvolt-netlist`, `slabvolt-parts`, `slabvolt-bom`, `slabvolt-kicad` and `slabvolt-circuit-format` MIT OR Apache-2.0; parts data and docs CC-BY-SA-4.0; QEMU, OpenVAF and other GPL or LGPL tools stay out of process |
 
 ---
 
@@ -206,37 +206,37 @@ flowchart TD
     INST -.->|probes| SCHED
 ```
 
-The kernel and all models have no UI or OS dependencies and compile to `wasm32`, so the same core runs in the desktop app, in a browser Web Worker, and as a headless CLI for CI (`ohmforge run --until 5s --assert`).
+The kernel and all models have no UI or OS dependencies and compile to `wasm32`, so the same core runs in the desktop app, in a browser Web Worker, and as a headless CLI for CI (`slabvolt run --until 5s --assert`).
 
-> **Update (23 November 2026):** under the engine plan ([`docs/design/engine-components.md`](design/engine-components.md)) a planned `of-engine` crate builds components and circuit files into the solvers, the bench PSU is a component with `+` and `−` terminals rather than an instrument, and readings, logging and measuring are an engine service in `of-instruments`. Circuit files (`*.circuit.toml`, [RFC 0003](../rfcs/0003-circuit-file.md)) are read and written by a new `of-circuit` crate (E4, #48). The diagram and layout below are otherwise unchanged.
+> **Update (23 November 2026):** under the engine plan ([`docs/design/engine-components.md`](design/engine-components.md)) a planned `slabvolt-engine` crate builds components and circuit files into the solvers, the bench PSU is a component with `+` and `−` terminals rather than an instrument, and readings, logging and measuring are an engine service in `slabvolt-instruments`. Circuit files (`*.circuit.toml`, [RFC 0003](../rfcs/0003-circuit-file.md)) are read and written by a new `slabvolt-circuit` crate (E4, #48). The diagram and layout below are otherwise unchanged.
 
 ### 6.1 Workspace layout
 
 ```text
-ohmforge/
+slabvolt/
 ├─ Cargo.toml                # workspace, shared lints, MSRV
 ├─ crates/
-│  ├─ of-core/               # time, scheduler, events, snapshot/replay
-│  ├─ of-netlist/            # circuit graph, net partitioning (petgraph)
-│  ├─ of-analog/             # MNA, Newton, integrators, device models (faer)
-│  ├─ of-digital/            # event-driven logic kernel, 4-state values
-│  ├─ of-cpu-riscv/          # RV32IMC(+A) interpreter, block cache
-│  ├─ of-cpu-xtensa/         # LX6/LX7 core (phase 4)
-│  ├─ of-cpu-qemu-ipc/       # AGPL client for the GPL sidecar protocol
-│  ├─ of-soc-esp32c3/        # C3 peripherals, memory map, ROM hooks
-│  ├─ of-soc-esp32/          # classic ESP32 peripherals
-│  ├─ of-firmware/           # ELF/bin/flash image loading, DWARF symbols
-│  ├─ of-component-api/      # Component trait, stamps, pin API (stable)
-│  ├─ of-components/         # built-in parts (resistor ... SSD1306, BME280)
-│  ├─ of-plugin-wasm/        # wasmtime host for community WASM parts
-│  ├─ of-instruments/        # scope, logic analyser, decoders, DMM
-│  ├─ of-bom/                # BOM model, costing, CSV/XLSX/KiCad export
-│  ├─ of-kicad/              # netlist and .kicad_sch writer
-│  ├─ of-gdb/                # gdbstub integration
-│  ├─ of-ui/                 # egui views: schematic, breadboard, panels
-│  ├─ of-app/                # desktop binary (eframe)
-│  ├─ of-web/                # WASM entry point (trunk)
-│  └─ of-cli/                # headless runner for CI and scripting
+│  ├─ slabvolt-core/               # time, scheduler, events, snapshot/replay
+│  ├─ slabvolt-netlist/            # circuit graph, net partitioning (petgraph)
+│  ├─ slabvolt-analog/             # MNA, Newton, integrators, device models (faer)
+│  ├─ slabvolt-digital/            # event-driven logic kernel, 4-state values
+│  ├─ slabvolt-cpu-riscv/          # RV32IMC(+A) interpreter, block cache
+│  ├─ slabvolt-cpu-xtensa/         # LX6/LX7 core (phase 4)
+│  ├─ slabvolt-cpu-qemu-ipc/       # AGPL client for the GPL sidecar protocol
+│  ├─ slabvolt-soc-esp32c3/        # C3 peripherals, memory map, ROM hooks
+│  ├─ slabvolt-soc-esp32/          # classic ESP32 peripherals
+│  ├─ slabvolt-firmware/           # ELF/bin/flash image loading, DWARF symbols
+│  ├─ slabvolt-component-api/      # Component trait, stamps, pin API (stable)
+│  ├─ slabvolt-components/         # built-in parts (resistor ... SSD1306, BME280)
+│  ├─ slabvolt-plugin-wasm/        # wasmtime host for community WASM parts
+│  ├─ slabvolt-instruments/        # scope, logic analyser, decoders, DMM
+│  ├─ slabvolt-bom/                # BOM model, costing, CSV/XLSX/KiCad export
+│  ├─ slabvolt-kicad/              # netlist and .kicad_sch writer
+│  ├─ slabvolt-gdb/                # gdbstub integration
+│  ├─ slabvolt-ui/                 # egui views: schematic, breadboard, panels
+│  ├─ slabvolt-app/                # desktop binary (eframe)
+│  ├─ slabvolt-web/                # WASM entry point (trunk)
+│  └─ slabvolt-cli/                # headless runner for CI and scripting
 ├─ parts/                    # parts data (CC-BY-SA-4.0), one dir per part
 ├─ firmware/                 # test firmware source and small built ELFs, rebuilt in CI
 ├─ validation/               # ngspice and hardware reference traces
@@ -268,7 +268,7 @@ pub trait Component: Send {
 }
 ```
 
-> **Update (22 November 2026):** this component model is being made concrete as a base engine with plug-in components: the engine owns nets, the solvers, time, events and measurement, and every real part, including the ESP32-C3 and the bench PSU, is a component on one API. Components elaborate into `of-analog` devices, whose `Device` trait already provides the static and per-iteration stamps above. See [`docs/design/engine-components.md`](design/engine-components.md).
+> **Update (22 November 2026):** this component model is being made concrete as a base engine with plug-in components: the engine owns nets, the solvers, time, events and measurement, and every real part, including the ESP32-C3 and the bench PSU, is a component on one API. Components elaborate into `slabvolt-analog` devices, whose `Device` trait already provides the static and per-iteration stamps above. See [`docs/design/engine-components.md`](design/engine-components.md).
 
 ```toml
 # parts/sensors/bosch-bme280/part.toml
@@ -304,15 +304,15 @@ artwork = "CC-BY-SA-4.0"
 - The WASM API mirrors Wokwi's custom chips (pins, timers, I2C, SPI, UART, attributes) and adds analog: read node voltage, set a Norton/Thevenin source, declare dissipated power.
 - Every parameter carries min/typ/max and tolerance, so Monte Carlo and worst-case runs need no extra data.
 - SPICE `.subckt` models can be attached to a part; vendor models with restrictive terms are referenced by URL and checksum and fetched by the user, never committed. Encrypted model files are refused. Public unencrypted models carry a licence and checksum record, and a part or circuit can export an ngspice-runnable deck for a user's own check ([`design/model-and-waveform-interop.md`](design/model-and-waveform-interop.md)).
-- Official and community parts are meant to be authored in a part creator (`ohmforge part …` and a desktop window; later a standalone build) that writes the same `part.toml` packs, validates pins, citations and licences, and checks models against cited figures and, when available, ngspice out of process ([`design/part-creator.md`](design/part-creator.md)).
+- Official and community parts are meant to be authored in a part creator (`slabvolt part …` and a desktop window; later a standalone build) that writes the same `part.toml` packs, validates pins, citations and licences, and checks models against cited figures and, when available, ngspice out of process ([`design/part-creator.md`](design/part-creator.md)).
 
 ---
 
 ## 8. Firmware loading
 
 1. **Accept what the toolchains produce.** ELF from ESP-IDF, Arduino-ESP32, esp-hal/esp-idf-hal (Rust), MicroPython; merged flash `.bin`; UF2. MicroPython on the ESP32-C3 is scheduled in P4 ([`design/micropython.md`](design/micropython.md)); it is not part of the P2 Arduino/ESP-IDF demo family.
-2. **Parse and map.** Our own minimal ELF32 reader in `of-firmware` for segments and symbols (`object`/`goblin` remain options for wider formats), `gimli` for DWARF so the debugger and profiler show source lines and variables.
-3. **Build a flash image.** Slabvolt parses and writes ESP images with its own code (`of_firmware::EspImage`: header, segments, checksum and our own SHA-256; no espflash dependency) and will place bootloader, partition table and app at real offsets; eFuses from a per-chip default file.
+2. **Parse and map.** Our own minimal ELF32 reader in `slabvolt-firmware` for segments and symbols (`object`/`goblin` remain options for wider formats), `gimli` for DWARF so the debugger and profiler show source lines and variables.
+3. **Build a flash image.** Slabvolt parses and writes ESP images with its own code (`slabvolt_firmware::EspImage`: header, segments, checksum and our own SHA-256; no espflash dependency) and will place bootloader, partition table and app at real offsets; eFuses from a per-chip default file.
 4. **Boot like silicon.** Run the real mask ROM from Espressif's esp-rom-elfs (Apache-2.0 files around closed-source ROM code, so fetched by a script with a pinned checksum and never committed or bundled), through the ESP-IDF second-stage bootloader (espflash's prebuilt one, fetched the same way; an esp-hal app boots this way), or a fast direct-boot path that skips the bootloader.
 5. **Watch and rebuild.** Optional: watch the build directory and hot-reload the firmware while keeping the circuit state.
 6. **Debug.** GDB remote protocol via the `gdbstub` crate: breakpoints, watchpoints, and pausing virtual time.
@@ -398,7 +398,7 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 
 | Item | Licence | How we use it safely |
 |---|---|---|
-| Slabvolt code | AGPL-3.0-or-later, except the interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format` (MIT OR Apache-2.0) | Strong copyleft on the application, solver and emulation: anyone who ships them or runs them as a hosted service must share their full source; patent grant included; compatible with the permissive crates. Closed-source use of the AGPL code needs a separate commercial licence |
+| Slabvolt code | AGPL-3.0-or-later, except the interop crates `slabvolt-netlist`, `slabvolt-parts`, `slabvolt-bom`, `slabvolt-kicad` and `slabvolt-circuit-format` (MIT OR Apache-2.0) | Strong copyleft on the application, solver and emulation: anyone who ships them or runs them as a hosted service must share their full source; patent grant included; compatible with the permissive crates. Closed-source use of the AGPL code needs a separate commercial licence |
 | Parts data, artwork, docs | CC-BY-SA-4.0 | Reusable with attribution; changed or derived parts must be shared under the same licence |
 | egui, wgpu, faer, nalgebra, serde, object, gimli | MIT and/or Apache-2.0 | Link freely |
 | Espressif ROM ELFs | Apache-2.0 | May redistribute; ship LICENSE and NOTICE; prefer download-on-first-run |
@@ -425,10 +425,10 @@ The rig runs on a self-hosted GitHub Actions runner; captured traces are stored 
 
 | Repository | Purpose | Licence |
 |---|---|---|
-| `ohmforge` | Workspace, app, CLI, docs, RFCs | AGPL-3.0-or-later (interop crates `of-netlist`, `of-parts`, `of-bom`, `of-kicad`, `of-circuit-format`: MIT OR Apache-2.0) |
-| `ohmforge-parts` | Community parts library (or `parts/` in-tree until it grows) | CC-BY-SA-4.0 data, AGPL models |
-| `ohmforge-qemu-bridge` | Patched Espressif QEMU speaking the Slabvolt sync protocol | GPL-2.0 |
-| `ohmforge-hil` | Hardware rig firmware, capture scripts, reference traces | AGPL-3.0-or-later |
+| `slabvolt` | Workspace, app, CLI, docs, RFCs | AGPL-3.0-or-later (interop crates `slabvolt-netlist`, `slabvolt-parts`, `slabvolt-bom`, `slabvolt-kicad`, `slabvolt-circuit-format`: MIT OR Apache-2.0) |
+| `slabvolt-parts` | Community parts library (or `parts/` in-tree until it grows) | CC-BY-SA-4.0 data, AGPL models |
+| `slabvolt-qemu-bridge` | Patched Espressif QEMU speaking the Slabvolt sync protocol | GPL-2.0 |
+| `slabvolt-hil` | Hardware rig firmware, capture scripts, reference traces | AGPL-3.0-or-later |
 
 - **Governance:** start as a BDFL project with Stefan as lead maintainer; `GOVERNANCE.md` describes how a contributor becomes a maintainer (sustained, reviewed contributions) and when it moves to a small core team.
 - **RFC process** in `rfcs/` for anything touching the component API, file formats or the sync protocol.
@@ -469,14 +469,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: wasm32-unknown-unknown }
       - run: cargo install trunk --locked
-      - run: trunk build --release crates/of-web/index.html
+      - run: trunk build --release crates/slabvolt-web/index.html
   validation:          # ngspice oracle and firmware runs, nightly
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y ngspice
-      - run: cargo run -p of-cli --release -- validate validation/
+      - run: cargo run -p slabvolt-cli --release -- validate validation/
 ```
 
 - **Releases:** cargo-dist builds signed Windows, macOS and Linux binaries and installers when a tag is pushed.
@@ -496,9 +496,9 @@ allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
 ### 13.4 Community parts library
 
 1. **Open a part request or pick one.** Issue template asks for datasheet, MPN and a supplier link.
-2. **Create the pack.** `ohmforge part new sensors/my-part` (name *planned*; earlier drafts said `new-part`) creates `part.toml`, `symbol.svg`, `breadboard.svg` and a test file. The part creator ([`design/part-creator.md`](design/part-creator.md)) is the guided path, including SPICE import and model checks.
+2. **Create the pack.** `slabvolt part new sensors/my-part` (name *planned*; earlier drafts said `new-part`) creates `part.toml`, `symbol.svg`, `breadboard.svg` and a test file. The part creator ([`design/part-creator.md`](design/part-creator.md)) is the guided path, including SPICE import and model checks.
 3. **Describe it in TOML.** Many passives, connectors and modules need no code at all; they use generic models.
-4. **Add behaviour if needed.** Rust in `of-components` for core parts, or a WASM model for anything else.
+4. **Add behaviour if needed.** Rust in `slabvolt-components` for core parts, or a WASM model for anything else.
 5. **Add a behaviour test.** A tiny circuit plus expected readings; bench-measured parts attach a capture.
 6. **CI validates.** JSON Schema check (schemars), licence field present, previews rendered into the PR, test circuit passes.
 7. **Review and merge.** Category CODEOWNERS review; verification level set to community, datasheet or bench-measured.

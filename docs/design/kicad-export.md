@@ -1,6 +1,6 @@
 # KiCad and fabrication export
 
-Status: proposed (design only, no code). The roadmap already has P3 “KiCad schematic/netlist export (`of-kicad`) and XLSX BOM export” and an item to explore Gerber, drill, BOM and pick-and-place via that export.
+Status: proposed (design only, no code). The roadmap already has P3 “KiCad schematic/netlist export (`slabvolt-kicad`) and XLSX BOM export” and an item to explore Gerber, drill, BOM and pick-and-place via that export.
 Date: 2026-11-25.
 Related: [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §9 and §11; [`wire-routing.md`](wire-routing.md); [`engine-components.md`](engine-components.md) E6; [`parts-availability.md`](parts-availability.md); [`interconnects.md`](interconnects.md) (copper weight in the PCB export); [`part-creator.md`](part-creator.md) (import and export of a *part* symbol, C3; this note remains the *circuit* export); [`ecosystem-integrations.md`](ecosystem-integrations.md) (pinned official KiCad libraries, KiBot CI, KiCanvas companion).
 
@@ -8,7 +8,7 @@ Slabvolt is not a PCB layout tool. Once a circuit is a real, orderable design, t
 
 ## 1. Current state
 
-BOM v1 can write a CSV and a build checklist for the bundled demo boards. There is no `of-kicad` behaviour yet, and no Gerber path. Symbol and footprint fields in `part.toml` are only as far as the parts library has taken them.
+BOM v1 can write a CSV and a build checklist for the bundled demo boards. There is no `slabvolt-kicad` behaviour yet, and no Gerber path. Symbol and footprint fields in `part.toml` are only as far as the parts library has taken them.
 
 ## 2. Goals and non-goals
 
@@ -32,7 +32,7 @@ File → Export → KiCad writes a folder with the schematic, the netlist, and t
 
 ## 4. Technical approach
 
-- `of-kicad` is a Rust crate in the workspace (MIT OR Apache-2.0) that emits text files from the circuit and from `part.toml`. Mapping tables (symbol name, pin numbers, footprint library id) live with the part data (CC-BY-SA-4.0).
+- `slabvolt-kicad` is a Rust crate in the workspace (MIT OR Apache-2.0) that emits text files from the circuit and from `part.toml`. Mapping tables (symbol name, pin numbers, footprint library id) live with the part data (CC-BY-SA-4.0).
 - Schematic wire geometry may use the same routed paths as the schematic view, as the roadmap already says. If a path cannot be represented, fall back to a clean but unrouted schematic rather than a corrupt file.
 - Tests: golden exports for official examples, opened or parsed in CI (a syntax check is the minimum; opening in KiCad in CI is better if a licence-compatible, reproducible install can be pinned).
 - Fabrication outputs, if generated at all from Slabvolt, go through this path or through a clearly labelled experimental exporter; default docs tell people to plot from KiCad.

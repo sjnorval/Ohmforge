@@ -8,8 +8,8 @@ modified version, or a work based on it, or lets users interact with it
 over a network (for example a hosted web app), must make the complete
 corresponding source available under the same licence.
 
-The interop and file-format crates of-netlist, of-parts, of-bom,
-of-kicad and of-circuit-format are licensed under MIT OR Apache-2.0; see
+The interop and file-format crates slabvolt-netlist, slabvolt-parts, slabvolt-bom,
+slabvolt-kicad and slabvolt-circuit-format are licensed under MIT OR Apache-2.0; see
 LICENSE-MIT and LICENSE-APACHE. They must not depend on an AGPL crate in this workspace
 (including optional and dev dependencies).
 
@@ -32,6 +32,6 @@ JetBrains Mono Project Authors and is licensed under the SIL Open Font
 License 1.1 (OFL-1.1); see assets/fonts/JetBrainsMono-OFL.txt. The font
 stays under the OFL and is not covered by the AGPL.
 
-The logo, icon and splash artwork under assets/brand/ (SVG and PNG files,
-ohmforge.ico, and the script that generates them) is original vector
+The logo and icon artwork under assets/brand/ (SVG and PNG files,
+slabvolt.ico, and the script that generates them) is original vector
 artwork licensed under CC-BY-SA-4.0; see assets/brand/LICENSE.md.

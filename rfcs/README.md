@@ -14,7 +14,7 @@ Smaller changes do not need an RFC; use an ordinary pull request.
 
 | Number | Title | Status | Tracking |
 |---|---|---|---|
-| [0001](0001-component-api.md) | Component API for engine E2 | Accepted | [#46](https://github.com/sjnorval/Ohmforge/issues/46) |
+| [0001](0001-component-api.md) | Component API for engine E2 | Accepted | [#46](https://github.com/slabvolt/slabvolt/issues/46) |
 | [0002](0002-bus-ports.md) | Bus ports and the bus device framework (roadmap B1) | Draft | — |
-| [0003](0003-circuit-file.md) | Circuit file format (engine E4) | Implemented | [#48](https://github.com/sjnorval/Ohmforge/issues/48) |
-| [0004](0004-instruments.md) | Instruments and the measurement service (engine E5) | Accepted | [#49](https://github.com/sjnorval/Ohmforge/issues/49) |
+| [0003](0003-circuit-file.md) | Circuit file format (engine E4) | Implemented | [#48](https://github.com/slabvolt/slabvolt/issues/48) |
+| [0004](0004-instruments.md) | Instruments and the measurement service (engine E5) | Accepted | [#49](https://github.com/slabvolt/slabvolt/issues/49) |

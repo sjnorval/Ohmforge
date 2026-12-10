@@ -1,6 +1,6 @@
 # Arduino-ESP32 and ESP-IDF MVP demos
 
-Status: in progress. Tracks [#60](https://github.com/sjnorval/Ohmforge/issues/60). **D1 (ESP-IDF blink) implemented** (`firmware/esp32c3-idf-blinky`, `tests/idf_blinky.rs`); D2–D5 remain.
+Status: in progress. Tracks [#60](https://github.com/slabvolt/slabvolt/issues/60). **D1 (ESP-IDF blink) implemented** (`firmware/esp32c3-idf-blinky`, `tests/idf_blinky.rs`); D2–D5 remain.
 Date: 2026-11-23 (updated same day for D1).
 Related: [`ROADMAP.md`](../ROADMAP.md) (P2 MVP demo exit; first-milestone step 8); [`firmware/README.md`](../../firmware/README.md); [`editor-integration.md`](editor-integration.md) (I6 Arduino board package is a different deliverable); [`AGENTS.md`](../../AGENTS.md) §3c (ROM/bootloader fetch rules); [`DESIGN_AND_PLAN.md`](../DESIGN_AND_PLAN.md) §8 (firmware loading), §13.1 (licensing).
 
@@ -14,7 +14,7 @@ The four MVP behaviours already run from **unmodified esp-hal** apps under `firm
 | esp-hal blinky | `firmware/esp32c3-esp-hal-blinky` | Done (#21); ROM + ESP-IDF bootloader path |
 | esp-hal button (poll + irq) | `firmware/esp32c3-esp-hal-button` | Done (#22) |
 | esp-hal ADC/PWM (dimmer + fade) | `firmware/esp32c3-esp-hal-adc-pwm` | Done (#24) |
-| Desktop demos | `of-ui` (blink, dimmer, fade, button) | Drive the esp-hal (or bare-metal blink) images |
+| Desktop demos | `slabvolt-ui` (blink, dimmer, fade, button) | Drive the esp-hal (or bare-metal blink) images |
 | Real ROM + espflash bootloader | Fetched by `scripts/fetch-esp-rom-elfs.*`, never committed | Required for the same boot path as esp-hal tests |
 | Arduino-ESP32 / ESP-IDF demo apps | `firmware/esp32c3-idf-blinky` (D1); rest — | **In progress (#60)** |
 | Arduino IDE board package (upload any sketch) | [`editor-integration.md`](editor-integration.md) I6 | P4; **not** this issue |
@@ -100,7 +100,7 @@ Mirror esp-hal:
 Roadmap previously deferred this for lack of a toolchain in CI. Plan:
 
 1. **Linux CI job** (primary): install pinned ESP-IDF (Espressif action or scripted clone + `install.sh` + `export.sh`) and `arduino-cli` + `esp32:esp32@pin`; run each `build.sh`; fail on byte/mode drift.
-2. **Tests** (`of-soc-esp32c3`): same pattern as `tests/esp_hal_*.rs` — skip without ROM unless `OF_REQUIRE_ESP_ROM` is set; boot through real ROM + fetched bootloader; assert banners, GPIO/ADC/PWM behaviour against the existing circuit fixtures where practical.
+2. **Tests** (`slabvolt-soc-esp32c3`): same pattern as `tests/esp_hal_*.rs` — skip without ROM unless `OF_REQUIRE_ESP_ROM` is set; boot through real ROM + fetched bootloader; assert banners, GPIO/ADC/PWM behaviour against the existing circuit fixtures where practical.
 3. **Windows/macOS**: optional rebuild jobs later; until then, Linux CI is the rebuild gate (as with other heavy firmware jobs if needed). Document that contributors rebuild on Linux or a container.
 
 If full IDF install proves too slow for every PR, keep a **nightly / labeled** rebuild workflow and still run the **simulator tests** on every PR against the committed bins (same split as “committed ELF + optional rebuild” for zig firmware). Prefer full rebuild on every PR if wall time stays acceptable (&lt; ~15 minutes extra).
@@ -118,7 +118,7 @@ If full IDF install proves too slow for every PR, keep a **nightly / labeled** r
 
 ## 7. Tests and desktop
 
-- New tests under `crates/of-soc-esp32c3/tests/` (or shared helpers next to `esp_hal_*`) that load the Arduino/IDF images and reuse circuit setup from the esp-hal tests where possible.
+- New tests under `crates/slabvolt-soc-esp32c3/tests/` (or shared helpers next to `esp_hal_*`) that load the Arduino/IDF images and reuse circuit setup from the esp-hal tests where possible.
 - Acceptance does **not** require the desktop picker to switch defaults; optional follow-up can offer “firmware family” once images exist.
 - Document in `firmware/README.md` how to rebuild and which test binary maps to which demo.
 

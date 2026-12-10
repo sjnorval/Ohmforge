@@ -1,6 +1,6 @@
 # cargo-deny configuration: https://embarkstudios.github.io/cargo-deny/
-# Rule: most of Slabvolt is AGPL-3.0-or-later. The interop crates of-netlist,
-# of-parts, of-bom, of-kicad and of-circuit-format are MIT OR Apache-2.0 and must not depend on
+# Rule: most of Slabvolt is AGPL-3.0-or-later. The interop crates slabvolt-netlist,
+# slabvolt-parts, slabvolt-bom, slabvolt-kicad and slabvolt-circuit-format are MIT OR Apache-2.0 and must not depend on
 # any AGPL workspace crate (including optional and dev-dependencies);
 # scripts/check-permissive-crates.py enforces that. Workspace dependencies
 # must be permissive or AGPL-3.0; no GPL-2.0-only or LGPL code is linked

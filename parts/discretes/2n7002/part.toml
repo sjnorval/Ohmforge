@@ -16,7 +16,7 @@
 # - Gate-drain capacitance (`cgd_*`): a depletion capacitor fitted to
 #   Crss in Figure 9 (19.4 pF at 1.1 V, 4.0 pF at 25 V, 2.8 pF at 48 V).
 #   Cgs is the overlap `cgso` plus the Meyer oxide capacitance (3.45 pF).
-# Benches: crates/of-components/tests/n7002_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/n7002_datasheet.rs.
 format = 1
 
 [part]

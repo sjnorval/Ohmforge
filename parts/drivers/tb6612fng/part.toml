@@ -7,7 +7,7 @@
 # PGND1_3, ...) because the bridge maps pins by name; inside the part they
 # are tied (1 mΩ), as are VM2 and VM3.
 #
-# Slabvolt's model (crates/of-components/src/tb6612.rs, the "Mixed-signal
+# Slabvolt's model (crates/slabvolt-components/src/tb6612.rs, the "Mixed-signal
 # boundary" in docs/design/component-packs.md): the control logic is a
 # kernel engine clocked by Vcc/2 crossings of the inputs (VIH 0.7·Vcc and
 # VIL 0.3·Vcc bound it); each output is a half bridge of two N-channel
@@ -35,7 +35,7 @@
 #   1.5 mA at 5.5 V); 0 in standby (ICC(STB), IM(STB) ≤ 1 µA). UVLO:
 #   outputs held off when Vcc at start is below the 2.2 V recovery level.
 # - Not modelled: thermal shutdown (175 °C), the UVLO's run-time trip.
-# Benches: crates/of-components/tests/tb6612_datasheet.rs.
+# Benches: crates/slabvolt-components/tests/tb6612_datasheet.rs.
 format = 1
 
 [part]

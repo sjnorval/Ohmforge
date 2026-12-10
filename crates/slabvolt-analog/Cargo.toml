@@ -1,0 +1,19 @@
+[package]
+name = "slabvolt-analog"
+description = "SPICE-grade analog solver: MNA, Newton-Raphson, sparse LU, adaptive timestep."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slabvolt-core.workspace = true
+slabvolt-netlist.workspace = true
+faer.workspace = true
+thiserror.workspace = true

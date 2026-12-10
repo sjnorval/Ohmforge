@@ -13,7 +13,7 @@ tags: [design, serial-monitor, uart, instruments]
 
 ## Decision
 
-Ship a reusable lean serial monitor (text log, sim-time stamps, clear/copy, baud, Send) with model in `of-instruments` and egui panel in `of-ui`. Host→device Send **queues** bytes and logs them; until SoC UART RX exists, bytes are not delivered to firmware and the UI says so.
+Ship a reusable lean serial monitor (text log, sim-time stamps, clear/copy, baud, Send) with model in `slabvolt-instruments` and egui panel in `slabvolt-ui`. Host→device Send **queues** bytes and logs them; until SoC UART RX exists, bytes are not delivered to firmware and the UI says so.
 
 ## Alternatives considered
 

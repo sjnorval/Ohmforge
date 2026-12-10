@@ -79,4 +79,4 @@ for suite in $SUITES; do
   done
 done
 echo "built $built tests into $OUT ($failed failed)"
-echo "run: cargo test -p of-cpu-riscv --test riscv_tests -- --nocapture"
+echo "run: cargo test -p slabvolt-cpu-riscv --test riscv_tests -- --nocapture"

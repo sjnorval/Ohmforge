@@ -3,7 +3,7 @@
 - **Status:** Implemented (E4a #73, E4b #77 and #78, E4c #79, E4d #80)
 - **Author:** Stefan Norval \<sjnorval@gmail.com\>
 - **Date:** 2026-11-25
-- **Tracking issue:** [#48](https://github.com/sjnorval/Ohmforge/issues/48)
+- **Tracking issue:** [#48](https://github.com/slabvolt/slabvolt/issues/48)
 
 ## Summary
 
@@ -11,7 +11,7 @@ Define `*.circuit.toml` (`format = 1`): one versioned TOML file that describes a
 circuit for **both** the simulation and the schematic. It holds the placed parts
 with typed parameters, firmware by path and SHA-256, nets in router order,
 per-instance schematic geometry, schematic-only symbols, keepouts and optional
-probes. A new `of-circuit` crate parses it with line and column errors,
+probes. A new `slabvolt-circuit` crate parses it with line and column errors,
 validates it, and writes a canonical form that round-trips byte for byte.
 Engine phase E4 then builds the blink, dimmer, fade and button demos from these
 files instead of hand-written Rust.
@@ -21,14 +21,14 @@ this RFC is 0003.
 
 ## Motivation
 
-Today each desktop demo is assembled twice by hand in `of-ui`: an electrical
+Today each desktop demo is assembled twice by hand in `slabvolt-ui`: an electrical
 `Board` plus `supply::add_supply` and `pins::add_pin_drivers` for the
 simulation, and a `wiring::Schematic` with absolute coordinates for the router.
 The two can drift, every new demo needs Rust code, and nothing can be saved or
-loaded. Engine E2 and E3 ([#46](https://github.com/sjnorval/Ohmforge/issues/46),
-[#47](https://github.com/sjnorval/Ohmforge/issues/47)) put every part, the bench
+loaded. Engine E2 and E3 ([#46](https://github.com/slabvolt/slabvolt/issues/46),
+[#47](https://github.com/slabvolt/slabvolt/issues/47)) put every part, the bench
 PSU and the ESP32-C3 behind one component API; E4
-([#48](https://github.com/sjnorval/Ohmforge/issues/48)) needs a file format to
+([#48](https://github.com/slabvolt/slabvolt/issues/48)) needs a file format to
 drive that API. `CONTRIBUTING.md` requires an RFC for file formats. The roadmap
 P0 item "Project file format v0" is also waiting for the circuit half.
 
@@ -113,12 +113,12 @@ signal = "i(R1)"
 The CLI checks and formats files:
 
 ```text
-$ ohmforge circuit check circuits
+$ slabvolt circuit check circuits
 circuits/demos/blink.circuit.toml:31:19: 'D1.X': part 'generic.led-red-0603' has no pin 'X' (pins: A, K)
 error: 1 of 5 circuit file(s) failed
 
-$ ohmforge circuit fmt --check circuits      # CI: exit 1 and "would reformat FILE" if not canonical
-$ ohmforge circuit fmt --update-hashes FILE  # the firmware changed on purpose
+$ slabvolt circuit fmt --check circuits      # CI: exit 1 and "would reformat FILE" if not canonical
+$ slabvolt circuit fmt --update-hashes FILE  # the firmware changed on purpose
 ```
 
 Both take `--parts DIR` (default `parts`). A directory argument means every
@@ -170,13 +170,13 @@ checks (no parts library needed):
    set (then 0.5 at build time).
 9. Known symbol kinds; positive `[sim] quantum_us` and `max_step`.
 
-Checks against the parts library (`of-circuit` feature `engine`):
+Checks against the parts library (`slabvolt-circuit` feature `engine`):
 
 - every `part` exists;
 - every `REF.PIN` and schematic `pin` names a pin of the part, by its **name** in
   `part.toml` (case-insensitive; pin numbers are not accepted);
 - the SHA-256 of each firmware file matches the recorded hash. A mismatch is a
-  hard error that shows the new hash; `ohmforge circuit fmt --update-hashes`
+  hard error that shows the new hash; `slabvolt circuit fmt --update-hashes`
   rewrites it. There is no silent acceptance, because sweeps and replays rely on
   the hash to know the firmware changed.
 
@@ -184,7 +184,7 @@ Checks against the parts library (`of-circuit` feature `engine`):
 
 `save` is a hand-written writer, so the layout is stable and readable, and the
 committed files are stored in canonical form (CI runs
-`ohmforge circuit fmt --check circuits` and `ohmforge circuit check circuits`):
+`slabvolt circuit fmt --check circuits` and `slabvolt circuit check circuits`):
 
 1. `format`, then `[circuit]` (`ground` is always written).
 2. `[sim]` with only the keys that differ from the defaults; left out when none do.
@@ -206,8 +206,8 @@ is left for the editor.
 
 ### Building (E4b-2)
 
-`of_circuit::build::build(src, file, parts, registry, resolver)` turns a parsed
-file into a running `of_engine::Session`; `build_engine` stops after
+`slabvolt_circuit::build::build(src, file, parts, registry, resolver)` turns a parsed
+file into a running `slabvolt_engine::Session`; `build_engine` stops after
 elaboration. In order:
 
 1. Parts and pins are checked against the library, and every firmware file is
@@ -220,7 +220,7 @@ elaboration. In order:
    registry. Params pass through typed (`ParamValue`); numbers and flags also
    reach `ElabCtx::param`. The seed is the component's, or `[sim] seed`.
    Each `nc` pin gets its own node (`REF.PIN~nc`, `EngineBuilder::no_connect`),
-   tied to ground through 1 TΩ (`of_engine::NC_TIE_OHMS`, about 5 pA at 5 V) so
+   tied to ground through 1 TΩ (`slabvolt_engine::NC_TIE_OHMS`, about 5 pA at 5 V) so
    the solver has a DC path: an open output or an NC pin, with no terminator.
 4. Firmware: `direct` passes the ELF; `rom` first asks the resolver for a
    pre-booted chip (`Resolver::booted(part, app_sha256, ready_text)`, the
@@ -230,7 +230,7 @@ elaboration. In order:
    elaborated, and the session starts with `[sim] quantum_us` and `max_step`.
 
 The registry decides the corner and temperature of library parts
-(`build::corner` maps `[sim] corner`); `ohmforge run` builds it from `[sim]`.
+(`build::corner` maps `[sim] corner`); `slabvolt run` builds it from `[sim]`.
 
 ### Versioning
 
@@ -244,22 +244,22 @@ than it knows.
 
 | Piece | Where |
 |---|---|
-| Format types, parse with positions, structural validation, canonical `save` | `of-circuit`, default features (serde and toml only) |
-| Parts-library and firmware-hash checks through a `Resolver` trait | `of-circuit` feature `engine` (adds `of-parts`, `of-firmware`) |
-| Circuit file → `of_engine::Session` builder (`build::build`, `build::build_engine`), `EmbeddedResolver`; model `Registry` | `of-circuit` feature `engine` (adds `of-engine`, `of-component-api`, `of-core`); `Registry` and `Session` in `of-engine` |
-| `FsResolver` (paths relative to the file, `with_rom` for the fetched mask ROM), file and parts-directory loading, `fetch_pinned` | `of-circuit` feature `fs` |
-| The shipped `circuits/demos` files and the firmware they name, embedded | `of-circuit` feature `demos` |
-| Circuit file → `wiring::Schematic` | E4c: `of-ui/src/wiring/from_circuit.rs` with no default features |
+| Format types, parse with positions, structural validation, canonical `save` | `slabvolt-circuit`, default features (serde and toml only) |
+| Parts-library and firmware-hash checks through a `Resolver` trait | `slabvolt-circuit` feature `engine` (adds `slabvolt-parts`, `slabvolt-firmware`) |
+| Circuit file → `slabvolt_engine::Session` builder (`build::build`, `build::build_engine`), `EmbeddedResolver`; model `Registry` | `slabvolt-circuit` feature `engine` (adds `slabvolt-engine`, `slabvolt-component-api`, `slabvolt-core`); `Registry` and `Session` in `slabvolt-engine` |
+| `FsResolver` (paths relative to the file, `with_rom` for the fetched mask ROM), file and parts-directory loading, `fetch_pinned` | `slabvolt-circuit` feature `fs` |
+| The shipped `circuits/demos` files and the firmware they name, embedded | `slabvolt-circuit` feature `demos` |
+| Circuit file → `wiring::Schematic` | E4c: `slabvolt-ui/src/wiring/from_circuit.rs` with no default features |
 
-Loading inside `of-engine` was rejected: the engine would depend on the parts
+Loading inside `slabvolt-engine` was rejected: the engine would depend on the parts
 library and the file format, against design §3 ("it knows nothing about
-specific parts"). `project.toml` (P0) can live in `of-circuit` later.
+specific parts"). `project.toml` (P0) can live in `slabvolt-circuit` later.
 
 ## Determinism and wasm32 impact
 
 - Parameters are a `BTreeMap`, and validation uses `BTreeMap`/`BTreeSet` only, so
   errors and saved text are in a fixed order. No wall clock, no randomness.
-- `of-circuit` with default features or `engine` builds for
+- `slabvolt-circuit` with default features or `engine` builds for
   `wasm32-unknown-unknown`; host I/O is only behind `fs`.
 - Parity with today's hand-wired demos (E4b): exact on GPIO edges, UART text,
   ADC codes and LEDC duty, within 1 ns on edge times, and within
@@ -304,7 +304,7 @@ specific parts"). `project.toml` (P0) can live in `of-circuit` later.
 Circuit files are data: CC-BY-SA-4.0, through `circuits/LICENSE.md` (the same
 wording as `parts/LICENSE.md`). Firmware keeps its own licence and is referenced
 by path and hash only. ROM and bootloader images are never committed. No new
-dependencies: `serde`, `toml` and the internal `of-parts` and `of-firmware`
+dependencies: `serde`, `toml` and the internal `slabvolt-parts` and `slabvolt-firmware`
 (its own SHA-256) are already in the workspace.
 
 ## Alternatives
@@ -313,7 +313,7 @@ dependencies: `serde`, `toml` and the internal `of-parts` and `of-firmware`
    familiar to hand-edit than TOML; `part.toml` is TOML already.
 2. **JSON.** No comments, noisy to hand-edit, and no gain over TOML's spans.
 3. **KiCad netlist or `.kicad_sch`.** Carries no simulation settings, firmware
-   or Slabvolt parameters; it stays an export (`of-kicad`), not the source.
+   or Slabvolt parameters; it stays an export (`slabvolt-kicad`), not the source.
 4. **Comment-preserving writer (`toml_edit`) now.** Deferred to the editor:
    a canonical writer is simpler, and `note`/`description` fields cover the demos.
 
@@ -336,7 +336,7 @@ Settled in E4c: the schematic is drawn from each instance's `[schematic]`
 geometry (`wiring::from_circuit`), and equals the hand-written board, so the
 routes and the wiring goldens stay byte for byte; the pot wiper is drawn at the
 live `position`. The desktop builds the files with the parts embedded by
-`of_circuit::demos::parts`. The flag is `--circuit-files` (also the
+`slabvolt_circuit::demos::parts`. The flag is `--circuit-files` (also the
 `OF_CIRCUIT_FILES` environment variable and the `circuit_files` preference;
 the window title stays "Slabvolt"). The hand-wired boards draw the same
 ESP32-C3 supply current and have the same GPIO2 pad (see Determinism), so both

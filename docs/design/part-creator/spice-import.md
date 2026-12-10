@@ -1,6 +1,6 @@
 # Part creator: SPICE import
 
-Status: proposed (design only). Grounded in `crates/of-netlist/src/spice.rs`, `crates/of-netlist/src/expr.rs`, and `of_components::analog` (`to_spice` and `kind = "subckt"`).
+Status: proposed (design only). Grounded in `crates/slabvolt-netlist/src/spice.rs`, `crates/slabvolt-netlist/src/expr.rs`, and `slabvolt_components::analog` (`to_spice` and `kind = "subckt"`).
 Date: 2026-11-26.
 Parent: [`../part-creator.md`](../part-creator.md). Related: [`../model-and-waveform-interop.md`](../model-and-waveform-interop.md) §3.2.
 
@@ -27,7 +27,7 @@ These are implementation facts, not hypotheticals:
 
 - **`.lib` is not supported.** An unknown directive is a hard error (`unsupported directive {other}`). Vendor files often wrap models in `.lib typ` / `.lib min` sections. C1 must detect `.lib`, explain that Slabvolt currently understands `.include` of a file that already contains `.subckt`/`.model`, and either refuse or (a planned follow-up) expand a chosen section into a temporary included file. Do not silently skip the card.
 - **Behavioural `B` sources** (and other letters outside the list above) are `unsupported element`. Many modern macromodels use them. Refuse with the parser’s line number, and suggest a primitive or an in-tree macromodel instead of a silent stub.
-- **MOSFET levels other than 1 and 3** fail in `of-analog` netlist build (`MOSFET level {level} is not supported yet`). A library full of level-49 or BSIM models will not run as primitives; they may still be wrapped only if the solver grows that model, which it has not. Import can still *record* the file, but “Check model” must fail clearly.
+- **MOSFET levels other than 1 and 3** fail in `slabvolt-analog` netlist build (`MOSFET level {level} is not supported yet`). A library full of level-49 or BSIM models will not run as primitives; they may still be wrapped only if the solver grows that model, which it has not. Import can still *record* the file, but “Check model” must fail clearly.
 - **`.noise`, `.tf`, `.sens`, …** produce a warning and are not run (`spice.rs`).
 - **Nested `.subckt` definitions** are unsupported; flatten or refuse.
 - **Default `params:`** on `.subckt` and instance `X … params:` are supported. Instance parameters from `[analog].params` are appended as `k=v` on the `X` card in `analog.rs`. Unknown names may be ignored or fail later; the creator should list the subcircuit’s default param names and write only those.
@@ -84,6 +84,6 @@ The C1 exporter must:
 
 Some vendor macromodels are stiff, use discontinuities, or need specific `.options`. “Check model” should:
 
-- Run with the same default options as `ohmforge run`.
+- Run with the same default options as `slabvolt run`.
 - On non-convergence, report the solver error and, if ngspice was run, its log tail. Do not auto-tweak tolerances to force a pass.
 - Allow a documented per-test option overlay only when a comment in the pack explains why, and never as a silent official default that hides a bad model.

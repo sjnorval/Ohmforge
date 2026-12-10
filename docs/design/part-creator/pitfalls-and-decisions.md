@@ -8,7 +8,7 @@ Parent: [`../part-creator.md`](../part-creator.md).
 
 Each item: what goes wrong, how we detect it, how we mitigate it, and how we test it. Implement these as validator rules or importer checks unless a row says “UI only”.
 
-1. **`1M` is milli, not mega.** `parse_value` lowercases the token, so `1M` becomes `1m` = 10^{-3}; mega is `1meg` (`crates/of-netlist/src/spice.rs`). **Detect:** any imported or typed suffix `M` / `m` shows the parsed SI value. **Mitigate:** warn and ask; never write `1M` in exported decks (use `1e6` or `1meg`). **Test:** fuzz/unit cases `1M`, `1m`, `1meg`, `1mil`.
+1. **`1M` is milli, not mega.** `parse_value` lowercases the token, so `1M` becomes `1m` = 10^{-3}; mega is `1meg` (`crates/slabvolt-netlist/src/spice.rs`). **Detect:** any imported or typed suffix `M` / `m` shows the parsed SI value. **Mitigate:** warn and ask; never write `1M` in exported decks (use `1e6` or `1meg`). **Test:** fuzz/unit cases `1M`, `1m`, `1meg`, `1mil`.
 
 2. **Micro sign and locale commas.** `1μF` / `1µF` are not ASCII `u`; `1,0` is not a decimal. **Detect:** parse failure in the importer and in the UI number field. **Mitigate:** reject with a hint to use `1u` or `1e-6` and a period decimal. **Test:** those tokens return an error, not a plausible wrong value.
 
@@ -32,9 +32,9 @@ Each item: what goes wrong, how we detect it, how we mitigate it, and how we tes
 
 12. **`validate-parts` is stricter than the author thinks, in the wrong direction.** It requires CC-BY-SA on *every* pack, but does not check unique ids or missing `analog.file` (those are unit-test-only today). **Detect:** this is a process bug. **Mitigate:** official versus personal modes; promote unique-id and file-exists checks into the official CLI. **Test:** two parts with the same id fail official validation; a missing `.lib` fails; a personal MIT pack fails official and passes `--personal`.
 
-13. **BOM uses the first variant of a value.** `Bom::from_placements` (`of-bom`) matches each variant's `params` to the placement's value (E6, #50), but variants that differ only in package are not chosen between: `ti.ne555` would always buy `NE555P` (DIP-8). **Detect:** UI warning when a part has more than one variant. **Mitigate:** default variant is first; document it; E6 should let a placement name the variant (open decision). **Test:** a BOM of a two-variant part matches the first MPN; a future placement field, once it exists, selects the second.
+13. **BOM uses the first variant of a value.** `Bom::from_placements` (`slabvolt-bom`) matches each variant's `params` to the placement's value (E6, #50), but variants that differ only in package are not chosen between: `ti.ne555` would always buy `NE555P` (DIP-8). **Detect:** UI warning when a part has more than one variant. **Mitigate:** default variant is first; document it; E6 should let a placement name the variant (open decision). **Test:** a BOM of a two-variant part matches the first MPN; a future placement field, once it exists, selects the second.
 
-14. **`price_zar_cents` has no date and is easy to mis-scale.** `4590` means R45.90, not 4590 rand. A1 plans millionths. **Detect:** UI preview as `R45.90 (snapshot, not live)`. **Mitigate:** integer cents only, until a dated Money type exists. **Test:** format tests already in `of-bom`; creator preview test for 12 → `R0.12`.
+14. **`price_zar_cents` has no date and is easy to mis-scale.** `4590` means R45.90, not 4590 rand. A1 plans millionths. **Detect:** UI preview as `R45.90 (snapshot, not live)`. **Mitigate:** integer cents only, until a dated Money type exists. **Test:** format tests already in `slabvolt-bom`; creator preview test for 12 → `R0.12`.
 
 15. **`[electrical]` drifts from the model.** `espressif.esp32-c3` still cites a typ 5 mA load in `[electrical]` while the component uses the datasheet 23 mA / 16 mA figures. **Detect:** “Check model” compares cited supply current to a measured or documented model default when both exist. **Mitigate:** warn; official parts should be updated as a follow-up, not silently ignored. **Test:** a fixture where electrical typ and model default differ by more than 10 % warns.
 
@@ -58,7 +58,7 @@ Each item: what goes wrong, how we detect it, how we mitigate it, and how we tes
 |---|---|
 | Scope becomes a second EDA symbol editor and never ships | C2 primitives stay small; KiCad remains the rich tool; C1 is useful without a symbol editor |
 | Licence accidents with vendor models | Encrypted refusal; official CI; URL+checksum for non-redistributable files |
-| Schema invented ahead of `of-parts` and E6 | C1 writes only fields that parse today, plus a versioned, agreed extension (`format`, `model_source`) |
+| Schema invented ahead of `slabvolt-parts` and E6 | C1 writes only fields that parse today, plus a versioned, agreed extension (`format`, `model_source`) |
 | `validate-parts` official rules break personal packs | Explicit modes (pitfall 12) |
 | Price and Money type diverge from A1 | Stay on `price_zar_cents` until A1 is accepted (open decision) |
 | BOM first-variant rule surprises users | Warning + later placement field |
@@ -71,13 +71,13 @@ Each item: what goes wrong, how we detect it, how we mitigate it, and how we tes
 
 Please answer these before or during C1 (1–7, 12) and before C3 (8–11). Until then, implementers must not guess a silent default that would be hard to migrate.
 
-1. **Command names.** `ohmforge part new` / `part check` / `part fmt` versus the older `ohmforge new-part` spelling in `DESIGN_AND_PLAN.md` §13.4. Recommendation in this design: the `part …` subcommand family.
+1. **Command names.** `slabvolt part new` / `part check` / `part fmt` versus the older `slabvolt new-part` spelling in `DESIGN_AND_PLAN.md` §13.4. Recommendation in this design: the `part …` subcommand family.
 2. **Schema version field.** Add `format = 1` on `[part]`, or a top-level `format` like circuit files, or something else? When does it become required for official packs?
 3. **Official versus personal validation.** Agree the two modes and the default (this design recommends: official inside the repo `parts/` directory, personal otherwise, always printed in the report).
 4. **Price type.** Stay on `price_zar_cents` until parts-availability A1 lands a `Money` type in millionths, or introduce a dated field now? Recommendation: stay on cents, and do not invent `fetched_at` in a way that conflicts with A1.
 5. **Variant selection in placements.** When should a circuit file name the variant so BOM v1 stops being “always the first”? This probably belongs with E6.
 6. **Multi-unit parts** (dual op-amp, multi-gate). In C1–C3, refuse / flatten, or design units now?
-7. **Pack-local tests.** TOML fixtures the standalone tool can run, or Rust tests in `of-components` only for official parts?
+7. **Pack-local tests.** TOML fixtures the standalone tool can run, or Rust tests in `slabvolt-components` only for official parts?
 8. **Citation TOML shape.** Inline `source = { url, page, rev, date }` versus a shared `sources` table (already open in [`../compatibility-checks.md`](../compatibility-checks.md) §7).
 9. **Symbol storage** once E6 lands: SVG, a TOML `[symbol]` of primitives, or SVG generated from TOML in CI?
 10. **Pinned KiCad format version**, shared with [`../kicad-export.md`](../kicad-export.md).

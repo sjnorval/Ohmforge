@@ -1,0 +1,26 @@
+[package]
+name = "slabvolt-instruments"
+description = "Oscilloscope, logic analyser, protocol decoders, multimeter, PSU."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slabvolt-core.workspace = true
+slabvolt-component-api.workspace = true
+slabvolt-engine.workspace = true
+slabvolt-components.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+slabvolt-analog.workspace = true
+slabvolt-netlist.workspace = true

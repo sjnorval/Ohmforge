@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sjnorval/Ohmforge/actions/workflows/ci.yml"><img src="https://github.com/sjnorval/Ohmforge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/slabvolt/slabvolt/actions/workflows/ci.yml"><img src="https://github.com/slabvolt/slabvolt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence: AGPL-3.0-or-later"></a>
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/interop%20crates-MIT%20OR%20Apache--2.0-green" alt="Interop crates: MIT OR Apache-2.0"></a>
 </p>
@@ -18,7 +18,7 @@ It is pre-alpha (version 0.0.1). The ESP32-C3 path works end to end today; the r
 
 - Real firmware meets a real circuit. An esp-hal blinky boots through Espressif's own boot ROM and the ESP-IDF second-stage bootloader, then drives a simulated LED through a simulated resistor. Pins read voltages from the analog circuit and drive currents into it, so pull-ups, thresholds and loading behave as they do on a bench.
 - One clock. The CPU, the peripherals and the analog solver all advance under a single picosecond clock, so a run is deterministic and a PWM edge reaches the circuit at its exact time.
-- SPICE-grade analog. `of-analog` is a modified-nodal-analysis solver with Newton-Raphson, sparse LU and adaptive timestepping. DC, AC and transient results are checked against ngspice (within 1 % on the reference set).
+- SPICE-grade analog. `slabvolt-analog` is a modified-nodal-analysis solver with Newton-Raphson, sparse LU and adaptive timestepping. DC, AC and transient results are checked against ngspice (within 1 % on the reference set).
 - Every part is orderable. Parts are data (`part.toml`) with a manufacturer part number, supplier links and a ZAR price, so the BOM and the build checklist come straight from the circuit file.
 - Readings are never faked. Meters and scopes show what the solver computed. When a circuit is wrong, the error names the schematic component, and the UI stays up.
 
@@ -27,7 +27,7 @@ It is pre-alpha (version 0.0.1). The ESP32-C3 path works end to end today; the r
 You need Rust 1.95 or newer (edition 2024). `rust-toolchain.toml` selects stable with rustfmt, clippy and the `wasm32-unknown-unknown` target. On Windows, build from a shell with the MSVC Build Tools environment loaded (see [`AGENTS.md`](AGENTS.md) section 9).
 
 ```sh
-git clone https://github.com/sjnorval/Ohmforge.git
+git clone https://github.com/slabvolt/slabvolt.git
 cd Slabvolt
 
 # Optional: fetch Espressif's ESP32-C3 ROM and the ESP-IDF bootloader.
@@ -35,40 +35,40 @@ cd Slabvolt
 scripts/fetch-esp-rom-elfs.sh
 
 # Open the desktop app and pick a demo (blink, dimmer, fade, buttons, NE555 circuits).
-cargo run -p of-app --features gui
+cargo run -p slabvolt-app --features gui
 
 # Run a circuit file headless and log its probes to CSV (or .vcd).
-cargo run -p of-cli -- run circuits/demos/blink.circuit.toml --log led.csv
+cargo run -p slabvolt-cli -- run circuits/demos/blink.circuit.toml --log led.csv
 
 # Validate every circuit file in a folder.
-cargo run -p of-cli -- circuit check circuits/
+cargo run -p slabvolt-cli -- circuit check circuits/
 
 # Print the bill of materials for a circuit file or a demo name.
-cargo run -p of-cli -- bom dimmer --out bom.csv
+cargo run -p slabvolt-cli -- bom dimmer --out bom.csv
 ```
 
-Add `-- --no-splash` to the app command to skip the load screen (`OF_NO_SPLASH=1` also works). In the app, press `~` for the log console, and tick Current flow in the header to see voltage-tinted wires with moving current dots.
+The startup animation is turned off for now, until a new one replaces it (`slabvolt_ui::splash::ENABLED`). Add `-- --no-splash` to the app command to skip the load screen (`OF_NO_SPLASH=1` also works). In the app, press `~` for the log console, and tick Current flow in the header to see voltage-tinted wires with moving current dots.
 
 ### Open a circuit file in the app
 
 Choose **Open circuit...** in the app's header and pick a `.circuit.toml` file from the native file dialog. **Recent** lists the last eight files you opened. Slabvolt reads the file where it is and never copies or changes it. It looks for a `parts` folder beside the file or up to five levels above it, and uses the built-in parts when it finds none. Firmware is found relative to the file.
 
-A file that cannot be opened shows an error in the status strip and the log console that names the part or file at fault, and the circuit that was running carries on. An opened circuit has no pot or push-button controls yet, and the BOM panel does not cover it, so run `ohmforge bom FILE` for its parts list.
+A file that cannot be opened shows an error in the status strip and the log console that names the part or file at fault, and the circuit that was running carries on. An opened circuit has no pot or push-button controls yet, and the BOM panel does not cover it, so run `slabvolt bom FILE` for its parts list.
 
 ### CLI at a glance
 
 | Command | What it does |
 | --- | --- |
-| `ohmforge run <netlist.cir> [--out FILE.csv] [--vcd FILE.vcd]` | Run a SPICE netlist and write CSV or VCD. |
-| `ohmforge run <FILE.circuit.toml> [--until 10ms] [--step 10us] [--log FILE.csv\|.vcd] [--uart]` | Run a circuit file with its firmware, log its probes and instruments, and optionally print the UART output. |
-| `ohmforge circuit check <FILE\|DIR>...` | Validate structure, parts, firmware hashes and probe signals. |
-| `ohmforge circuit fmt [--check] [--update-hashes] <FILE\|DIR>...` | Write the canonical file form, or check that files already match it. |
-| `ohmforge bom <FILE.circuit.toml\|demo> [--out FILE.csv] [--checklist FILE.md]` | Build the BOM and an optional build checklist. |
-| `ohmforge validate-parts <parts-dir>` | Check every part pack: format, capabilities, symbol, licence and BOM data. |
+| `slabvolt run <netlist.cir> [--out FILE.csv] [--vcd FILE.vcd]` | Run a SPICE netlist and write CSV or VCD. |
+| `slabvolt run <FILE.circuit.toml> [--until 10ms] [--step 10us] [--log FILE.csv\|.vcd] [--uart]` | Run a circuit file with its firmware, log its probes and instruments, and optionally print the UART output. |
+| `slabvolt circuit check <FILE\|DIR>...` | Validate structure, parts, firmware hashes and probe signals. |
+| `slabvolt circuit fmt [--check] [--update-hashes] <FILE\|DIR>...` | Write the canonical file form, or check that files already match it. |
+| `slabvolt bom <FILE.circuit.toml\|demo> [--out FILE.csv] [--checklist FILE.md]` | Build the BOM and an optional build checklist. |
+| `slabvolt validate-parts <parts-dir>` | Check every part pack: format, capabilities, symbol, licence and BOM data. |
 
 `--parts DIR` can be repeated on the `run`, `bom` and `circuit` commands to add part directories.
 
-Desktop preferences live in `config.toml` in the platform config directory (`%APPDATA%\Ohmforge` on Windows, `~/Library/Application Support/Ohmforge` on macOS, `~/.config/ohmforge` on Linux).
+Desktop preferences live in `config.toml` in the platform config directory (`%APPDATA%\Slabvolt` on Windows, `~/Library/Application Support/Slabvolt` on macOS, `~/.config/slabvolt` on Linux). On the first run after the rename, the app copies an existing Ohmforge folder there, so earlier settings carry over.
 
 ## What works today
 
@@ -85,7 +85,7 @@ Desktop preferences live in `config.toml` in the platform config directory (`%AP
 | Parts library | Working | Self-contained component packs under `parts/`, checked by `validate-parts`; more parts welcome |
 | Buses | Partly | First I2C slice: transaction-level router and pin-level controller and target models; SPI and CAN are planned |
 | Classic ESP32 and S3, Xtensa | Planned | Through a separate QEMU process first (never linked), then an own Xtensa core (P4) |
-| Web app (WASM) | Planned | `of-web` is a stub today (P4) |
+| Web app (WASM) | Planned | `slabvolt-web` is a stub today (P4) |
 | Editor integration, GDB | Planned | Control API, virtual serial port and GDB stub (P3), VS Code and Arduino IDE (P4) |
 | KiCad export, breadboard view | Planned | P3 |
 | MicroPython, Wi-Fi radio | Planned | P4 |
@@ -96,29 +96,29 @@ The detailed checklist is [`docs/ROADMAP.md`](docs/ROADMAP.md); the original des
 
 ```mermaid
 flowchart LR
-    user([The user]) --> app[of-app<br/>desktop window]
-    user --> cli[of-cli<br/>ohmforge command]
-    files[(circuit file<br/>parts, firmware)] --> fmt[of-circuit-format<br/>parse, save, MIT OR Apache-2.0]
-    fmt --> circuit[of-circuit<br/>check, build]
-    app --> ui[of-ui<br/>egui views]
+    user([The user]) --> app[slabvolt-app<br/>desktop window]
+    user --> cli[slabvolt-cli<br/>slabvolt command]
+    files[(circuit file<br/>parts, firmware)] --> fmt[slabvolt-circuit-format<br/>parse, save, MIT OR Apache-2.0]
+    fmt --> circuit[slabvolt-circuit<br/>check, build]
+    app --> ui[slabvolt-ui<br/>egui views]
     ui --> circuit
     cli --> circuit
-    circuit --> parts[of-parts<br/>part.toml]
-    circuit --> bom[of-bom<br/>BOM and cost]
+    circuit --> parts[slabvolt-parts<br/>part.toml]
+    circuit --> bom[slabvolt-bom<br/>BOM and cost]
     bom --> parts
-    circuit --> engine[of-engine<br/>builds the solver]
-    engine --> comps[of-components<br/>part models]
-    engine --> core{{of-core<br/>kernel and clock}}
-    core --> analog[of-analog<br/>MNA solver]
-    core --> soc[of-soc-esp32c3<br/>peripherals, ROM]
-    soc --> cpu[of-cpu-riscv<br/>RV32IMC]
-    soc --> fw[of-firmware<br/>ELF, flash images]
+    circuit --> engine[slabvolt-engine<br/>builds the solver]
+    engine --> comps[slabvolt-components<br/>part models]
+    engine --> core{{slabvolt-core<br/>kernel and clock}}
+    core --> analog[slabvolt-analog<br/>MNA solver]
+    core --> soc[slabvolt-soc-esp32c3<br/>peripherals, ROM]
+    soc --> cpu[slabvolt-cpu-riscv<br/>RV32IMC]
+    soc --> fw[slabvolt-firmware<br/>ELF, flash images]
     soc <-->|pin voltages and currents| analog
-    engine --> inst[of-instruments<br/>meters, scope, UART]
+    engine --> inst[slabvolt-instruments<br/>meters, scope, UART]
     inst --> ui
 ```
 
-A circuit file names the parts, the wires and the firmware. `of-circuit-format` parses it (that crate is MIT OR Apache-2.0, so other tools can read and write circuit files), and `of-circuit` checks it against the parts library and builds a session on the base engine (`of-engine`). The kernel (`of-core`) then advances the analog solver and the ESP32-C3 model in turn: the CPU runs in short quanta and stops on every peripheral access, and the solver catches up to that instant first. Instruments read signals from the session, and the desktop UI and the `ohmforge` command are two front ends on the same session. The BOM comes from the same file through `of-bom`.
+A circuit file names the parts, the wires and the firmware. `slabvolt-circuit-format` parses it (that crate is MIT OR Apache-2.0, so other tools can read and write circuit files), and `slabvolt-circuit` checks it against the parts library and builds a session on the base engine (`slabvolt-engine`). The kernel (`slabvolt-core`) then advances the analog solver and the ESP32-C3 model in turn: the CPU runs in short quanta and stops on every peripheral access, and the solver catches up to that instant first. Instruments read signals from the session, and the desktop UI and the `slabvolt` command are two front ends on the same session. The BOM comes from the same file through `slabvolt-bom`.
 
 The [interactive diagram](docs/architecture.html) shows the same flow with every crate linked to its source (open it in a browser; GitHub does not run HTML). [`docs/architecture.md`](docs/architecture.md) adds a more detailed runtime view.
 
@@ -128,30 +128,30 @@ All crates live in `crates/`. The interop crates are permissively licensed; ever
 
 | Crate | Purpose | State |
 | --- | --- | --- |
-| `of-core` | Virtual time in picoseconds, deterministic scheduler, `Kernel` | Working |
-| `of-analog` | MNA solver, Newton-Raphson, sparse LU, adaptive timestep, device models | Working |
-| `of-netlist` (MIT OR Apache-2.0) | Circuit graph, nets, SPICE netlist reader | Working |
-| `of-parts` (MIT OR Apache-2.0) | `part.toml` schema, loader and component packs | Working |
-| `of-bom` (MIT OR Apache-2.0) | BOM aggregation, ZAR costing, CSV and checklist | Working |
-| `of-kicad` (MIT OR Apache-2.0) | KiCad netlist and schematic export | Stub |
-| `of-circuit-format` (MIT OR Apache-2.0) | The circuit file format: data model, parse, validate, canonical save | Working |
-| `of-component-api` | The `Component` trait that every part model implements | Working |
-| `of-components` | Built-in part models, the parts-to-solver bridge, I2C bus models | Working |
-| `of-engine` | Elaborates components into the solver, checks the circuit, runs a session | Working |
-| `of-circuit` | Circuit files on the engine: library checks, build, file loading, demos; re-exports `of-circuit-format`; feature `bom` adapts a file to `of-bom` | Working |
-| `of-cpu-riscv` | RV32IMC core with a debugger API | Working |
-| `of-soc-esp32c3` | ESP32-C3 memory map, peripherals, real-ROM boot | Working |
-| `of-firmware` | ELF reader, ESP flash images, partition tables | Working |
-| `of-instruments` | Measurement service, scope, logic analyser, UART console, meters | Working |
-| `of-ui` | egui views and instrument panels (window only with `--features gui`) | Working |
-| `of-app` | Desktop binary | Working |
-| `of-cli` | The `ohmforge` command | Working |
-| `of-digital` | Event-driven 4-state logic kernel | Stub |
-| `of-cpu-xtensa`, `of-soc-esp32` | Own Xtensa core and classic ESP32 SoC | Stub |
-| `of-cpu-qemu-ipc` | Client for a separate QEMU process (QEMU is never linked) | Stub |
-| `of-plugin-wasm` | Sandboxed WASM component host | Stub |
-| `of-gdb` | GDB remote protocol | Stub |
-| `of-web` | WASM entry point | Stub |
+| `slabvolt-core` | Virtual time in picoseconds, deterministic scheduler, `Kernel` | Working |
+| `slabvolt-analog` | MNA solver, Newton-Raphson, sparse LU, adaptive timestep, device models | Working |
+| `slabvolt-netlist` (MIT OR Apache-2.0) | Circuit graph, nets, SPICE netlist reader | Working |
+| `slabvolt-parts` (MIT OR Apache-2.0) | `part.toml` schema, loader and component packs | Working |
+| `slabvolt-bom` (MIT OR Apache-2.0) | BOM aggregation, ZAR costing, CSV and checklist | Working |
+| `slabvolt-kicad` (MIT OR Apache-2.0) | KiCad netlist and schematic export | Stub |
+| `slabvolt-circuit-format` (MIT OR Apache-2.0) | The circuit file format: data model, parse, validate, canonical save | Working |
+| `slabvolt-component-api` | The `Component` trait that every part model implements | Working |
+| `slabvolt-components` | Built-in part models, the parts-to-solver bridge, I2C bus models | Working |
+| `slabvolt-engine` | Elaborates components into the solver, checks the circuit, runs a session | Working |
+| `slabvolt-circuit` | Circuit files on the engine: library checks, build, file loading, demos; re-exports `slabvolt-circuit-format`; feature `bom` adapts a file to `slabvolt-bom` | Working |
+| `slabvolt-cpu-riscv` | RV32IMC core with a debugger API | Working |
+| `slabvolt-soc-esp32c3` | ESP32-C3 memory map, peripherals, real-ROM boot | Working |
+| `slabvolt-firmware` | ELF reader, ESP flash images, partition tables | Working |
+| `slabvolt-instruments` | Measurement service, scope, logic analyser, UART console, meters | Working |
+| `slabvolt-ui` | egui views and instrument panels (window only with `--features gui`) | Working |
+| `slabvolt-app` | Desktop binary | Working |
+| `slabvolt-cli` | The `slabvolt` command | Working |
+| `slabvolt-digital` | Event-driven 4-state logic kernel | Stub |
+| `slabvolt-cpu-xtensa`, `slabvolt-soc-esp32` | Own Xtensa core and classic ESP32 SoC | Stub |
+| `slabvolt-cpu-qemu-ipc` | Client for a separate QEMU process (QEMU is never linked) | Stub |
+| `slabvolt-plugin-wasm` | Sandboxed WASM component host | Stub |
+| `slabvolt-gdb` | GDB remote protocol | Stub |
+| `slabvolt-web` | WASM entry point | Stub |
 
 Other folders: `parts/` (the parts library, [`parts/README.md`](parts/README.md)), `circuits/` (demo circuit files, [`circuits/README.md`](circuits/README.md)), `firmware/` (small test firmware, [`firmware/README.md`](firmware/README.md)), `rfcs/` (design decisions), `assets/` (brand, fonts, start-up frames) and `scripts/` (ROM fetch, riscv-tests build, licence guard).
 
@@ -163,8 +163,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check
 python3 scripts/check-permissive-crates.py
-cargo clippy -p of-ui -p of-app --features of-ui/gui,of-app/gui --all-targets -- -D warnings
-cargo test -p of-ui --features gui
+cargo clippy -p slabvolt-ui -p slabvolt-app --features slabvolt-ui/gui,slabvolt-app/gui --all-targets -- -D warnings
+cargo test -p slabvolt-ui --features gui
 ```
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) and the pull request template have the full checklist. CI also runs `circuit fmt --check` and `circuit check` on `circuits/`, a wasm32 build of the simulation crates, the riscv-tests and the ESP32-C3 firmware boot tests.
@@ -190,7 +190,7 @@ Each planned feature has a design note in [`docs/design/`](docs/design/): [edito
 
 The application, analog solver, ESP32 emulation, instruments and UI are [GNU AGPL-3.0-or-later](LICENSE). If you distribute Slabvolt or a modified version, or offer it to users over a network, you must share the full source under the same licence.
 
-Five interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0 text](LICENSE-APACHE)): `of-netlist`, `of-parts`, `of-bom`, `of-kicad` and `of-circuit-format`. They must not depend on any AGPL crate in this workspace, optional and dev dependencies included, and CI enforces that with `scripts/check-permissive-crates.py`.
+Five interop and file-format crates are [MIT OR Apache-2.0](LICENSE-MIT) ([Apache-2.0 text](LICENSE-APACHE)): `slabvolt-netlist`, `slabvolt-parts`, `slabvolt-bom`, `slabvolt-kicad` and `slabvolt-circuit-format`. They must not depend on any AGPL crate in this workspace, optional and dev dependencies included, and CI enforces that with `scripts/check-permissive-crates.py`.
 
 Parts data, circuit files, artwork and docs are CC-BY-SA-4.0 ([parts/LICENSE.md](parts/LICENSE.md), [circuits/LICENSE.md](circuits/LICENSE.md)). See [NOTICE](NOTICE).
 
@@ -208,11 +208,11 @@ In the desktop app, the **About** button (in the Classic page header and in the 
 
 Contributions are accepted under the Developer Certificate of Origin (`git commit -s`).
 
-- Start with [CONTRIBUTING.md](CONTRIBUTING.md): ground rules, licence hygiene, the checks to run and how to add a part. Issues labelled [`good first issue`](https://github.com/sjnorval/Ohmforge/labels/good%20first%20issue) are small and well scoped.
+- Start with [CONTRIBUTING.md](CONTRIBUTING.md): ground rules, licence hygiene, the checks to run and how to add a part. Issues labelled [`good first issue`](https://github.com/slabvolt/slabvolt/labels/good%20first%20issue) are small and well scoped.
 - Coding agents should read [AGENTS.md](AGENTS.md) first.
-- Questions and ideas go to [Discussions](https://github.com/sjnorval/Ohmforge/discussions); [SUPPORT.md](SUPPORT.md) says where to ask what.
-- Bugs, features and part requests: [open an issue](https://github.com/sjnorval/Ohmforge/issues/new/choose) with one of the forms.
-- Short guides are in the [project wiki](https://github.com/sjnorval/Ohmforge/wiki).
+- Questions and ideas go to [Discussions](https://github.com/slabvolt/slabvolt/discussions); [SUPPORT.md](SUPPORT.md) says where to ask what.
+- Bugs, features and part requests: [open an issue](https://github.com/slabvolt/slabvolt/issues/new/choose) with one of the forms.
+- Short guides are in the [project wiki](https://github.com/slabvolt/slabvolt/wiki).
 - Report security problems privately; see [SECURITY.md](SECURITY.md).
 - Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 - What has changed is in [CHANGELOG.md](CHANGELOG.md).
