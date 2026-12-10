@@ -355,3 +355,25 @@ Open questions, all needing design discussion first:
 - [ ] How the interactions are shown on screen
 - [ ] A telemetry report for the engineer working on the schematic
 - [ ] Toggleable layers and the tiered interaction levels
+
+### Candidates (from external project survey)
+
+Ideas from a survey of 17 external open-source projects, plus the kitspace/awesome-electronics list, on 10 December 2026. Like the other parked ideas, they are not scheduled and need design discussion before they join a phase.
+
+- [ ] Circuit-format assertions and intent blocks, such as logic levels, timing windows and tolerances, in `of-circuit-format` (MIT OR Apache-2.0): a validator checks them and names the failing component. Inspired by atopile (MIT)
+- [ ] Toleranced values as ranges, such as 10k ±5%, carried into worst-case and Monte Carlo solver runs (P5 sweep item S3). Inspired by atopile (MIT)
+- [ ] Constraint-based part selection that fills the BOM with real parts that meet the requirements. Inspired by atopile (MIT)
+- [ ] Typed interfaces (I²C, SPI, power rail) with wiring checks before the simulation runs. Inspired by atopile (MIT)
+- [ ] Reusable sub-circuit modules and imports in the circuit format. Inspired by atopile (MIT)
+- [ ] Optional import of atopile `.ato` projects. Inspired by atopile (MIT)
+- [ ] I²C and SPI slave device models, starting with the MPU6050 and ADS1115, validated against their datasheets, with i2cdevlib (MIT) firmware as tests
+- [ ] Firmware regression suite in CI built from the arduino-esp32 (LGPL-2.1, built into test binaries only, never vendored) and MicroPython (MIT) peripheral examples, compared against golden traces. Golden re-records need the user's approval
+- [ ] Versioned WASM-component chip interface (`of:chip-api` WIT) with capability checks, and core/solver events scheduled in clock ticks. Inspired by solidcraft (MIT OR Apache-2.0) and Klipper (GPL-3.0, reference only, no code). Related to the P6 WASM SDK
+- [ ] Headless CLI and MCP agent interface, with grouped toolsets loaded on demand and structured read-backs of real solver state, never invented values. Inspired by Konnect (AGPL-3.0, archived), easyeda-agent (MIT) and solidcraft
+- [ ] WaveJSON (WaveDrom, MIT) timing-diagram export, and a timing view for CPU bus and ROM cycles, shown beside the datasheet limits. Extends the planned WaveDrom export from captures ([`design/ecosystem-integrations.md`](design/ecosystem-integrations.md) §2.11)
+- [ ] A live register- and bus-level visualiser for the Z80, modelled on VSRTL/Ripes (MIT)
+- [ ] Design-review checks on every PR (derating, decoupling, BOM completeness), with generated per-subcircuit testbenches, after kicad-happy (MIT)
+- [ ] A datasheet digitisation workflow (curve points and pin tables into part-model parameters), after WebPlotDigitizer and Tabula, as tools only
+- [ ] Real LCSC/JLC part numbers on BOM lines, with price, stock and board variants, after kicad-jlcpcb-tools (MIT)
+
+**Related projects.** Overlapping ESP32 and mixed-signal simulators to study for differentiation: LabWired Core (Rust, MIT; runs unmodified ESP32 firmware; mixed-signal; MCP), Mokxi, IoT Simulator 2.5, BetterSPICE and iCircuit.
