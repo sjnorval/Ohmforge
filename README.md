@@ -86,8 +86,8 @@ Desktop preferences live in `config.toml` in the platform config directory (`%AP
 | Buses | Partly | First I2C slice: transaction-level router and pin-level controller and target models; SPI and CAN are planned |
 | Classic ESP32 and S3, Xtensa | Planned | Through a separate QEMU process first (never linked), then an own Xtensa core (P4) |
 | Web app (WASM) | Planned | `slabvolt-web` is a stub today (P4) |
-| Editor integration, GDB | Planned | Control API, virtual serial port and GDB stub (P3), VS Code and Arduino IDE (P4) |
-| KiCad export, breadboard view | Planned | P3 |
+| Editor integration, GDB | Planned | Control API, virtual serial port and GDB stub (P3b), VS Code and Arduino IDE (P4) |
+| KiCad export, breadboard view | Planned | P3b |
 | MicroPython, Wi-Fi radio | Planned | P4 |
 
 The detailed checklist is [`docs/ROADMAP.md`](docs/ROADMAP.md); the original design is [`docs/DESIGN_AND_PLAN.md`](docs/DESIGN_AND_PLAN.md).
@@ -171,7 +171,7 @@ cargo test -p slabvolt-ui --features gui
 
 ## What is planned
 
-P3 (0.2) is about breadth: a classic ESP32 through a QEMU sidecar, more buses, editor integration, a breadboard view, shareable example projects, KiCad export and a part creator. P4 (0.3) brings an own Xtensa core, the web app, Wi-Fi and MicroPython. P5 and P6 add Monte Carlo and thermal realism, then a stable plugin API and 1.0.
+P3 (0.2) is the schematic editor: the user builds a circuit from scratch in the app by placing analog and logic parts, wiring them, setting values, saving and loading, running the simulation, and seeing readings, errors that name the component, and the BOM. P3b (0.3) takes the breadth work deferred from P3: a classic ESP32 through a QEMU sidecar, more buses, editor integration, a breadboard view and breadboard editor, placing firmware parts, shareable example projects, KiCad export and a part creator. P4 (0.4) brings an own Xtensa core, the web app, Wi-Fi and MicroPython. P5 and P6 add Monte Carlo and thermal realism, then a stable plugin API and 1.0.
 
 | Phase | Status | What it covers | Release |
 | --- | --- | --- | --- |
@@ -179,8 +179,9 @@ P3 (0.2) is about breadth: a classic ESP32 through a QEMU sidecar, more buses, e
 | RISC-V core | Done | RV32IMC, 75 of 77 riscv-tests | n/a |
 | P1 Analog core | Done | DC, AC and transient within 1 % of ngspice | n/a |
 | P2 ESP32-C3 MVP | Closing out | Boot, GPIO, ADC, PWM, UART, live demos, BOM; Arduino and ESP-IDF demos (#60) remain | 0.1 |
-| P3 Breadth | In progress | Engine E4 to E6, I2C and SPI, classic ESP32, breadboard, examples and sharing, part creator | 0.2 |
-| P4 Own Xtensa core and web | Planned | Own Xtensa core, web app, Wi-Fi, MicroPython on the C3, Verilog-A sidecar | 0.3 |
+| P3 Editor | In progress | Schematic editor (place, wire, set values, save and load, run, readings, checks, BOM), engine E4 to E6, compatibility checks, examples | 0.2 |
+| P3b Breadth | Planned | I2C and SPI, classic ESP32, breadboard view and editor, firmware-part placement, examples and sharing, part creator, KiCad export | 0.3 |
+| P4 Own Xtensa core and web | Planned | Own Xtensa core, web app, Wi-Fi, MicroPython on the C3, Verilog-A sidecar | 0.4 |
 | P5 Realism | Planned | Monte Carlo, thermal model, fault injection, IBIS, switch-mode converters | 0.4 |
 | P6 1.0 | Planned | Stable API, ESP32-S3 and ESP32-C6, standalone part creator | 1.0 |
 
